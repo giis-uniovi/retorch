@@ -1,0 +1,60 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
+package giis.retorch.profiling.usageprofile.dto.cost;
+
+import giis.retorch.profiling.shared.ProfilingUtil;
+import java.util.Collections;
+import java.util.List;
+
+/** One deployment alternative (a VM or a managed container service) and how its cost splits. Immutable. */
+public final class AlternativeDTO {
+
+    public final String id;
+    public final String provider;
+    public final AlternativeKind kind;
+    public final String label;
+    public final String region;
+    /** Price per hour of a VM; 0 for pay-per-use services. */
+    public final double hourlyPrice;
+    /** Sum of the cost of all the items. */
+    public final double total;
+    public final List<CostItemDTO> items;
+    /** Reservations of the VM (1 and 3 years); empty for container services and VMs without data. */
+    public final List<ReservationOptionDTO> reservations;
+
+    public AlternativeDTO(String id, String provider, AlternativeKind kind, String label, String region, double hourlyPrice,
+                       List<CostItemDTO> items) {
+        this.id = id;
+        this.provider = provider;
+        this.kind = kind;
+        this.label = label;
+        this.region = region;
+        this.hourlyPrice = hourlyPrice;
+        this.items = ProfilingUtil.immutableCopy(items);
+        double sum = 0;
+        for (CostItemDTO item : this.items) {
+            sum += item.cost;
+        }
+        this.total = sum;
+        this.reservations = Collections.emptyList();
+    }
+
+    private AlternativeDTO(AlternativeDTO base, List<ReservationOptionDTO> reservations) {
+        this.id = base.id;
+        this.provider = base.provider;
+        this.kind = base.kind;
+        this.label = base.label;
+        this.region = base.region;
+        this.hourlyPrice = base.hourlyPrice;
+        this.items = base.items;
+        this.total = base.total;
+        this.reservations = ProfilingUtil.immutableCopy(reservations);
+    }
+
+    /** A copy of this alternative that carries the given reservations (the original is not modified). */
+    public AlternativeDTO withReservations(List<ReservationOptionDTO> reservations) {
+        return new AlternativeDTO(this, reservations);
+    }
+}
