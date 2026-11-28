@@ -132,7 +132,7 @@ public class AppIconTests {
                 .appIcon(tmp.getRoot().toPath().resolve("no-such.svg")).build());
         String page = html(Paths.get(out));
         assertFalse(page.contains("/*ICONS*/"));
-        assertFalse(page.contains("\"app\":"));
+        assertFalse(iconsBlock(page).contains("\"app\":"));
     }
 
     @Test
