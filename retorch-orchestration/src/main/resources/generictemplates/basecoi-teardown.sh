@@ -53,6 +53,7 @@ fi
 ${CUSTOM_TEARDOWN_COI_COMMANDS}
 "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "End executing custom commands"
 # END Custom COI tear-down commands
+${PROFILING_STOP_BROWSERS_COMMAND}
 "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Teardown process completed successfully."
 
 COITEARDOWNEND="$(date +%s%3N)"

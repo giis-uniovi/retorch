@@ -123,4 +123,34 @@ public class ExecutionMeasurementsTests {
         assertEquals("redis:7", usage.get("tjobb").get(0).image);
         assertEquals(2.0, usage.get("tjobb").get(0).imageGb, 1e-9);
     }
+
+    /**
+     * The shape {@code resourcemonitor.sh export} gives the containerized browsers: rows of the Grid containers assigned to
+     * the TJobs (here split between two parallel TJobs), with a container row per TJob. The reader needs no change.
+     */
+    @Test
+    public void testBrowserContainersAreContainersOfTheTJobsThatUsedThem() throws IOException {
+        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage-browsers.csv"));
+        Map<String, List<ContainerUsageDTO>> usage = m.containerUsage();
+        assertEquals(set("selenium-node-chrome-1", "selenium-video-1", "web-1"), names(usage.get("tjoba")));
+        assertEquals(set("selenium-node-chrome-1"), names(usage.get("tjobb")));
+        for (ContainerUsageDTO c : usage.get("tjoba")) {
+            if ("selenium-node-chrome-1".equals(c.name)) {
+                assertEquals("selenium/node-chrome:4", c.image);
+                assertEquals(0.5, c.peakCpu, 1e-9);
+                assertEquals(0.5, c.imageGb, 1e-9); // the image of the shared container is split among the TJobs
+                assertEquals(0.09765625, c.layerGb, 1e-9);
+            }
+        }
+        // peak disk: tjoba 0.25 + 1 + (0.09765625 + 0.5) + 0.5, tjobb 0.09765625 + 0.5
+        assertEquals(2.9453125, m.toTimeline().peak("disk"), 1e-9);
+    }
+
+    private static java.util.Set<String> names(List<ContainerUsageDTO> list) {
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        for (ContainerUsageDTO c : list) {
+            names.add(c.name);
+        }
+        return names;
+    }
 }

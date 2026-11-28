@@ -134,6 +134,8 @@ public class JenkinsOrchestratorTests {
             utils.compareFiles(expFolder + "tjob-teardown.sh", actualFolder + "tjoblifecycles/tjob-teardown.sh");
             utils.compareFiles(expFolder + "savetjoblifecycledata.sh", actualFolder + "savetjoblifecycledata.sh");
             utils.compareFiles(expFolder + "resourcemonitor.sh", actualFolder + "resourcemonitor.sh");
+            utils.compareFiles(expFolder + "coi-setup.sh", actualFolder + "coilifecycles/coi-setup.sh");
+            utils.compareFiles(expFolder + "coi-teardown.sh", actualFolder + "coilifecycles/coi-teardown.sh");
             utils.compareFiles(expFolder + "generateusageprofile.sh", actualFolder + "generateusageprofile.sh");
             utils.compareFiles(expFolder + "executionplan.json", ".retorch/executionplan.json");
         } finally {

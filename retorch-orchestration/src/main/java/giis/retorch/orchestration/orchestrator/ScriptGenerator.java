@@ -89,6 +89,8 @@ public class ScriptGenerator {
         boolean profiling = config.profiling();
         mapValues.put("${PROFILING_START_COMMAND}", profiling ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" start \"$1\"" : "");
         mapValues.put("${PROFILING_STOP_COMMAND}", profiling ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" stop \"$1\"" : "");
+        mapValues.put("${OPTIONAL_BROWSER_IMAGES_CONFIGURED}", config.browserContainerImages()
+                .map(images -> "BROWSER_IMAGES_CONFIGURED='" + images + "'").orElse(""));
         generate(Phase.TJOB, mapValues);
     }
 
@@ -121,6 +123,10 @@ public class ScriptGenerator {
         mapValues.put("${CUSTOM_TEARDOWN_COI_COMMANDS}", getCustomContent(CustomHook.COI_TEARDOWN));
         mapValues.put("${PROFILING_EXPORT_COMMAND}", config.profiling()
                 ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" export" : "");
+        mapValues.put("${PROFILING_START_BROWSERS_COMMAND}", config.profiling()
+                ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" startbrowsers" : "");
+        mapValues.put("${PROFILING_STOP_BROWSERS_COMMAND}", config.profiling()
+                ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" stopbrowsers" : "");
         generate(Phase.COI, mapValues);
     }
 

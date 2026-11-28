@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
@@ -48,6 +49,14 @@ public class RetorchConfig {
     public static final String PRICE_PROVIDERS_PROPERTY = "price-providers";
     private static final Pattern PROVIDER_ID = Pattern.compile("[a-z][a-z0-9-]*");
     private static final Pattern PROVIDER_REGION = Pattern.compile("[A-Za-z0-9_.-]+");
+
+    /**
+     * Optional property with the regex (over the image name) of the containerized browsers that the usage profile
+     * measures; it replaces the default of {@code resourcemonitor.sh}.
+     */
+    public static final String BROWSER_CONTAINER_IMAGES_PROPERTY = "browser-container-images";
+    /** Regex characters accepted: the value ends up between single quotes of a shell script. */
+    private static final Pattern BROWSER_IMAGES_REGEX = Pattern.compile("[A-Za-z0-9_./:|()?*+^\\[\\]{},-]+");
 
     private static final String TJOB_NAME_TOKEN = "$TJOB_NAME";
 
@@ -101,6 +110,11 @@ public class RetorchConfig {
         }
         try {
             priceProviders();
+        } catch (IllegalStateException e) {
+            problems.add(e.getMessage());
+        }
+        try {
+            browserContainerImages();
         } catch (IllegalStateException e) {
             problems.add(e.getMessage());
         }
@@ -211,6 +225,31 @@ public class RetorchConfig {
             providers.put(id, regions);
         }
         return Collections.unmodifiableMap(providers);
+    }
+
+    /**
+     * The {@code browser-container-images} regex, empty when the property is missing or blank (the default of the
+     * monitor applies). Only letters, digits and {@code _ . / : | ( ) ? * + ^ [ ] { } , -} are accepted because it
+     * ends up in the generated shell script.
+     *
+     * @throws IllegalStateException if it has other characters or is not a valid regex
+     */
+    public Optional<String> browserContainerImages() {
+        String value = properties.getProperty(BROWSER_CONTAINER_IMAGES_PROPERTY, "").trim();
+        if (value.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            if (BROWSER_IMAGES_REGEX.matcher(value).matches()) {
+                Pattern.compile(value);
+                return Optional.of(value);
+            }
+        } catch (java.util.regex.PatternSyntaxException e) {
+            // reported below
+        }
+        throw new IllegalStateException("The property '" + BROWSER_CONTAINER_IMAGES_PROPERTY + "' must be a regular "
+                + "expression over the image names with only letters, digits and _ . / : | ( ) ? * + ^ [ ] { } , - but is '"
+                + value + "' in " + source);
     }
 
     private String required(String name) {

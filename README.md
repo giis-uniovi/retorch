@@ -249,6 +249,9 @@ The following parameters are optional and only matter for the [usage profile](#r
   pipeline can override them with the `AZURE_REGIONS` / `AWS_REGIONS` environment variables.
 - `price-providers` (optional): extra price providers of the usage profile, as `id=regions` pairs separated by `;`, e.g.
   `oracle=global;ibm=us-south,eu-de` (Oracle Cloud and IBM Cloud, no credentials needed). Without it they are not used.
+- `browser-container-images` (optional): extended regex over the image names of the containerized browsers whose resources
+  are measured (see [Containerized browsers](#containerized-browsers)); default
+  `selenium/(standalone-|node-(chrome|firefox|edge|opera)|video)`. Only letters, digits and `_ . / : | ( ) ? * + ^ [ ] { } , -`.
 - `profiling-jar-url`: where the pipeline downloads the profiling tool (`retorch-profiling-cli.jar`) from the first time
   (default: the latest GitHub release).  A project can prepare the jar itself in the optional
   `custom-usageprofile` snippet (see below).
@@ -422,6 +425,32 @@ Without it the pipeline does not measure anything and has no `Usage-Profile` sta
 > `.retorch/customscriptscode/custom-usageprofile` snippet: it clones this repository, builds the profiling module with
 > Maven (only when the branch has new commits) and leaves the jar where the script looks for it. The agent needs `git`,
 > `mvn` and `java`. When a release exists, delete that file and the script downloads the released jar.
+
+### Containerized browsers
+
+The tests usually run their browsers in a Selenium Grid that is **not part of the compose project of the TJobs**: a static
+grid started once on the CI host and shared by every TJob of every stage (typically the containers `selenium-hub`,
+`chrome-node` and `chrome-video`, images `selenium/hub`, `selenium/node-chrome` and `selenium/video`), or the containers
+that a dynamic grid creates per session. When profiling is on, `coi-setup.sh` starts (and `coi-teardown.sh` stops) a
+sampler (`resourcemonitor.sh startbrowsers|stopbrowsers`) that measures, during the whole execution, every running
+container whose **image** matches a regex. The default is `selenium/(standalone-|node-(chrome|firefox|edge|opera)|video)`,
+which covers the browser nodes and the video recorders; `selenium/hub` and `selenium/node-docker` are shared
+infrastructure and are always excluded. It can be changed with `browser-container-images` in `retorchCI.properties` or,
+with higher precedence, with the `RETORCH_BROWSER_IMAGES` environment variable of the pipeline; `RETORCH_BROWSER_NAMES`
+(regex over the container name) adds containers by name.
+
+When the usage file is exported the samples are **attributed to the TJobs by time window**, without changing the tests:
+
+- the sample belongs to the TJobs whose test execution contains its instant; if none does, to those whose set-up to
+  tear-down contains it; if none, it is dropped (idle usage outside every TJob is not charged to anybody);
+- when several TJobs match (TJobs of a stage run in parallel) the CPU, memory and disk are **split equally** among them;
+- the browsers are long-lived, so the disk is the **growth of the writable layer** since the first sample of the
+  execution (never negative), not its absolute size (which holds the history of previous builds), and the size of the image
+  and of the volumes is split equally among the TJobs that used the container;
+- the containers appear in the profile among the containers of each TJob that used them.
+
+Limitations: the shared infrastructure (hub, idle browsers) is not charged, and the attribution is approximate when TJobs
+run in parallel (an equal split, not the real use of each one).
 
 ### What the profile shows
 

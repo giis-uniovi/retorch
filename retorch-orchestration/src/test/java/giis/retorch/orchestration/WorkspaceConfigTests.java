@@ -215,8 +215,51 @@ public class WorkspaceConfigTests {
         }
     }
 
+    @Test
+    public void testBrowserContainerImagesAreValidatedAndOptional() {
+        Properties props = new Properties();
+        assertFalse(new RetorchConfig(props, "f").browserContainerImages().isPresent());
+        props.setProperty("browser-container-images", "  ");
+        assertFalse(new RetorchConfig(props, "f").browserContainerImages().isPresent());
+        props.setProperty("browser-container-images", "selenium/(standalone-|video)|my.registry/browser-[a-z]+");
+        assertEquals("selenium/(standalone-|video)|my.registry/browser-[a-z]+",
+                new RetorchConfig(props, "f").browserContainerImages().get());
+        for (String bad : new String[] {"a'b", "a b", "a;rm", "$(x)", "a`b`", "a\\b", "selenium/(unclosed", "a\"b"}) {
+            props.setProperty("browser-container-images", bad);
+            try {
+                new RetorchConfig(props, "f.properties").browserContainerImages();
+                fail("must be rejected: " + bad);
+            } catch (IllegalStateException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains("browser-container-images")
+                        && e.getMessage().contains("f.properties"));
+            }
+        }
+    }
+
+    private String generatedScript(String extraProperties, String script) throws Exception {
+        usageProfileScript(extraProperties);
+        return new String(Files.readAllBytes(lastWorkspace.resolve(".retorch/scripts/" + script)), StandardCharsets.UTF_8);
+    }
+
+    private Path lastWorkspace;
+
+    @Test
+    public void testBrowserContainerImagesOverrideTheScriptOnlyWhenConfigured() throws Exception {
+        String without = generatedScript("", "resourcemonitor.sh");
+        assertFalse(without, without.contains("BROWSER_IMAGES_CONFIGURED="));
+        assertEquals(without, generatedScript("browser-container-images=", "resourcemonitor.sh"));
+        String with = generatedScript("browser-container-images=my/(chrome|firefox)", "resourcemonitor.sh");
+        assertTrue(with, with.contains("\nBROWSER_IMAGES_CONFIGURED='my/(chrome|firefox)'\n"));
+        assertTrue("defined before it is used", with.indexOf("BROWSER_IMAGES_CONFIGURED='") < with.indexOf("BROWSER_IMAGES=\""));
+        assertEquals("only that line is added", without.length() + "BROWSER_IMAGES_CONFIGURED='my/(chrome|firefox)'".length() + 1,
+                with.length());
+        assertTrue(generatedScript("", "coilifecycles/coi-setup.sh").contains("resourcemonitor.sh\" startbrowsers"));
+        assertTrue(generatedScript("", "coilifecycles/coi-teardown.sh").contains("resourcemonitor.sh\" stopbrowsers"));
+    }
+
     private String usageProfileScript(String extraProperties) throws Exception {
         Path workspace = tmp.newFolder().toPath();
+        lastWorkspace = workspace;
         FileUtils.copyDirectory(new File(".retorch/configurations"),
                 workspace.resolve(".retorch/configurations").toFile());
         Path properties = workspace.resolve(".retorch/configurations/retorchCI.properties");

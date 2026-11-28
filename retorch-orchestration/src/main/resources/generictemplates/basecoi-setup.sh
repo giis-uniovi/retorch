@@ -29,6 +29,7 @@ os_version=$(cat /etc/os-release | grep PRETTY_NAME | cut -d '"' -f 2)
 mkdir -p "$WORKSPACE/retorchcostestimationdata/exec$BUILD_NUMBER"
 mkdir -p "$WORKSPACE/artifacts"
 mkdir -p "$SUT_LOCATION/tmp"
+${PROFILING_START_BROWSERS_COMMAND}
 
 # START Custom COI commands
 "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-set-up" "Start executing custom commands"
