@@ -141,12 +141,19 @@ public class AppIconTests {
         Path good = write("logo/mine.svg", "<?xml version=\"1.0\"?>\n" + SVG);
         new UsageProfilerToolBox().generate(UsageProfileRequest.builder("MyPlan", DATA + "usage.csv", out).prices(smallCatalog())
                 .appIcon(good).build());
-        assertTrue(html(Paths.get(out)).contains("\"app\":\"" + SVG.replace("\"", "\\\"").replace("</", "<\\/") + "\""));
+        assertTrue(iconsBlock(html(Paths.get(out))).contains("\"app\":\"" + SVG.replace("\"", "\\\"").replace("</", "<\\/") + "\""));
 
         Path bad = write("logo/bad.svg", "<html/>");
         new UsageProfilerToolBox().generate(UsageProfileRequest.builder("MyPlan", DATA + "usage.csv", out).prices(smallCatalog())
                 .appIcon(bad).build());
-        assertFalse(html(Paths.get(out)).contains("\"app\":"));
+        assertFalse(iconsBlock(html(Paths.get(out))).contains("\"app\":"));
+    }
+
+    /** The JSON of the icons block of a page. */
+    private static String iconsBlock(String page) {
+        String open = "<script type=\"application/json\" id=\"icons\">";
+        int start = page.indexOf(open) + open.length();
+        return page.substring(start, page.indexOf("</script>", start));
     }
 
     private static java.util.Set<String> names(JsonNode node) {
