@@ -146,7 +146,7 @@
   "graph.mLabel": "Im Diagramm gezeigte Ressource",
   "desc.containersPeak": "Gruppiertes Balkendiagramm von {metric} von {n} Containern, Maximum und Durchschnitt. Das höchste Maximum hat {name} mit {v}. Die Liste darüber enthält dieselben Zahlen.",
   "desc.containers": "Horizontales gestapeltes Balkendiagramm des Speicherplatzes von {n} Containern, aufgeteilt in Schreibschicht, Image und Volumes. Am größten ist {name} mit {gb}. Die Tabelle darüber enthält dieselben Zahlen.",
-  "kpi.peakDiskHint": "inklusive Images und Volumes",
+  "kpi.peakDiskHint": "inklusive Images (gemeinsame nur einmal) und Volumes",
   "usage.note": "Die Festplatte umfasst die Schreibschichten, die Volumes und die Images der Container, sofern der Lauf sie aufgezeichnet hat.",
   "sim.title": "Hochrechnung",
   "sim.intro": "Simulieren Sie, wie oft die Suite pro Tag läuft, und rechnen Sie die monatlichen und jährlichen Kosten mit Reservierungen und Rabatten hoch. Die Zahlen stammen aus der gemessenen Ausführung und den Preisen dieser Datei.",
