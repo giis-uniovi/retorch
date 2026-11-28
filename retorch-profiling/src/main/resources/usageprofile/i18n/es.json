@@ -27,6 +27,7 @@
   "head.sut": "SUT",
   "head.branch": "Rama",
   "head.newTab": "(se abre en una pestaña nueva)",
+  "head.appLogo": "Logotipo de la aplicación",
   "app.unknownDate": "fecha desconocida",
   "lang.label": "Idioma",
   "theme.label": "Tema",

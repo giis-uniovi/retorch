@@ -447,6 +447,20 @@ in streaming. Google Cloud is not supported yet. Two more providers are opt-in (
 profiles per IBM region such as `us-south` or `eu-de`). They are enabled with the system properties
 `-Dusageprofile-regions-oracle=global` and `-Dusageprofile-regions-ibm=us-south,eu-de` of the java call.
 
+### Logo of the application under test (optional)
+
+The header of the profile can show the logo of the application under test right after the GIIS logo. To get it, commit an
+SVG file named `.retorch/app-icon.svg` in the tested project (next to `.retorch/executionplan.json`).
+
+- It is optional: without the file the header shows nothing extra.
+- Format and limits: an SVG of up to 200 KB whose root element is `<svg>` (an XML prolog or a DOCTYPE is fine). Otherwise
+  it is ignored with a warning in the log; the build never fails because of it.
+- The profiling jar reads it from the Jenkins workspace (the `WORKSPACE` variable, or the current directory) when the pipeline
+  runs it at the end, so the generated scripts need no change. The logo is embedded in the HTML page (no external request),
+  its alternative text is the name of the application and in the dark theme its dark neutral colours are lightened.
+- By hand, use another file with `-Dusageprofile-app-icon=<path to the svg>` in the java call (a missing file means no logo);
+  from Java, `UsageProfileRequest.builder(...).appIcon(path)`.
+
 ### Requirements in Jenkins
 
 - The *HTML Publisher* plugin.

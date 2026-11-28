@@ -29,7 +29,15 @@ const HeaderView = (function () {
     box.hidden = !facts.length;
   }
 
+  /* The logo of the application under test (the SUT name is its alt text), if the page has one; the slot is hidden otherwise. */
+  function renderAppLogo(sut) {
+    const slot = View.$(head, 'appLogo');
+    Html.set(slot, Icons.appImg(sut.name || I18n.t('head.appLogo')));
+    slot.hidden = !Icons.hasApp();
+  }
+
   function render(vm) {
+    renderAppLogo(vm.sut);
     View.syncSegment(View.$(head, 'langGroup'), vm.lang);
     View.syncSegment(View.$(head, 'themeGroup'), vm.theme);
     renderFacts(vm.sut);
