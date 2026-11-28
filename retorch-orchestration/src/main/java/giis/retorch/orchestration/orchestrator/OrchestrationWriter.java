@@ -36,6 +36,14 @@ public class OrchestrationWriter {
      * @return the text of the Jenkinsfile (the caller decides where to write it)
      */
     public String generate(ExecutionPlan plan, RetorchConfig config) throws IOException {
+        return generate(plan, config, null);
+    }
+
+    /**
+     * @param systemName system name given to the orchestrator (the fallback name of the SUT in the usage file name)
+     * @return the text of the Jenkinsfile (the caller decides where to write it)
+     */
+    public String generate(ExecutionPlan plan, RetorchConfig config, String systemName) throws IOException {
         Map<Integer, LinkedList<Activity>> activities = plan.getSortedActivities();
         String pipeline = new JenkinsfileRenderer(readCustomJenkinsPostSteps()).render(plan, config);
 
@@ -45,11 +53,19 @@ public class OrchestrationWriter {
         Files.deleteIfExists(paths.executionPlanFile()); // never keep the plan of a previous generation
         EnvFileWriter envFileWriter = new EnvFileWriter(paths);
         String firstTJobName = null;
+        java.util.List<String> browserTJobs = new java.util.ArrayList<>();
+        java.util.regex.Pattern browserResource = config.browserResourcePattern();
         for (LinkedList<Activity> stage : new TreeMap<>(activities).values()) {
             for (Activity activity : stage) {
                 TJob tJob = activity.getTJob();
                 if (!JenkinsfileRenderer.isGateway(tJob)) {
                     envFileWriter.write(JenkinsfileRenderer.environmentOf(tJob, config), tJob);
+                    for (giis.retorch.orchestration.model.Resource resource : tJob.getListResourceClasses()) {
+                        if (browserResource.matcher(resource.getResourceID()).find()) {
+                            browserTJobs.add(JenkinsfileRenderer.idOf(tJob));
+                            break;
+                        }
+                    }
                     if (firstTJobName == null) {
                         firstTJobName = JenkinsfileRenderer.idOf(tJob);
                     }
@@ -59,8 +75,8 @@ public class OrchestrationWriter {
         if (firstTJobName == null) {
             throw new IllegalArgumentException("The plan has no TJob with test cases");
         }
-        ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths);
-        scriptGenerator.generateScriptsTJob();
+        ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths, systemName);
+        scriptGenerator.generateScriptsTJob(browserTJobs);
         scriptGenerator.generateScriptsCOI(firstTJobName);
         if (config.profiling()) {
             new ExecutionPlanWriter(paths).write(activities);

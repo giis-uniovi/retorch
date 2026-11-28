@@ -81,7 +81,7 @@ public class OrchestrationGenerator {
             throws RetorchException, IOException {
         RetorchConfig config = RetorchConfig.load(paths).withProfiling(profilingOverride);
         ExecutionPlan plan = buildExecutionPlan(rootPackageNameTests, systemName);
-        String executionPipeline = new OrchestrationWriter(paths).generate(plan, config);
+        String executionPipeline = new OrchestrationWriter(paths).generate(plan, config, systemName);
         Path jenkinsfile = Paths.get(jenkinsFilePath).resolve(RetorchPaths.JENKINSFILE);
         if (!Files.isDirectory(Paths.get(jenkinsFilePath))) {
             log.warn("The directory {} does not exist: the Jenkinsfile is written to ./{}", jenkinsFilePath,

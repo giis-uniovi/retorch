@@ -138,8 +138,28 @@ public class JenkinsOrchestratorTests {
             utils.compareFiles(expFolder + "coi-setup.sh", actualFolder + "coilifecycles/coi-setup.sh");
             utils.compareFiles(expFolder + "coi-teardown.sh", actualFolder + "coilifecycles/coi-teardown.sh");
             utils.compareFiles(expFolder + "generateusageprofile.sh", actualFolder + "generateusageprofile.sh");
+            utils.compareFiles(expFolder + "usagefile.sh", actualFolder + "usagefile.sh");
             utils.compareFiles(expFolder + "collectdebug.sh", actualFolder + "collectdebug.sh");
             utils.compareFiles(expFolder + "executionplan.json", ".retorch/executionplan.json");
+        } finally {
+            System.clearProperty("retorch.profiling");
+        }
+    }
+
+    @Test
+    public void testSystemNameIsASafeTokenInTheUsageFileHelper() throws Exception {
+        System.setProperty("retorch.profiling", "true");
+        try {
+            plan = ExecutionPlan.fromActivities("defaultName", utils.getListSimpleActivities());
+            RetorchPaths paths = new RetorchPaths();
+            new OrchestrationWriter(paths).generate(plan, RetorchConfig.load(paths), "Pet Clinic'; rm -rf /; echo '");
+            String helper = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(".retorch/scripts/usagefile.sh")),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            org.junit.Assert.assertTrue(helper, helper.contains("SUT_NAME_DEFAULT='Pet_Clinic___rm_-rf____echo__'"));
+            new OrchestrationWriter(paths).generate(plan, RetorchConfig.load(paths), "");
+            helper = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(".retorch/scripts/usagefile.sh")),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            org.junit.Assert.assertTrue("empty name: default", helper.contains("SUT_NAME_DEFAULT='sut'"));
         } finally {
             System.clearProperty("retorch.profiling");
         }
@@ -153,6 +173,7 @@ public class JenkinsOrchestratorTests {
         org.junit.Assert.assertFalse(executionPipeline.contains("publishHTML"));
         org.junit.Assert.assertFalse(java.nio.file.Files.exists(java.nio.file.Paths.get(".retorch/scripts/resourcemonitor.sh")));
         org.junit.Assert.assertFalse(java.nio.file.Files.exists(java.nio.file.Paths.get(".retorch/scripts/generateusageprofile.sh")));
+        org.junit.Assert.assertFalse(java.nio.file.Files.exists(java.nio.file.Paths.get(".retorch/scripts/usagefile.sh")));
         org.junit.Assert.assertFalse(java.nio.file.Files.exists(java.nio.file.Paths.get(".retorch/executionplan.json")));
     }
 

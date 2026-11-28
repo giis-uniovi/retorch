@@ -252,6 +252,9 @@ The following parameters are optional and only matter for the [usage profile](#r
 - `browser-container-images` (optional): extended regex over the image names of the containerized browsers whose resources
   are measured (see [Containerized browsers](#containerized-browsers)); default
   `selenium/(standalone-|node-(chrome|firefox|edge|opera)|video)`. Only letters, digits and `_ . / : | ( ) ? * + ^ [ ] { } , -`.
+- `browser-resource-pattern` (optional): case-insensitive regex over the ids of the resources; the TJobs that have a resource
+  whose id matches it are the ones that use the containerized browsers (see [Containerized browsers](#containerized-browsers));
+  default `browser` (matches `web-browser`, `chrome-browser`, `webbrowser`). Same characters as `browser-container-images`.
 - `profiling-jar-url`: where the pipeline downloads the profiling tool (`retorch-profiling-cli.jar`) from the first time
   (default: the latest GitHub release).  A project can prepare the jar itself in the optional
   `custom-usageprofile` snippet (see below).
@@ -411,7 +414,7 @@ The `post` block archives the artifacts of the build. `artifacts/` has a single 
 ```
 artifacts/
 ├── usageprofile.html                      (only with the usage profile)
-├── usageprofile-<branch>-<build>.csv      (only with the usage profile)
+├── usageprofile-<sut>-<branch>-<build>.csv (only with the usage profile)
 ├── lifecycletimingsexec<branch>-<build>.csv
 └── debug/
     ├── testlogs/                          one log file per TJob, copied as is from target/testlogs
@@ -429,7 +432,7 @@ the build fails; the CSV files only when it succeeds.
    and disk of the containers of that TJob; it stops when the TJob is torn down. The start and end of every lifecycle
    phase (set-up, test execution, tear-down) are timestamped as before.
 2. When the infrastructure is torn down, `resourcemonitor.sh export` writes the **single usage file**
-   `artifacts/usageprofile-<branch>-<build>.csv`, with the columns
+   `artifacts/usageprofile-<sut>-<branch>-<build>.csv`, with the columns
    `kind;tjobname;stage;item;start;end;cpu_percent;mem_bytes;disk_bytes;image;image_bytes;volume_bytes`. A `phase` row
    gives the start and end of a lifecycle phase of a TJob (the infrastructure phases belong to the TJob named `COI`); a
    `sample` row gives the CPU (percentage of one core), memory and writable-layer size (bytes) of a container at an
@@ -441,6 +444,13 @@ the build fails; the CSV files only when it succeeds.
    name, the largest size if it differs), because Docker stores the layers of an image once per host. A browser container
    shared by several TJobs contributes the sum of its rows, i.e. the whole image. The cost of the volume is split between
    the running TJobs in proportion to their footprint.
+   The file name is computed by one generated helper, `usagefile.sh`, that both `resourcemonitor.sh export` (writer) and
+   `generateusageprofile.sh` (reader) call: `<sut>` is the name of the tested repository (the one the page shows as SUT): the
+   last segment of the Jenkins variable `GIT_URL` without `.git` (https, `git@host:org/repo.git` and trailing slash forms),
+   or the system name given to the orchestrator when `GIT_URL` is empty; `<branch>` is `BRANCH_NAME` without slashes and
+   `<build>` is `BUILD_NUMBER`, separated by dashes so a branch ending in a digit is not ambiguous. Characters other than
+   letters, digits, `.`, `_` and `-` become `_`. Example: `usageprofile-retorch-st-petclinic-main-7.csv`. The lifecycle
+   file `lifecycletimingsexec<branch>-<build>.csv` keeps its name.
 3. The `Usage-Profile` stage runs `generateusageprofile.sh`, which builds the usage profile from that file and from
    `.retorch/executionplan.json`, and the `post` block publishes the page (`artifacts/usageprofile.html`, copied to
    `target/usageprofile-report/` because publishHTML copies its whole folder) as the "RETORCH Usage Profile" report. A failure of this stage marks it unstable but never fails the build.
@@ -465,9 +475,13 @@ with higher precedence, with the `RETORCH_BROWSER_IMAGES` environment variable o
 
 When the usage file is exported the samples are **attributed to the TJobs by time window**, without changing the tests:
 
-- the sample belongs to the TJobs whose test execution contains its instant; if none does, to those whose set-up to
+- only the TJobs that **use a browser** are candidates: the generator writes in `resourcemonitor.sh` the ids of the TJobs
+  with at least one resource whose id matches `browser-resource-pattern` (default `browser`, case-insensitive). The other
+  TJobs (e.g. API tests) receive no browser rows, not even `container` rows. If no TJob matches (the project names its
+  browser resource differently and has not set the property) every TJob is a candidate, as if the list were not there;
+- the sample belongs to the candidate TJobs whose test execution contains its instant; if none does, to those whose set-up to
   tear-down contains it; if none, it is dropped (idle usage outside every TJob is not charged to anybody);
-- when several TJobs match (TJobs of a stage run in parallel) the CPU, memory and disk are **split equally** among them;
+- when several candidate TJobs match (TJobs of a stage run in parallel) the CPU, memory and disk are **split equally** among them;
 - the browsers are long-lived, so the disk is the **growth of the writable layer** since the first sample of the
   execution (never negative), not its absolute size (which holds the history of previous builds), and the size of the volumes
   is split equally among the TJobs that used the container. The image is not split: each TJob keeps its full size, like any
