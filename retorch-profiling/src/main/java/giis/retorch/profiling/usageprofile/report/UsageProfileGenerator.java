@@ -196,7 +196,7 @@ public class UsageProfileGenerator {
         return MAPPER.writeValueAsString(data);
     }
 
-    /** Total CPU/memory/disk per second, averaged into at most {@value #MAX_TIMELINE_POINTS} points. */
+    /** Total CPU/memory/global disk (shared images once) per second, averaged into at most {@value #MAX_TIMELINE_POINTS} points. */
     private static TimelineSeriesDTO sample(Timeline timeline) {
         List<Slice> slices = timeline.slices;
         int bucket = Math.max(1, (int) Math.ceil(slices.size() / (double) MAX_TIMELINE_POINTS));
@@ -213,8 +213,8 @@ public class UsageProfileGenerator {
                 for (Load l : slice.loads) {
                     c += l.cpu;
                     m += l.memGb;
-                    d += l.diskGb;
                 }
+                d += slice.globalDiskGb;
             }
             int n = to - from;
             t.add(from);

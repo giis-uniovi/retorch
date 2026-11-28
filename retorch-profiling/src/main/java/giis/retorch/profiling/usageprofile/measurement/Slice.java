@@ -8,12 +8,17 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** One second of the execution: the COI phase (or null) and the loads of the TJobs running at that moment. Immutable. */
+/**
+ * One second of the execution: the COI phase (or null), the loads of the TJobs running at that moment and the global disk
+ * (GB): layers and volumes of every TJob plus each distinct image once, however many TJobs use it. Immutable.
+ */
 public final class Slice {
     public final String coiPhase;
     public final List<Load> loads;
+    public final double globalDiskGb;
 
-    Slice(String coiPhase, List<Load> loads) {
+    Slice(String coiPhase, List<Load> loads, double globalDiskGb) {
+        this.globalDiskGb = globalDiskGb;
         this.coiPhase = coiPhase;
         this.loads = Collections.unmodifiableList(new ArrayList<>(loads));
     }
