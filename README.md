@@ -400,6 +400,10 @@ With the [usage profile](#retorch-usage-profile) enabled it also generates the `
 
 ## RETORCH Usage Profile
 
+<p align="center">
+  <img src="img/hero-usageprofile.svg" alt="RETORCH Resource Usage Profile of an execution of eShopContainers on desktop and mobile: key figures and measured usage of the execution" width="900"/>
+</p>
+
 The usage profile shows how many resources an execution of the E2E test suite really used and what it would cost in
 different cloud deployments. It is a **single self-contained HTML file** (data, scripts, styles, charts and logos are
 inlined, no external requests) that is published by the pipeline and can be opened anywhere.
