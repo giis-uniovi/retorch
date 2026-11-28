@@ -109,18 +109,18 @@ public class GlobalDiskTests {
 
     @Test
     public void testImageSharedWithABrowserContainerCountsOnce() throws IOException {
-        // chrome-1 is one container of both TJobs: each row holds half of the 1 GiB image; tjoba also has its own node
+        // chrome-1 is one container of both TJobs: each row holds the full 1 GiB image; tjoba also has its own node
         Timeline t = timeline(phases("tjoba", 1000) + phases("tjobb", 1000)
                 + container("tjoba", 1000, "node-a", "sel/chrome:4", GIB, 0)
-                + container("tjoba", 1000, "chrome-1", "sel/chrome:4", GIB / 2, 0)
-                + container("tjobb", 1000, "chrome-1", "sel/chrome:4", GIB / 2, 0));
+                + container("tjoba", 1000, "chrome-1", "sel/chrome:4", GIB, 0)
+                + container("tjobb", 1000, "chrome-1", "sel/chrome:4", GIB, 0));
         assertEquals(1.0, t.peak("disk"), 1e-9);
-        // only the shared browser: the rows of the TJobs add up to the whole image
+        // only the shared browser: each TJob keeps the whole image (its own footprint), the global disk counts it once
         Timeline browser = timeline(phases("tjoba", 1000) + phases("tjobb", 1000)
-                + container("tjoba", 1000, "chrome-1", "sel/chrome:4", GIB / 2, 0)
-                + container("tjobb", 1000, "chrome-1", "sel/chrome:4", GIB / 2, 0));
+                + container("tjoba", 1000, "chrome-1", "sel/chrome:4", GIB, 0)
+                + container("tjobb", 1000, "chrome-1", "sel/chrome:4", GIB, 0));
         assertEquals(1.0, browser.peak("disk"), 1e-9);
-        assertEquals(1.0, perTJobSum(browser), 1e-9);
+        assertEquals(2.0, perTJobSum(browser), 1e-9);
     }
 
     @Test

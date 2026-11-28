@@ -21,9 +21,9 @@ import java.util.Map;
  * Storage rule: per TJob and second, {@code sum(writable layers) + sum(volumes) + sum(images of the DISTINCT images)} of
  * the containers that exist at that second. That is the footprint of ONE TJob ({@link Load#diskGb}). The GLOBAL disk of a
  * second ({@link Slice#globalDiskGb}) adds {@code layers + volumes} of all the running TJobs but counts each distinct image
- * (by name; the largest size if it differs) once: Docker stores the layers of an image once per host. A container that
- * several TJobs share (the browsers: the same container name in the rows of each TJob, with the image size already divided
- * among them) contributes the sum of its rows, i.e. the whole image.
+ * (by name; the largest size if it differs) once: Docker stores the layers of an image once per host. That also holds for
+ * the containers that several TJobs share (the browsers): every TJob row carries the full image size, so the image is
+ * counted once.
  */
 final class TimelineBuilder {
 
@@ -67,7 +67,7 @@ final class TimelineBuilder {
     private Slice sliceAt(double t) {
         List<Load> loads = new ArrayList<>();
         double ownGb = 0;
-        Map<String, Map<String, Double>> images = new HashMap<>(); // image -> container -> size (rows of all the TJobs)
+        Map<String, Double> images = new HashMap<>(); // distinct images of all the running TJobs -> largest size
         for (Window w : data.windows) {
             Map<String, Double> tjobImages = new HashMap<>();
             List<ImageUse> uses = new ArrayList<>();
@@ -80,13 +80,13 @@ final class TimelineBuilder {
                 }
                 ownGb += load.diskGb - imagesGb;
                 for (ImageUse u : uses) {
-                    images.computeIfAbsent(u.image, k -> new HashMap<>()).merge(u.container, u.gb, Double::sum);
+                    images.merge(u.image, u.gb, Math::max);
                 }
             }
         }
         double globalDiskGb = ownGb;
-        for (Map<String, Double> byContainer : images.values()) {
-            globalDiskGb += Collections.max(byContainer.values());
+        for (double gb : images.values()) {
+            globalDiskGb += gb;
         }
         return new Slice(coiPhaseAt(t), loads, globalDiskGb);
     }

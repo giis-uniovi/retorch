@@ -138,11 +138,11 @@ public class ExecutionMeasurementsTests {
             if ("selenium-node-chrome-1".equals(c.name)) {
                 assertEquals("selenium/node-chrome:4", c.image);
                 assertEquals(0.5, c.peakCpu, 1e-9);
-                assertEquals(0.5, c.imageGb, 1e-9); // the image of the shared container is split among the TJobs
+                assertEquals(1.0, c.imageGb, 1e-9); // every TJob keeps the full image of the shared container
                 assertEquals(0.09765625, c.layerGb, 1e-9);
             }
         }
-        // peak disk: tjoba 0.25 + 1 + (0.09765625 + 0.5) + 0.5, tjobb 0.09765625 + 0.5
+        // global peak disk: layers 0.25 + 2 x 0.09765625, plus the distinct images once: app 1 + node-chrome 1 + video 0.5
         assertEquals(2.9453125, m.toTimeline().peak("disk"), 1e-9);
     }
 
