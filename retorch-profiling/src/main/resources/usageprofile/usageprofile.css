@@ -111,6 +111,11 @@
   .brand-text { min-inline-size: 0; }
   .logo-badge { display: inline-flex; flex: none; }
   .logo-badge svg { block-size: clamp(3.25rem, 2.25rem + 4dvw, 5rem); inline-size: auto; display: block; }
+  /* Logo of the application under test: right after the GIIS logo, a bit smaller, with a thin divider; absent (hidden) without icon. */
+  .app-slot { display: inline-flex; flex: 0 1 auto; align-items: center; min-inline-size: 0; max-inline-size: 40%;
+    padding-inline-start: clamp(.625rem, 2dvw, 1rem); border-inline-start: 1px solid var(--line); }
+  .app-slot[hidden] { display: none; }
+  .app-logo { block-size: clamp(2.5rem, 1.75rem + 3dvw, 4rem); inline-size: auto; max-inline-size: 100%; object-fit: contain; display: block; }
   .prefs { display: flex; gap: .625rem 1rem; flex-wrap: wrap; align-items: center; }
   .pref { display: flex; gap: .5rem; align-items: center; }
 

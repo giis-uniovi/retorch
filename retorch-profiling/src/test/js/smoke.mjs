@@ -331,8 +331,49 @@ async function main() {
       check(b.problems.length === 0, `no JavaScript errors drawing the icons (${theme}) ` + JSON.stringify(b.problems));
     }
 
-    // accessibility
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+
+    // logo of the application under test: one informative image right after the GIIS logo, in both themes and widths
+    for (const [width, theme] of [[1300, 'light'], [1300, 'dark'], [390, 'light'], [390, 'dark']]) {
+      await b.view(width, 900);
+      await b.open(`${base}#lang=en&theme=${theme}`);
+      const app = JSON.parse(await b.ev(`JSON.stringify((function () {
+        var logos = document.querySelectorAll('img.app-logo'), img = logos[0], slot = document.getElementById('appLogo');
+        var giis = document.querySelector('.logo-badge svg').getBoundingClientRect(), r = img.getBoundingClientRect();
+        return {n: logos.length, inHeader: !!img.closest('header .brand'), alt: img.getAttribute('alt'), loaded: img.naturalWidth > 0,
+          afterGiis: slot.previousElementSibling.classList.contains('logo-badge') && slot.nextElementSibling.classList.contains('brand-text'),
+          shown: !slot.hidden, h: Math.round(r.height), giisH: Math.round(giis.height), inside: r.left >= 0 && r.right <= document.documentElement.clientWidth && document.querySelector('.brand-text h1').getBoundingClientRect().right <= document.documentElement.clientWidth + 1,
+          scroll: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1};
+      })())`));
+      check(app.n === 1 && app.inHeader && app.afterGiis && app.shown, `the header has exactly one app logo right after the GIIS logo (${width}, ${theme}): ${JSON.stringify(app)}`);
+      check(app.alt === 'petclinic' && app.loaded, `the app logo has the SUT name as alt and loads (${width}, ${theme})`);
+      check(app.h > 0 && app.h <= app.giisH && app.inside && app.scroll, `the app logo is not taller than the GIIS logo, stays inside the page and adds no horizontal scroll (${width}, ${theme})`);
+      if (theme === 'dark') {
+        const src = decodeURIComponent(await b.ev("document.querySelector('img.app-logo').getAttribute('src')"));
+        check(!src.includes('fill="#222222"') && src.includes('fill="#ff9900"'), `the dark ink of the app logo is recoloured in the dark theme (${width})`);
+      }
+    }
+    check(b.problems.length === 0, 'no JavaScript errors with the app logo ' + JSON.stringify(b.problems));
+
+    // the same page without a logo: nothing extra in the header
+    const plain = path.join(path.dirname(pagePath), 'usageprofile-noicon.html');
+    if (fs.existsSync(plain)) {
+      for (const width of [1300, 390]) {
+        await b.view(width, 900);
+        await b.open(pathToFileURL(plain).href + '#lang=en&theme=light');
+        check(await b.ev("document.querySelectorAll('.app-logo').length === 0 && document.getElementById('appLogo').hidden && document.getElementById('appLogo').getBoundingClientRect().width === 0"),
+          `a page without a logo has no .app-logo and no empty space (${width})`);
+        check(await b.ev('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1'), `no horizontal scroll without logo (${width})`);
+      }
+      if (axe) {
+        const v = await runAxe(b, axe, tags);
+        check(v.length === 0, 'axe: 0 violations without logo ' + (v.length ? JSON.stringify(v) : ''));
+      }
+      check(b.problems.length === 0, 'no JavaScript errors without logo ' + JSON.stringify(b.problems));
+      await b.view(1300, 1800);
+    }
+
+    // accessibility
     if (axe) {
       for (const theme of ['light', 'dark']) {
         for (const lang of flag('--full') ? ['es', 'en', 'fr', 'de'] : ['en']) {

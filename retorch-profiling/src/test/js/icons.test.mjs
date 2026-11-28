@@ -150,3 +150,46 @@ test('rich() with kinds adds the k_<n> image styles and the formatter puts provi
   assert.equal(r.formatter('b', 1), '{i_1|} b');
   assert.equal(r.formatter('c', 2), '{k_0|} c');
 });
+
+// ---- logo of the application under test ----
+
+const APP = '<svg viewBox="0 0 10 10"><path fill="#222222" d="M0 0"/><path fill="#ff9900" d="M1 1"/></svg>';
+
+test('app logo: without the key there is none and nothing fails', () => {
+  for (const block of [null, {providers: SVGS}, {app: ''}, {app: 5}]) {
+    const {Icons} = page(block);
+    assert.equal(Icons.hasApp(), false);
+    assert.equal(Icons.appUri(), '');
+    assert.equal(String(Icons.appImg('x')), '');
+  }
+});
+
+test('app logo: appImg is an informative image with the alt text and the class app-logo', () => {
+  const {Icons, Theme} = page({providers: SVGS, kinds: KINDS, app: APP});
+  Theme.set('light', false, true);
+  assert.equal(Icons.hasApp(), true);
+  assert.equal(Icons.has('AWS'), true, 'the providers still work');
+  const html = String(Icons.appImg('petclinic'));
+  assert.match(html, /^<img class="app-logo" src="data:image\/svg\+xml,[^"]+" alt="petclinic">$/);
+  assert.equal(decode(Icons.appUri()), APP);
+});
+
+test('app logo: the alt text is escaped', () => {
+  const {Icons} = page({app: APP});
+  const html = String(Icons.appImg('A "B" <script>&'));
+  assert.ok(html.includes('alt="A &quot;B&quot; &lt;script&gt;&amp;"'));
+  assert.ok(!html.includes('<script>'));
+});
+
+test('app logo: dark theme recolours the dark neutral fills only and the logo is re-created on a theme change', () => {
+  const {Icons, Theme} = page({app: APP});
+  Theme.set('light', false, true);
+  const light = Icons.appUri();
+  Theme.set('dark', false, true);
+  const dark = decode(Icons.appUri());
+  assert.notEqual(Icons.appUri(), light);
+  assert.equal(dark, APP.replace('#222222', VARS['--fg']));
+  assert.ok(dark.includes(ORANGE));
+  Theme.set('light', false, true);
+  assert.equal(Icons.appUri(), light);
+});

@@ -27,6 +27,7 @@
   "head.sut": "SUT",
   "head.branch": "Branch",
   "head.newTab": "(öffnet in neuem Tab)",
+  "head.appLogo": "Logo der Anwendung",
   "app.unknownDate": "unbekanntes Datum",
   "lang.label": "Sprache",
   "theme.label": "Design",
