@@ -41,8 +41,13 @@ public final class SutInfoDTO {
     /** From the process environment and the workspace (the {@code WORKSPACE} variable or the current directory). */
     public static SutInfoDTO detect() {
         Map<String, String> env = java.lang.System.getenv();
+        return detect(env, workspace(env));
+    }
+
+    /** The workspace of the execution: the {@code WORKSPACE} variable (Jenkins) or the current directory. */
+    public static Path workspace(Map<String, String> env) {
         String workspace = env.get("WORKSPACE");
-        return detect(env, Paths.get(workspace == null || workspace.isEmpty() ? "." : workspace));
+        return Paths.get(workspace == null || workspace.isEmpty() ? "." : workspace);
     }
 
     public static SutInfoDTO detect(Map<String, String> env, Path workspace) {

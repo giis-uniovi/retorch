@@ -14,6 +14,7 @@ import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceSource;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
+import giis.retorch.profiling.usageprofile.report.AppIcon;
 import giis.retorch.profiling.usageprofile.report.UsageProfileGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,7 +54,8 @@ public class UsageProfilerToolBox {
                 browserTjobs(plan, request.browserResourcePattern()));
         ExecutionGraphDTO graph = planFile == null ? null
                 : ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage());
-        new UsageProfileGenerator().generate(request.planName(), timeline, report, catalog, graph, SutInfoDTO.detect(), out);
+        new UsageProfileGenerator().generate(request.planName(), timeline, report, catalog, graph, SutInfoDTO.detect(),
+                request.appIcon() != null ? AppIcon.read(request.appIcon()) : AppIcon.detectAndRead(), out);
         log.info("Usage profile written to {}", out);
     }
 

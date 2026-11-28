@@ -9,6 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 /**
  * Command line entry point used by the generated Jenkins pipeline to build the usage profile of an
@@ -20,6 +22,8 @@ import java.io.IOException;
  * The opt-in providers (Oracle Cloud, IBM Cloud) read their regions from the system properties
  * {@code usageprofile-regions-oracle} / {@code usageprofile-regions-ibm} (comma separated), e.g.
  * {@code java -Dusageprofile-regions-ibm=us-south,eu-de -jar ...}; without them they are disabled.
+ * The logo of the application under test is {@code .retorch/app-icon.svg} of the workspace; the system property
+ * {@code usageprofile-app-icon=<path>} uses another SVG file instead.
  */
 public final class UsageProfileMain {
 
@@ -31,6 +35,12 @@ public final class UsageProfileMain {
     private UsageProfileMain() {
     }
 
+    /** The file of the system property {@value UsageProfileRequest#APP_ICON_PROPERTY}, or null (blank) to detect it in the workspace. */
+    private static Path appIconOverride() {
+        String file = java.lang.System.getProperty(UsageProfileRequest.APP_ICON_PROPERTY);
+        return file == null || file.trim().isEmpty() ? null : Paths.get(file.trim());
+    }
+
     public static void main(String[] args) throws IOException {
         if (args.length < MIN_ARGS || args.length > MAX_ARGS) {
             log.error("Usage: UsageProfileMain <planName> <usageCsv> <outputHtml> <azureRegions> <awsRegions> <priceCacheFile> [executionPlanJson]");
@@ -39,6 +49,6 @@ public final class UsageProfileMain {
         PriceSource prices = PriceSource.builder().regions("azure", args[3]).regions("aws", args[4])
                 .cacheFile(args[5]).maxAgeHours(PRICE_CACHE_HOURS).systemPropertyRegions().build();
         new UsageProfilerToolBox().generate(UsageProfileRequest.builder(args[0], args[1], args[2]).prices(prices)
-                .executionPlan(args.length == MAX_ARGS ? args[MAX_ARGS - 1] : null).build());
+                .executionPlan(args.length == MAX_ARGS ? args[MAX_ARGS - 1] : null).appIcon(appIconOverride()).build());
     }
 }

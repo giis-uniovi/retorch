@@ -7,6 +7,8 @@ package giis.retorch.profiling.main;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceSource;
 
+import java.nio.file.Path;
+
 /**
  * Everything {@link UsageProfilerToolBox#generate(UsageProfileRequest)} needs to build one usage profile. Immutable; use
  * {@link #builder(String, String, String)}.
@@ -18,6 +20,9 @@ public final class UsageProfileRequest {
     /** Default of {@link #BROWSER_RESOURCES_PROPERTY}. */
     public static final String DEFAULT_BROWSER_RESOURCES = "browser";
 
+    /** System property with the path of an SVG logo of the application under test (read by the command line entry point). */
+    public static final String APP_ICON_PROPERTY = "usageprofile-app-icon";
+
     private final String planName;
     private final String usageCsv;
     private final String outputHtml;
@@ -25,6 +30,7 @@ public final class UsageProfileRequest {
     private final PriceCatalog catalog;
     private final String executionPlanJson;
     private final String browserResourcePattern;
+    private final Path appIcon;
 
     private UsageProfileRequest(Builder b) {
         this.planName = b.planName;
@@ -34,6 +40,7 @@ public final class UsageProfileRequest {
         this.catalog = b.catalog;
         this.executionPlanJson = b.executionPlanJson;
         this.browserResourcePattern = b.browserResourcePattern;
+        this.appIcon = b.appIcon;
     }
 
     /**
@@ -77,6 +84,14 @@ public final class UsageProfileRequest {
         return browserResourcePattern;
     }
 
+    /**
+     * Explicit SVG logo of the application under test; null means "look for {@code .retorch/app-icon.svg} in the workspace". A
+     * missing or invalid file means no logo.
+     */
+    public Path appIcon() {
+        return appIcon;
+    }
+
     /** Builds a {@link UsageProfileRequest}. */
     public static final class Builder {
         private final String planName;
@@ -86,6 +101,7 @@ public final class UsageProfileRequest {
         private PriceCatalog catalog;
         private String executionPlanJson;
         private String browserResourcePattern = DEFAULT_BROWSER_RESOURCES;
+        private Path appIcon;
 
         private Builder(String planName, String usageCsv, String outputHtml) {
             this.planName = planName;
@@ -117,6 +133,12 @@ public final class UsageProfileRequest {
         /** Overrides the system property {@code usageprofile-browser-resources}; blank means the default. */
         public Builder browserResourcePattern(String pattern) {
             this.browserResourcePattern = pattern == null || pattern.trim().isEmpty() ? DEFAULT_BROWSER_RESOURCES : pattern.trim();
+            return this;
+        }
+
+        /** The logo of the application under test (SVG); optional, overrides the one detected in the workspace. */
+        public Builder appIcon(Path file) {
+            this.appIcon = file;
             return this;
         }
 

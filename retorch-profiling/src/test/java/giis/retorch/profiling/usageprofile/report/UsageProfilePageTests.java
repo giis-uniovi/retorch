@@ -47,6 +47,10 @@ public class UsageProfilePageTests {
     private static final String DATA = "src/test/java/giis/retorch/profiling/testdata/usageprofile/";
     /** Where the page for {@code src/test/js/smoke.mjs} is written (the profile {@code js-tests} opens it). */
     static final String SMOKE_PAGE = "target/usageprofile-smoke/usageprofile.html";
+    /** The same page without the logo of the application under test (the browser smoke test checks both). */
+    static final String SMOKE_PAGE_NO_ICON = "target/usageprofile-smoke/usageprofile-noicon.html";
+    /** Logo of the application under test used by the fixture page. */
+    static final String APP_ICON = "src/test/resources/appicon/app-icon.svg";
 
     private static PriceCatalog.VmOffer vm(String provider, String region, String name, double vcpu, double mem, double hourly) {
         return new PriceCatalog.VmOffer(provider, region, name, vcpu, mem, hourly);
@@ -73,8 +77,13 @@ public class UsageProfilePageTests {
         return catalog.build();
     }
 
-    /** Writes the page of the test fixtures (containers, plan with a browser TJob) with a fixed SUT, so it is deterministic. */
+    /** Writes the page of the test fixtures with the logo of the application under test of {@link #APP_ICON}. */
     static Path writeFixturePage(Path output) throws IOException {
+        return writeFixturePage(output, AppIcon.read(Paths.get(APP_ICON)));
+    }
+
+    /** Writes the page of the test fixtures (containers, plan with a browser TJob) with a fixed SUT, so it is deterministic. */
+    static Path writeFixturePage(Path output, String appIconSvg) throws IOException {
         ExecutionMeasurements measurements = ExecutionMeasurements.read(Paths.get(DATA + "usage-containers.csv"));
         Timeline timeline = measurements.toTimeline();
         List<ExecutionPlanReader.PlanNode> plan = ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json"));
@@ -82,7 +91,7 @@ public class UsageProfilePageTests {
         CostReportDTO report = new CostCalculator().calculate(timeline, catalog, new HashSet<>(Arrays.asList("TJOBB")));
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage());
         new UsageProfileGenerator().generate("FixturePlan", timeline, report, catalog, graph,
-                new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main"), output);
+                new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main"), appIconSvg, output);
         return output;
     }
 
@@ -95,6 +104,9 @@ public class UsageProfilePageTests {
         assertTrue(html.contains("\"reservations\":[{"));
         assertFalse(html.contains("\"graph\":null"));
         assertEquals(1, html.split("<\\/script>\\s*</body>", -1).length - 1);
+        assertTrue(iconsOf(html).has("app"));
+        String plain = new String(Files.readAllBytes(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null)), StandardCharsets.UTF_8);
+        assertFalse(iconsOf(plain).has("app"));
     }
 
     // ---- translations: one JSON per language, the same keys as English ----
@@ -183,7 +195,7 @@ public class UsageProfilePageTests {
 
     @Test
     public void testThePageCarriesTheIconsOfTheProvidersAndKindsOfItsAlternativesOnly() throws IOException {
-        String html = new String(Files.readAllBytes(writeFixturePage(Paths.get(SMOKE_PAGE))), StandardCharsets.UTF_8);
+        String html = new String(Files.readAllBytes(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null)), StandardCharsets.UTF_8);
         assertFalse(html.contains("/*ICONS*/"));
         JsonNode icons = iconsOf(html);
         assertEquals(new TreeSet<>(Arrays.asList("providers", "kinds")), keys(icons));

@@ -71,6 +71,15 @@ public class UsageProfileGenerator {
     /** Same as above, adding the SUT and branch shown in the header ({@link SutInfoDTO#none()} when unknown). */
     public void generate(String planName, Timeline timeline, CostReportDTO report, PriceCatalog catalog,
                          ExecutionGraphDTO graph, SutInfoDTO sut, Path output) throws IOException {
+        generate(planName, timeline, report, catalog, graph, sut, null, output);
+    }
+
+    /**
+     * Same as above, adding the logo of the application under test shown in the header: the text of an SVG already read and
+     * validated by {@link AppIcon}, or null/blank for no logo. It goes in the icons block, never in the data of the page.
+     */
+    public void generate(String planName, Timeline timeline, CostReportDTO report, PriceCatalog catalog,
+                         ExecutionGraphDTO graph, SutInfoDTO sut, String appIconSvg, Path output) throws IOException {
         UsageProfileDTO data = new UsageProfileDTO(planName, catalog.fetchedAtEpochMs, report, sample(timeline), graph, sut);
         // the JSON goes last: it is user data and must never be scanned for placeholders
         String html = resource(DIR + "usageprofile.html")
@@ -81,7 +90,7 @@ public class UsageProfileGenerator {
                 .replace("/*ECHARTS*/", inlineScript(resource(DIR + "echarts.min.js")))
                 .replace("/*APP*/", inlineScript(appScript()))
                 .replace("/*I18N*/", translations().replace("</", "<\\/"))
-                .replace("/*ICONS*/", icons(valuesOf(report, false), valuesOf(report, true)).replace("</", "<\\/"))
+                .replace("/*ICONS*/", icons(valuesOf(report, false), valuesOf(report, true), appIconSvg).replace("</", "<\\/"))
                 .replace("/*DATA*/", toJson(data).replace("</", "<\\/"));
         if (output.getParent() != null) {
             Files.createDirectories(output.getParent());
@@ -141,9 +150,17 @@ public class UsageProfileGenerator {
      * providers and kinds are included, so unused icons cost nothing.
      */
     static String icons(Set<String> providers, Set<String> kinds) throws IOException {
+        return icons(providers, kinds, null);
+    }
+
+    /** As above, plus the key {@code "app"} with the logo of the application under test, only when {@code appSvg} is not blank. */
+    static String icons(Set<String> providers, Set<String> kinds, String appSvg) throws IOException {
         ObjectNode json = MAPPER.createObjectNode();
         json.set("providers", iconSet(providers, PROVIDER_ICONS));
         json.set("kinds", iconSet(kinds, KIND_ICONS));
+        if (appSvg != null && !appSvg.trim().isEmpty()) {
+            json.put("app", appSvg.trim());
+        }
         return json.toString();
     }
 
