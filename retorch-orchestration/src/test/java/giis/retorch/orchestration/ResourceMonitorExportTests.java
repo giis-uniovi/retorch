@@ -107,22 +107,73 @@ public class ResourceMonitorExportTests {
     }
 
     private List<String> export() throws Exception {
+        return Files.readAllLines(runExport("https://github.com/giis-uniovi/retorch-st-petclinic.git", "main"), StandardCharsets.UTF_8)
+                .stream().map(line -> line.replace("\r", "")).collect(java.util.stream.Collectors.toList());
+    }
+
+    /** Runs export with the GIT_URL (null: unset) and branch given and returns the usage file that it wrote (the only csv of artifacts). */
+    private Path runExport(String gitUrl, String branch) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(bash(), posix(scripts.resolve("resourcemonitor.sh")), "export")
                 .directory(workspace.toFile()).redirectErrorStream(true);
         pb.environment().put("WORKSPACE", posix(workspace));
         pb.environment().put("BUILD_NUMBER", "7");
-        pb.environment().put("BRANCH_NAME", "main");
+        pb.environment().put("BRANCH_NAME", branch);
+        pb.environment().remove("GIT_URL");
+        if (gitUrl != null) {
+            pb.environment().put("GIT_URL", gitUrl);
+        }
         pb.environment().put("SCRIPTS_FOLDER", posix(scripts));
         File log = tmp.newFile();
         pb.redirectOutput(log);
         Process p = pb.start();
         assertTrue(p.waitFor(60, TimeUnit.SECONDS));
         assertEquals(new String(Files.readAllBytes(log.toPath()), StandardCharsets.UTF_8), 0, p.exitValue());
-        List<String> lines = new ArrayList<>();
-        for (String line : Files.readAllLines(workspace.resolve("artifacts/usageprofile-main-7.csv"), StandardCharsets.UTF_8)) {
-            lines.add(line.replace("\r", ""));
+        try (java.util.stream.Stream<Path> files = Files.list(workspace.resolve("artifacts"))) {
+            List<Path> usage = files.filter(f -> f.getFileName().toString().startsWith("usageprofile-"))
+                    .collect(java.util.stream.Collectors.toList());
+            assertEquals(usage.toString(), 1, usage.size());
+            return usage.get(0);
         }
-        return lines;
+    }
+
+    /** The name of the usage file written by export. */
+    private String usageFileName(String gitUrl, String branch) throws Exception {
+        Path file = runExport(gitUrl, branch);
+        String name = file.getFileName().toString();
+        Files.delete(file);
+        return name;
+    }
+
+    /** The file that the consumer (generateusageprofile.sh) reads is the one that the producer writes: both call usagefile.sh. */
+    @Test
+    public void testUsageFileNameDependsOnTheSutBranchAndExecution() throws Exception {
+        assertEquals("usageprofile-retorch-st-petclinic-main-7.csv",
+                usageFileName("https://github.com/giis-uniovi/retorch-st-petclinic.git", "main"));
+        assertEquals("usageprofile-retorch-st-petclinic-main-7.csv",
+                usageFileName("https://github.com/giis-uniovi/retorch-st-petclinic", "main"));
+        assertEquals("usageprofile-retorch-st-petclinic-main-7.csv",
+                usageFileName("git@github.com:giis-uniovi/retorch-st-petclinic.git", "main"));
+        assertEquals("usageprofile-retorch-st-petclinic-main-7.csv",
+                usageFileName("https://github.com/giis-uniovi/retorch-st-petclinic.git/", "main"));
+        assertEquals("usageprofile-repo-main-7.csv", usageFileName("git@host:repo.git", "main"));
+        assertEquals("no GIT_URL: the system name given to the orchestrator",
+                "usageprofile-SyntheticIntegration-main-7.csv", usageFileName(null, "main"));
+        assertEquals("empty GIT_URL", "usageprofile-SyntheticIntegration-main-7.csv", usageFileName("", "main"));
+        assertEquals("special characters", "usageprofile-my_repo_x-main-7.csv",
+                usageFileName("https://github.com/org/my repo$x.git", "main"));
+        assertEquals("slashes of the branch are removed, a dash separates the execution",
+                "usageprofile-retorch-st-petclinic-featurex1-7.csv",
+                usageFileName("https://github.com/giis-uniovi/retorch-st-petclinic.git", "feature/x1"));
+        assertEquals("other characters of the branch", "usageprofile-retorch-st-petclinic-fix_bug_-7.csv",
+                usageFileName("https://github.com/giis-uniovi/retorch-st-petclinic.git", "fix bug$"));
+    }
+
+    @Test
+    public void testUsageProfileScriptReadsTheFileNamedByTheSameHelper() throws Exception {
+        String script = new String(Files.readAllBytes(scripts.resolve("generateusageprofile.sh")), StandardCharsets.UTF_8);
+        assertTrue(script, script.contains("USAGE_FILE=$(\"$SCRIPTS_FOLDER/usagefile.sh\")"));
+        String monitor = new String(Files.readAllBytes(scripts.resolve("resourcemonitor.sh")), StandardCharsets.UTF_8);
+        assertTrue(monitor, monitor.contains("out=$(\"$SCRIPTS_FOLDER/usagefile.sh\")"));
     }
 
     private void writeBrowsers() throws Exception {

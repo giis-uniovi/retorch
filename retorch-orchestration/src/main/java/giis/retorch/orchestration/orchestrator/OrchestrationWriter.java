@@ -36,6 +36,14 @@ public class OrchestrationWriter {
      * @return the text of the Jenkinsfile (the caller decides where to write it)
      */
     public String generate(ExecutionPlan plan, RetorchConfig config) throws IOException {
+        return generate(plan, config, null);
+    }
+
+    /**
+     * @param systemName system name given to the orchestrator (the fallback name of the SUT in the usage file name)
+     * @return the text of the Jenkinsfile (the caller decides where to write it)
+     */
+    public String generate(ExecutionPlan plan, RetorchConfig config, String systemName) throws IOException {
         Map<Integer, LinkedList<Activity>> activities = plan.getSortedActivities();
         String pipeline = new JenkinsfileRenderer(readCustomJenkinsPostSteps()).render(plan, config);
 
@@ -59,7 +67,7 @@ public class OrchestrationWriter {
         if (firstTJobName == null) {
             throw new IllegalArgumentException("The plan has no TJob with test cases");
         }
-        ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths);
+        ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths, systemName);
         scriptGenerator.generateScriptsTJob();
         scriptGenerator.generateScriptsCOI(firstTJobName);
         if (config.profiling()) {

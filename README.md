@@ -411,7 +411,7 @@ The `post` block archives the artifacts of the build. `artifacts/` has a single 
 ```
 artifacts/
 ├── usageprofile.html                      (only with the usage profile)
-├── usageprofile-<branch>-<build>.csv      (only with the usage profile)
+├── usageprofile-<sut>-<branch>-<build>.csv (only with the usage profile)
 ├── lifecycletimingsexec<branch>-<build>.csv
 └── debug/
     ├── testlogs/                          one log file per TJob, copied as is from target/testlogs
@@ -429,7 +429,7 @@ the build fails; the CSV files only when it succeeds.
    and disk of the containers of that TJob; it stops when the TJob is torn down. The start and end of every lifecycle
    phase (set-up, test execution, tear-down) are timestamped as before.
 2. When the infrastructure is torn down, `resourcemonitor.sh export` writes the **single usage file**
-   `artifacts/usageprofile-<branch>-<build>.csv`, with the columns
+   `artifacts/usageprofile-<sut>-<branch>-<build>.csv`, with the columns
    `kind;tjobname;stage;item;start;end;cpu_percent;mem_bytes;disk_bytes;image;image_bytes;volume_bytes`. A `phase` row
    gives the start and end of a lifecycle phase of a TJob (the infrastructure phases belong to the TJob named `COI`); a
    `sample` row gives the CPU (percentage of one core), memory and writable-layer size (bytes) of a container at an
@@ -441,6 +441,13 @@ the build fails; the CSV files only when it succeeds.
    name, the largest size if it differs), because Docker stores the layers of an image once per host. A browser container
    shared by several TJobs contributes the sum of its rows, i.e. the whole image. The cost of the volume is split between
    the running TJobs in proportion to their footprint.
+   The file name is computed by one generated helper, `usagefile.sh`, that both `resourcemonitor.sh export` (writer) and
+   `generateusageprofile.sh` (reader) call: `<sut>` is the name of the tested repository (the one the page shows as SUT): the
+   last segment of the Jenkins variable `GIT_URL` without `.git` (https, `git@host:org/repo.git` and trailing slash forms),
+   or the system name given to the orchestrator when `GIT_URL` is empty; `<branch>` is `BRANCH_NAME` without slashes and
+   `<build>` is `BUILD_NUMBER`, separated by dashes so a branch ending in a digit is not ambiguous. Characters other than
+   letters, digits, `.`, `_` and `-` become `_`. Example: `usageprofile-retorch-st-petclinic-main-7.csv`. The lifecycle
+   file `lifecycletimingsexec<branch>-<build>.csv` keeps its name.
 3. The `Usage-Profile` stage runs `generateusageprofile.sh`, which builds the usage profile from that file and from
    `.retorch/executionplan.json`, and the `post` block publishes the page (`artifacts/usageprofile.html`, copied to
    `target/usageprofile-report/` because publishHTML copies its whole folder) as the "RETORCH Usage Profile" report. A failure of this stage marks it unstable but never fails the build.

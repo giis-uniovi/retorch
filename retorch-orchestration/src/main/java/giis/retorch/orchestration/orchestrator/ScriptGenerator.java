@@ -38,6 +38,7 @@ public class ScriptGenerator {
         WAIT_FOR_SUT("base-waitforSUT.sh", Location.SCRIPTS, "waitforSUT.sh", Phase.TJOB, false),
         WRITE_TIME("base-writetime.sh", Location.SCRIPTS, "writetime.sh", Phase.TJOB, false),
         RESOURCE_MONITOR("base-resourcemonitor.sh", Location.SCRIPTS, "resourcemonitor.sh", Phase.TJOB, true),
+        USAGE_FILE("base-usagefile.sh", Location.SCRIPTS, "usagefile.sh", Phase.TJOB, true),
         USAGE_PROFILE("base-generateusageprofile.sh", Location.SCRIPTS, "generateusageprofile.sh", Phase.TJOB, true),
         COLLECT_DEBUG("base-collectdebug.sh", Location.SCRIPTS, "collectdebug.sh", Phase.TJOB, false),
         STORE_CONTAINER_LOGS("base-storeContainerLogs.sh", Location.SCRIPTS, "storeContainerLogs.sh", Phase.TJOB, false),
@@ -64,10 +65,26 @@ public class ScriptGenerator {
     private static final Logger log = LoggerFactory.getLogger(ScriptGenerator.class);
     private final RetorchConfig config;
     private final RetorchPaths paths;
+    private final String sutName;
 
     public ScriptGenerator(RetorchConfig config, RetorchPaths paths) {
+        this(config, paths, null);
+    }
+
+    /**
+     * @param systemName system name given to the orchestrator: the name of the SUT in the usage file name when the
+     *                   Jenkins variable GIT_URL is empty (see {@code usagefile.sh}); see {@link #safeToken}
+     */
+    public ScriptGenerator(RetorchConfig config, RetorchPaths paths, String systemName) {
         this.config = config;
         this.paths = paths;
+        this.sutName = safeToken(systemName);
+    }
+
+    /** The text with every character that is not a letter, a digit, dot, underscore or dash replaced by an underscore; "sut" if empty. */
+    static String safeToken(String text) {
+        String safe = text == null ? "" : text.replaceAll("[^A-Za-z0-9._-]", "_");
+        return safe.isEmpty() ? "sut" : safe;
     }
 
     /**
@@ -80,6 +97,7 @@ public class ScriptGenerator {
         mapValues.put("${SUT-WAIT-HTML}", config.sutWaitHtml());
         mapValues.put("${SUT-WAIT-INTERVAL}", String.valueOf(config.sutWaitInterval()));
         mapValues.put("${SUT-WAIT-LIMIT}", String.valueOf(config.sutWaitLimit()));
+        mapValues.put("${SUT_NAME_PLACEHOLDER}", sutName);
         mapValues.put("${PROFILING_JAR_URL_PLACEHOLDER}", config.profilingJarUrl());
         mapValues.put("${CUSTOM_USAGEPROFILE_COMMANDS}", getCustomContent(CustomHook.USAGE_PROFILE));
         mapValues.put("${AZURE_REGION_PLACEHOLDER}", config.azureRegion());

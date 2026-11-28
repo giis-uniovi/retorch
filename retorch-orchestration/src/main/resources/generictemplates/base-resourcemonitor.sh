@@ -6,7 +6,7 @@
 #   stop  <TJobName> : stops the sampler of the TJob
 #   startbrowsers    : launches the background sampler of the containerized browsers (see below)
 #   stopbrowsers     : stops it
-#   export           : writes $WORKSPACE/artifacts/usageprofile-<branch>-<build>.csv, the single usage file with the
+#   export           : writes the usage file, $WORKSPACE/artifacts/usageprofile-<sutname>-<branch>-<exec>.csv (the name comes from usagefile.sh), with the
 #                      lifecycle phases of the TJobs (taken from the lifecycle file written by
 #                      savetjoblifecycledata.sh, which is removed) and all the resource measurements
 # Columns: kind;tjobname;stage;item;start;end;cpu_percent;mem_bytes;disk_bytes;image;image_bytes;volume_bytes
@@ -173,7 +173,7 @@ case "$1" in
     fi
     ;;
   export)
-    out="$WORKSPACE/artifacts/usageprofile-${BRANCH_NAME///}-${BUILD_NUMBER}.csv"
+    out=$("$SCRIPTS_FOLDER/usagefile.sh")
     lifecycle="$WORKSPACE/artifacts/lifecycletimingsexec${BRANCH_NAME///}-${BUILD_NUMBER}.csv"
     mkdir -p "$WORKSPACE/artifacts"
     echo "$HEADER" >"$out"
