@@ -236,6 +236,51 @@ public class WorkspaceConfigTests {
         }
     }
 
+    @Test
+    public void testBrowserResourcePatternIsValidatedAndHasADefault() {
+        Properties props = new Properties();
+        assertEquals("browser", new RetorchConfig(props, "f").browserResourcePattern().pattern());
+        props.setProperty("browser-resource-pattern", "  ");
+        assertEquals("browser", new RetorchConfig(props, "f").browserResourcePattern().pattern());
+        props.setProperty("browser-resource-pattern", "web|chrome");
+        assertTrue(new RetorchConfig(props, "f").browserResourcePattern().matcher("WebBrowser").find());
+        assertTrue("case-insensitive", new RetorchConfig(props, "f").browserResourcePattern().matcher("CHROME-x").find());
+        for (String bad : new String[] {"a'b", "a b", "a;rm", "$(x)", "(unclosed", "a\"b"}) {
+            props.setProperty("browser-resource-pattern", bad);
+            try {
+                new RetorchConfig(props, "f.properties").browserResourcePattern();
+                fail("must be rejected: " + bad);
+            } catch (IllegalStateException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains("browser-resource-pattern")
+                        && e.getMessage().contains("f.properties"));
+            }
+        }
+    }
+
+    @Test
+    public void testTJobsWithBrowserResourcesAreListedInTheMonitorScript() throws Exception {
+        String none = generatedScript("", "resourcemonitor.sh");
+        assertTrue(none, none.contains("\nBROWSER_TJOBS=''\n"));
+        assertEquals("the default pattern matches no resource of this system", none,
+                generatedScript("browser-resource-pattern=browser", "resourcemonitor.sh"));
+        String with = generatedScript("browser-resource-pattern=mock|heavyin", "resourcemonitor.sh");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^BROWSER_TJOBS='([^']+)'$").matcher(with);
+        assertTrue(with, m.find());
+        for (String id : m.group(1).split(" ")) {
+            assertTrue("TJob id as in the stages: " + id, id.matches("tjob[a-z0-9]*"));
+        }
+        assertTrue("an invalid pattern is rejected when the configuration is loaded", rejects("browser-resource-pattern=a;b"));
+    }
+
+    private boolean rejects(String extraProperties) throws Exception {
+        try {
+            usageProfileScript(extraProperties);
+            return false;
+        } catch (IllegalStateException e) {
+            return e.getMessage().contains("browser-resource-pattern");
+        }
+    }
+
     private String generatedScript(String extraProperties, String script) throws Exception {
         usageProfileScript(extraProperties);
         return new String(Files.readAllBytes(lastWorkspace.resolve(".retorch/scripts/" + script)), StandardCharsets.UTF_8);

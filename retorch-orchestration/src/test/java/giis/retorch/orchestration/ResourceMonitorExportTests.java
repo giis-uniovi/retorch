@@ -53,9 +53,19 @@ public class ResourceMonitorExportTests {
         new OrchestrationGenerator(new RetorchPaths(workspace)).generateJenkinsfile(
                 "giis.retorch.orchestration.testdata.integration", "SyntheticIntegration", tmp.newFolder().getPath());
         scripts = workspace.resolve(".retorch/scripts");
+        browserTJobs("");
         data = workspace.resolve("retorchcostestimationdata/exec7");
         Files.createDirectories(data);
         Files.createDirectories(workspace.resolve("artifacts"));
+    }
+
+    /** Sets the TJobs that use a browser in the generated script (what the generator derives from the plan). */
+    private void browserTJobs(String ids) throws Exception {
+        Path script = scripts.resolve("resourcemonitor.sh");
+        String text = new String(Files.readAllBytes(script), StandardCharsets.UTF_8);
+        assertTrue("the script has the list of TJobs", text.matches("(?s).*\nBROWSER_TJOBS='[^']*'\n.*"));
+        String replaced = text.replaceAll("(?m)^BROWSER_TJOBS='[^']*'$", "BROWSER_TJOBS='" + ids + "'");
+        Files.write(script, replaced.getBytes(StandardCharsets.UTF_8));
     }
 
     /** Git Bash when it is installed (on Windows the first bash of the PATH may be WSL, which has other paths), else bash. */
@@ -223,6 +233,53 @@ public class ResourceMonitorExportTests {
                 "container;tjobc;1;video-1;8400;;;;;selenium/video:ffmpeg;500;7",
                 "sample;tjobc;1;video-1;8400;;20;300;0;;;",
                 "sample;tjobc;1;video-1;8500;;20;300;20;;;"), browserRows(usage));
+    }
+
+    @Test
+    public void testOnlyTheTJobsThatUseABrowserReceiveItsRows() throws Exception {
+        writeLifecycle();
+        writeBrowsers();
+        browserTJobs("tjoba tjobc");
+        List<String> usage = export();
+        // tjobb runs in parallel with tjoba but has no browser resource: no rows and no container row, and the
+        // split is among the candidates only (tjoba alone)
+        assertEquals(Arrays.asList(
+                "container;tjoba;0;chrome-1;1050;;;;;" + CHROME + ";1000;0",
+                "sample;tjoba;0;chrome-1;1050;;30;600;10;;;",
+                "sample;tjoba;0;chrome-1;2300;;40;1000;150;;;",
+                "sample;tjoba;0;chrome-1;5500;;10;100;0;;;",
+                "container;tjobc;1;video-1;8400;;;;;selenium/video:ffmpeg;500;7",
+                "sample;tjobc;1;video-1;8400;;20;300;0;;;",
+                "sample;tjobc;1;video-1;8500;;20;300;20;;;"), browserRows(usage));
+        for (String line : usage) {
+            assertFalse(line, line.startsWith("container;tjobb;") || (line.startsWith("sample;tjobb;") && line.contains("chrome-1")));
+        }
+    }
+
+    @Test
+    public void testTheSetupToTeardownFallbackIsRestrictedToTheBrowserTJobs() throws Exception {
+        writeLifecycle();
+        writeBrowsers();
+        browserTJobs("tjobb tjobc");
+        List<String> usage = export();
+        // 1050 is only inside the set-up..tear-down of tjoba (not a candidate): dropped; the others go to tjobb alone
+        assertEquals(Arrays.asList(
+                "container;tjobb;0;chrome-1;2300;;;;;" + CHROME + ";1000;0",
+                "sample;tjobb;0;chrome-1;2300;;40;1000;150;;;",
+                "sample;tjobb;0;chrome-1;5500;;10;100;0;;;",
+                "container;tjobc;1;video-1;8400;;;;;selenium/video:ffmpeg;500;7",
+                "sample;tjobc;1;video-1;8400;;20;300;0;;;",
+                "sample;tjobc;1;video-1;8500;;20;300;20;;;"), browserRows(usage));
+    }
+
+    @Test
+    public void testAnEmptyListOfBrowserTJobsMeansEveryTJobIsACandidate() throws Exception {
+        writeLifecycle();
+        writeBrowsers();
+        browserTJobs("");
+        List<String> usage = export();
+        assertTrue(usage.contains("sample;tjobb;0;chrome-1;2300;;20.00;500;75;;;"));
+        assertTrue(usage.contains("sample;tjoba;0;chrome-1;2300;;20.00;500;75;;;"));
     }
 
     @Test

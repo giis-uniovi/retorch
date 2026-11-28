@@ -92,12 +92,27 @@ public class ScriptGenerator {
      * in the continuous integration system.
      */
     public void generateScriptsTJob() throws IOException {
+        generateScriptsTJob(java.util.Collections.<String>emptyList());
+    }
+
+    /**
+     * @param browserTJobs ids (lower case) of the TJobs that have a browser resource: the only ones that receive the
+     *                     rows of the shared browsers when the usage file is exported (empty: all the TJobs); each id
+     *                     must be a safe token because the list is written in {@code resourcemonitor.sh}
+     */
+    public void generateScriptsTJob(java.util.List<String> browserTJobs) throws IOException {
         checkFolderExists(paths.tjobScriptsDir());
         Map<String, String> mapValues = new HashMap<>();
         mapValues.put("${SUT-WAIT-HTML}", config.sutWaitHtml());
         mapValues.put("${SUT-WAIT-INTERVAL}", String.valueOf(config.sutWaitInterval()));
         mapValues.put("${SUT-WAIT-LIMIT}", String.valueOf(config.sutWaitLimit()));
         mapValues.put("${SUT_NAME_PLACEHOLDER}", sutName);
+        for (String id : browserTJobs) {
+            if (!id.matches("[A-Za-z0-9._-]+")) {
+                throw new IllegalStateException("The TJob id '" + id + "' cannot be written in the scripts");
+            }
+        }
+        mapValues.put("${BROWSER_TJOBS_PLACEHOLDER}", String.join(" ", browserTJobs));
         mapValues.put("${PROFILING_JAR_URL_PLACEHOLDER}", config.profilingJarUrl());
         mapValues.put("${CUSTOM_USAGEPROFILE_COMMANDS}", getCustomContent(CustomHook.USAGE_PROFILE));
         mapValues.put("${AZURE_REGION_PLACEHOLDER}", config.azureRegion());

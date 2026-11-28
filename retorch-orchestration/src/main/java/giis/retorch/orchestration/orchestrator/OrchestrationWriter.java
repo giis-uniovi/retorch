@@ -53,11 +53,19 @@ public class OrchestrationWriter {
         Files.deleteIfExists(paths.executionPlanFile()); // never keep the plan of a previous generation
         EnvFileWriter envFileWriter = new EnvFileWriter(paths);
         String firstTJobName = null;
+        java.util.List<String> browserTJobs = new java.util.ArrayList<>();
+        java.util.regex.Pattern browserResource = config.browserResourcePattern();
         for (LinkedList<Activity> stage : new TreeMap<>(activities).values()) {
             for (Activity activity : stage) {
                 TJob tJob = activity.getTJob();
                 if (!JenkinsfileRenderer.isGateway(tJob)) {
                     envFileWriter.write(JenkinsfileRenderer.environmentOf(tJob, config), tJob);
+                    for (giis.retorch.orchestration.model.Resource resource : tJob.getListResourceClasses()) {
+                        if (browserResource.matcher(resource.getResourceID()).find()) {
+                            browserTJobs.add(JenkinsfileRenderer.idOf(tJob));
+                            break;
+                        }
+                    }
                     if (firstTJobName == null) {
                         firstTJobName = JenkinsfileRenderer.idOf(tJob);
                     }
@@ -68,7 +76,7 @@ public class OrchestrationWriter {
             throw new IllegalArgumentException("The plan has no TJob with test cases");
         }
         ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths, systemName);
-        scriptGenerator.generateScriptsTJob();
+        scriptGenerator.generateScriptsTJob(browserTJobs);
         scriptGenerator.generateScriptsCOI(firstTJobName);
         if (config.profiling()) {
             new ExecutionPlanWriter(paths).write(activities);

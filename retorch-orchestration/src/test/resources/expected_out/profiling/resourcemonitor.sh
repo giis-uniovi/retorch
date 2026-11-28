@@ -25,6 +25,9 @@ INTERVAL="${RETORCH_MONITOR_INTERVAL:-5}"
 BROWSER_IMAGES_DEFAULT='selenium/(standalone-|node-(chrome|firefox|edge|opera)|video)'
 BROWSER_IMAGES="${RETORCH_BROWSER_IMAGES:-${BROWSER_IMAGES_CONFIGURED:-$BROWSER_IMAGES_DEFAULT}}"
 BROWSERS_FILE="$DATA_DIR/resources-browsers.csv"
+# TJobs (lower case ids, space separated) that declare a browser resource: only they receive the rows of the browsers.
+# Empty (no TJob declares one): every TJob is a candidate.
+BROWSER_TJOBS=''
 HEADER="kind;tjobname;stage;item;start;end;cpu_percent;mem_bytes;disk_bytes;image;image_bytes;volume_bytes"
 
 # Converts "1.5GiB" / "12kB" / "0B" into bytes
@@ -103,6 +106,7 @@ sample_browsers() {
 }
 
 # Assigns the rows of the browsers file ($2) to the TJobs of the lifecycle file ($1) by time window (see the header).
+# Only the TJobs of BROWSER_TJOBS are candidates (every TJob when it is empty).
 # The browser containers are shared and long-lived (they exist before the execution and serve every TJob), so:
 #  - disk_bytes is the growth of the writable layer since the first sample of this execution (never negative), because the
 #    absolute size holds the history of previous builds; it is split, like CPU and memory, among the matching TJobs
@@ -110,14 +114,14 @@ sample_browsers() {
 #    every other image, each TJob keeps its full size (its own footprint) and the usage profile counts a shared image once
 #    when it adds up the disk of the whole execution
 assign_browsers() {
-  awk -F';' '
-    FNR==NR{gsub(/\r/,"");if(FNR>1&&$1!=""){t++;name[t]=$1;stage[t]=$2;ss[t]=$5+0;te[t]=$10+0;xs[t]=$7+0;xe[t]=$8+0};next}
+  awk -F';' -v bt="$BROWSER_TJOBS" '
+    FNR==NR{gsub(/\r/,"");if(FNR>1&&$1!=""){t++;name[t]=$1;stage[t]=$2;ss[t]=$5+0;te[t]=$10+0;xs[t]=$7+0;xe[t]=$8+0;cand[t]=(bt==""||index(" "bt" "," "$1" ")>0)};next}
     $1=="container"{info[$4]=$10";"$11";"$12;next}
     $1!="sample"{next}
     {ts=$5+0;n=0
      if(!($4 in base))base[$4]=$9+0
-     for(i=1;i<=t;i++)if(xs[i]>0&&xe[i]>0&&ts>=xs[i]&&ts<=xe[i])m[++n]=i
-     if(n==0)for(i=1;i<=t;i++)if(ss[i]>0&&te[i]>0&&ts>=ss[i]&&ts<=te[i])m[++n]=i
+     for(i=1;i<=t;i++)if(cand[i]&&xs[i]>0&&xe[i]>0&&ts>=xs[i]&&ts<=xe[i])m[++n]=i
+     if(n==0)for(i=1;i<=t;i++)if(cand[i]&&ss[i]>0&&te[i]>0&&ts>=ss[i]&&ts<=te[i])m[++n]=i
      if(n==0)next
      cpu=(n==1)?$7:sprintf("%.2f",$7/n)
      grow=$9-base[$4];if(grow<0)grow=0

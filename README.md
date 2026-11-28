@@ -252,6 +252,9 @@ The following parameters are optional and only matter for the [usage profile](#r
 - `browser-container-images` (optional): extended regex over the image names of the containerized browsers whose resources
   are measured (see [Containerized browsers](#containerized-browsers)); default
   `selenium/(standalone-|node-(chrome|firefox|edge|opera)|video)`. Only letters, digits and `_ . / : | ( ) ? * + ^ [ ] { } , -`.
+- `browser-resource-pattern` (optional): case-insensitive regex over the ids of the resources; the TJobs that have a resource
+  whose id matches it are the ones that use the containerized browsers (see [Containerized browsers](#containerized-browsers));
+  default `browser` (matches `web-browser`, `chrome-browser`, `webbrowser`). Same characters as `browser-container-images`.
 - `profiling-jar-url`: where the pipeline downloads the profiling tool (`retorch-profiling-cli.jar`) from the first time
   (default: the latest GitHub release).  A project can prepare the jar itself in the optional
   `custom-usageprofile` snippet (see below).
@@ -472,9 +475,13 @@ with higher precedence, with the `RETORCH_BROWSER_IMAGES` environment variable o
 
 When the usage file is exported the samples are **attributed to the TJobs by time window**, without changing the tests:
 
-- the sample belongs to the TJobs whose test execution contains its instant; if none does, to those whose set-up to
+- only the TJobs that **use a browser** are candidates: the generator writes in `resourcemonitor.sh` the ids of the TJobs
+  with at least one resource whose id matches `browser-resource-pattern` (default `browser`, case-insensitive). The other
+  TJobs (e.g. API tests) receive no browser rows, not even `container` rows. If no TJob matches (the project names its
+  browser resource differently and has not set the property) every TJob is a candidate, as if the list were not there;
+- the sample belongs to the candidate TJobs whose test execution contains its instant; if none does, to those whose set-up to
   tear-down contains it; if none, it is dropped (idle usage outside every TJob is not charged to anybody);
-- when several TJobs match (TJobs of a stage run in parallel) the CPU, memory and disk are **split equally** among them;
+- when several candidate TJobs match (TJobs of a stage run in parallel) the CPU, memory and disk are **split equally** among them;
 - the browsers are long-lived, so the disk is the **growth of the writable layer** since the first sample of the
   execution (never negative), not its absolute size (which holds the history of previous builds), and the size of the volumes
   is split equally among the TJobs that used the container. The image is not split: each TJob keeps its full size, like any

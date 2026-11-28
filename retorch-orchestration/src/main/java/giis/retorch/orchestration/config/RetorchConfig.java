@@ -56,6 +56,11 @@ public class RetorchConfig {
      */
     public static final String BROWSER_CONTAINER_IMAGES_PROPERTY = "browser-container-images";
     /** Regex characters accepted: the value ends up between single quotes of a shell script. */
+    /** Optional property with the case-insensitive regex over the resource ids that mark a TJob as a user of the browsers. */
+    public static final String BROWSER_RESOURCE_PATTERN_PROPERTY = "browser-resource-pattern";
+    /** Default of {@link #BROWSER_RESOURCE_PATTERN_PROPERTY}. */
+    public static final String DEFAULT_BROWSER_RESOURCE_PATTERN = "browser";
+
     private static final Pattern BROWSER_IMAGES_REGEX = Pattern.compile("[A-Za-z0-9_./:|()?*+^\\[\\]{},-]+");
 
     private static final String TJOB_NAME_TOKEN = "$TJOB_NAME";
@@ -249,6 +254,30 @@ public class RetorchConfig {
         }
         throw new IllegalStateException("The property '" + BROWSER_CONTAINER_IMAGES_PROPERTY + "' must be a regular "
                 + "expression over the image names with only letters, digits and _ . / : | ( ) ? * + ^ [ ] { } , - but is '"
+                + value + "' in " + source);
+    }
+
+    /**
+     * The {@code browser-resource-pattern} regex (default {@code browser}): the TJobs with a resource whose id matches it
+     * (case-insensitive, anywhere in the id) are the ones that use the containerized browsers. Same characters as
+     * {@code browser-container-images}.
+     *
+     * @throws IllegalStateException if it has other characters or is not a valid regex
+     */
+    public Pattern browserResourcePattern() {
+        String value = properties.getProperty(BROWSER_RESOURCE_PATTERN_PROPERTY, "").trim();
+        if (value.isEmpty()) {
+            value = DEFAULT_BROWSER_RESOURCE_PATTERN;
+        }
+        try {
+            if (BROWSER_IMAGES_REGEX.matcher(value).matches()) {
+                return Pattern.compile(value, Pattern.CASE_INSENSITIVE);
+            }
+        } catch (java.util.regex.PatternSyntaxException e) {
+            // reported below
+        }
+        throw new IllegalStateException("The property '" + BROWSER_RESOURCE_PATTERN_PROPERTY + "' must be a regular "
+                + "expression over the resource ids with only letters, digits and _ . / : | ( ) ? * + ^ [ ] { } , - but is '"
                 + value + "' in " + source);
     }
 
