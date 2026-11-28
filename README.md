@@ -435,7 +435,12 @@ the build fails; the CSV files only when it succeeds.
    `sample` row gives the CPU (percentage of one core), memory and writable-layer size (bytes) of a container at an
    instant; a `container` row, written the first time the container is seen, gives its image, the size of that image and
    the size of the volumes it mounts. The storage used therefore counts the images and the volumes, not only the
-   writable layers.
+   writable layers. The footprint of one TJob is its writable
+   layers, its volumes and its distinct images; the **global disk** (peak disk, provisioned volume of the VM alternatives,
+   disk series of the chart) adds layers and volumes of all the running TJobs but counts each distinct image once (by
+   name, the largest size if it differs), because Docker stores the layers of an image once per host. A browser container
+   shared by several TJobs contributes the sum of its rows, i.e. the whole image. The cost of the volume is split between
+   the running TJobs in proportion to their footprint.
 3. The `Usage-Profile` stage runs `generateusageprofile.sh`, which builds the usage profile from that file and from
    `.retorch/executionplan.json`, and the `post` block publishes the page (`artifacts/usageprofile.html`, copied to
    `target/usageprofile-report/` because publishHTML copies its whole folder) as the "RETORCH Usage Profile" report. A failure of this stage marks it unstable but never fails the build.

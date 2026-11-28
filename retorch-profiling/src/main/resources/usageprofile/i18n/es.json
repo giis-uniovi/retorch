@@ -146,7 +146,7 @@
   "graph.mLabel": "Recurso mostrado en la gráfica",
   "desc.containersPeak": "Gráfico de barras agrupadas de {metric} de {n} contenedores, máximo y media. El mayor máximo es {name} con {v}. La lista anterior tiene las mismas cifras.",
   "desc.containers": "Gráfico de barras horizontales apiladas con el almacenamiento de {n} contenedores dividido en capa de escritura, imagen y volúmenes. El mayor es {name} con {gb}. La tabla anterior tiene las mismas cifras.",
-  "kpi.peakDiskHint": "incluye imágenes y volúmenes",
+  "kpi.peakDiskHint": "incluye imágenes (las compartidas una vez) y volúmenes",
   "usage.note": "El disco incluye las capas de escritura, los volúmenes y las imágenes de los contenedores cuando la ejecución los registró.",
   "sim.title": "Proyección",
   "sim.intro": "Simula cuántas veces se ejecuta la suite al día y proyecta el coste mensual y anual, con reservas y descuentos. Las cifras salen de la ejecución medida y de los precios de este archivo.",

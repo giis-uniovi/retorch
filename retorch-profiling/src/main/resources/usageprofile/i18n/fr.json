@@ -146,7 +146,7 @@
   "graph.mLabel": "Ressource affichée dans le graphique",
   "desc.containersPeak": "Diagramme à barres groupées de {metric} de {n} conteneurs, maximum et moyenne. Le plus grand maximum est {name} avec {v}. La liste ci-dessus contient les mêmes chiffres.",
   "desc.containers": "Diagramme à barres horizontales empilées du stockage de {n} conteneurs réparti en couche inscriptible, image et volumes. Le plus grand est {name} avec {gb}. Le tableau ci-dessus contient les mêmes chiffres.",
-  "kpi.peakDiskHint": "images et volumes inclus",
+  "kpi.peakDiskHint": "images (partagées comptées une fois) et volumes inclus",
   "usage.note": "Le disque comprend les couches inscriptibles, les volumes et les images des conteneurs lorsque l'exécution les a enregistrés.",
   "sim.title": "Projection",
   "sim.intro": "Simulez combien de fois la suite s'exécute par jour et projetez le coût mensuel et annuel, avec réservations et remises. Les chiffres proviennent de l'exécution mesurée et des prix de ce fichier.",

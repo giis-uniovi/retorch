@@ -146,7 +146,7 @@
   "graph.mLabel": "Resource shown in the chart",
   "desc.containersPeak": "Grouped bar chart of the {metric} of {n} containers, peak and average. The highest peak is {name} with {v}. The list above has the same figures.",
   "desc.containers": "Horizontal stacked bar chart of the storage of {n} containers split into writable layer, image and volumes. The largest is {name} with {gb}. The table above has the same figures.",
-  "kpi.peakDiskHint": "includes images and volumes",
+  "kpi.peakDiskHint": "includes images (shared ones once) and volumes",
   "usage.note": "The disk includes the writable layers, the volumes and the images of the containers when the run recorded them.",
   "sim.title": "Projection",
   "sim.intro": "Simulate how many times the suite runs per day and project the monthly and annual cost, with reservations and discounts. The figures come from the measured execution and the prices in this file.",
