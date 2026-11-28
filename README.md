@@ -464,8 +464,9 @@ When the usage file is exported the samples are **attributed to the TJobs by tim
   tear-down contains it; if none, it is dropped (idle usage outside every TJob is not charged to anybody);
 - when several TJobs match (TJobs of a stage run in parallel) the CPU, memory and disk are **split equally** among them;
 - the browsers are long-lived, so the disk is the **growth of the writable layer** since the first sample of the
-  execution (never negative), not its absolute size (which holds the history of previous builds), and the size of the image
-  and of the volumes is split equally among the TJobs that used the container;
+  execution (never negative), not its absolute size (which holds the history of previous builds), and the size of the volumes
+  is split equally among the TJobs that used the container. The image is not split: each TJob keeps its full size, like any
+  other image, and the profile counts an image shared by several TJobs once in the disk of the whole execution;
 - the containers appear in the profile among the containers of each TJob that used them.
 
 Limitations: the shared infrastructure (hub, idle browsers) is not charged, and the attribution is approximate when TJobs

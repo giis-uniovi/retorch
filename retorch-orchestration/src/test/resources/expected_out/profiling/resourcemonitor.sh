@@ -106,7 +106,9 @@ sample_browsers() {
 # The browser containers are shared and long-lived (they exist before the execution and serve every TJob), so:
 #  - disk_bytes is the growth of the writable layer since the first sample of this execution (never negative), because the
 #    absolute size holds the history of previous builds; it is split, like CPU and memory, among the matching TJobs
-#  - image_bytes and volume_bytes of the container row are split equally among the TJobs that used the container
+#  - volume_bytes of the container row is split equally among the TJobs that used the container; image_bytes is NOT split: like
+#    every other image, each TJob keeps its full size (its own footprint) and the usage profile counts a shared image once
+#    when it adds up the disk of the whole execution
 assign_browsers() {
   awk -F';' '
     FNR==NR{gsub(/\r/,"");if(FNR>1&&$1!=""){t++;name[t]=$1;stage[t]=$2;ss[t]=$5+0;te[t]=$10+0;xs[t]=$7+0;xe[t]=$8+0};next}
@@ -125,7 +127,7 @@ assign_browsers() {
     END{for(j=1;j<=o;j++){
       if(kind[j]=="s"){print line[j];continue}
       split(info[item[j]],c,";");u=users[item[j]]
-      printf "container;%s;%s;%s;%s;;;;;%s;%d;%d\n",name[who[j]],stage[who[j]],item[j],when[j],c[1],int(c[2]/u),int(c[3]/u)}}' "$1" "$2"
+      printf "container;%s;%s;%s;%s;;;;;%s;%d;%d\n",name[who[j]],stage[who[j]],item[j],when[j],c[1],c[2],int(c[3]/u)}}' "$1" "$2"
 }
 
 # Lifecycle file (one row per TJob, one column per phase boundary) -> one "phase" row per TJob phase

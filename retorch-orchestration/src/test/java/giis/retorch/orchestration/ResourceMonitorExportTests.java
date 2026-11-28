@@ -160,12 +160,12 @@ public class ResourceMonitorExportTests {
         assertTrue(usage.contains("container;tjoba;;web-1;1000;;;;;app:1;5;0"));
         assertTrue(usage.contains("phase;tjoba;0;tjob-testexec;2000;5000;;;;;;"));
         // disk = growth of the writable layer since the first sample (50) split among the TJobs (never negative); the image
-        // is shared by the 2 TJobs that used chrome-1 (1000 -> 500 each)
+        // is shared by the 2 TJobs that used chrome-1: each keeps its full size (1000), the volumes are split
         assertEquals(Arrays.asList(
-                "container;tjoba;0;chrome-1;1050;;;;;" + CHROME + ";500;0",
+                "container;tjoba;0;chrome-1;1050;;;;;" + CHROME + ";1000;0",
                 "sample;tjoba;0;chrome-1;1050;;30;600;10;;;",
                 "sample;tjoba;0;chrome-1;2300;;20.00;500;75;;;",
-                "container;tjobb;0;chrome-1;2300;;;;;" + CHROME + ";500;0",
+                "container;tjobb;0;chrome-1;2300;;;;;" + CHROME + ";1000;0",
                 "sample;tjobb;0;chrome-1;2300;;20.00;500;75;;;",
                 "sample;tjoba;0;chrome-1;5500;;5.00;50;0;;;",
                 "sample;tjobb;0;chrome-1;5500;;5.00;50;0;;;",
