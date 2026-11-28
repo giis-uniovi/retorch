@@ -404,6 +404,25 @@ inlined, no external requests) that is published by the pipeline and can be open
 It is enabled with `profiling=true` in `retorchCI.properties` or with the `--profiling` option of the generator.
 Without it the pipeline does not measure anything and has no `Usage-Profile` stage.
 
+### Artifacts layout
+
+The `post` block archives the artifacts of the build. `artifacts/` has a single sub-folder, `debug/`:
+
+```
+artifacts/
+├── usageprofile.html                      (only with the usage profile)
+├── usageprofile-<branch>-<build>.csv      (only with the usage profile)
+├── lifecycletimingsexec<branch>-<build>.csv
+└── debug/
+    ├── testlogs/                          one log file per TJob, copied as is from target/testlogs
+    └── containerlogs/<tjob>/<container>.log
+```
+
+`storeContainerLogs.sh` writes the container logs directly under `artifacts/debug/containerlogs/<tjob>/`. Before
+archiving, the generated `collectdebug.sh` (never fails the build) copies `target/testlogs` into
+`artifacts/debug/testlogs/` keeping its structure (`target/` is left intact). `artifacts/debug/**` is archived even if
+the build fails; the CSV files only when it succeeds.
+
 ### What the pipeline does
 
 1. When a TJob is set up, `resourcemonitor.sh` starts sampling (every 5 s, `RETORCH_MONITOR_INTERVAL`) the CPU, memory
@@ -418,8 +437,8 @@ Without it the pipeline does not measure anything and has no `Usage-Profile` sta
    the size of the volumes it mounts. The storage used therefore counts the images and the volumes, not only the
    writable layers.
 3. The `Usage-Profile` stage runs `generateusageprofile.sh`, which builds the usage profile from that file and from
-   `.retorch/executionplan.json`, and the `post` block publishes `artifacts/usageprofile/usageprofile.html` as the
-   "RETORCH Usage Profile" report. A failure of this stage marks it unstable but never fails the build.
+   `.retorch/executionplan.json`, and the `post` block publishes the page (`artifacts/usageprofile.html`, copied to
+   `target/usageprofile-report/` because publishHTML copies its whole folder) as the "RETORCH Usage Profile" report. A failure of this stage marks it unstable but never fails the build.
 
 > **Temporary:** until a release publishes the profiling tool, the example projects prepare the jar in their
 > `.retorch/customscriptscode/custom-usageprofile` snippet: it clones this repository, builds the profiling module with

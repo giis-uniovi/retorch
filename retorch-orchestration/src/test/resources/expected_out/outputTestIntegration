@@ -116,9 +116,11 @@ pipeline {
   } // EndStagesPipeline
   post {
     always {
+      catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS') {
+        sh '$SCRIPTS_FOLDER/collectdebug.sh'
+      }
       archiveArtifacts artifacts: 'artifacts/*.csv', onlyIfSuccessful: true
-      archiveArtifacts artifacts: 'target/testlogs/**/*.*', onlyIfSuccessful: false
-      archiveArtifacts artifacts: 'target/containerlogs/**/*.*', onlyIfSuccessful: false
+      archiveArtifacts artifacts: 'artifacts/debug/**/*.*', onlyIfSuccessful: false
     }// EndAlways
   } // EndPostActions
 } // EndPipeline

@@ -3,7 +3,8 @@
 # All intellectual property rights on this file belong to GIIS.
 # The generateusageprofile.sh script builds the usage profile of the execution (one self-contained HTML file with the
 # resources used and what they would cost in different clouds) from the single usage file written by
-# resourcemonitor.sh (artifacts/usageprofile-<branch>-<build>.csv).
+# resourcemonitor.sh (artifacts/usageprofile-<branch>-<build>.csv). The page is artifacts/usageprofile.html (the root of
+# artifacts, next to the CSV files) and a copy goes to target/usageprofile-report/ for publishHTML.
 #
 # The profiling tool is the jar $HOME/.retorch/retorch-profiling-cli.jar. If it is not there it is downloaded from the
 # URL configured in retorchCI.properties (profiling-jar-url). A project can prepare the jar by other means (e.g. build
@@ -35,7 +36,9 @@ if [ ! -f "$PROFILING_JAR" ]; then
 fi
 
 USAGE_FILE="$WORKSPACE/artifacts/usageprofile-${BRANCH_NAME///}-${BUILD_NUMBER}.csv"
-OUTPUT_FILE="$WORKSPACE/artifacts/usageprofile/usageprofile.html"
+OUTPUT_FILE="$WORKSPACE/artifacts/usageprofile.html"
+# publishHTML copies its whole report folder, so the page is also left in a folder that has nothing else
+REPORT_DIR="$WORKSPACE/target/usageprofile-report"
 [ -f "$USAGE_FILE" ] || fail "Missing $USAGE_FILE"
 
 # The execution graph (TJobs, stages and tests) written by the orchestrator, if the project has it
@@ -46,3 +49,8 @@ PLAN_ARG=()
 java -jar "$PROFILING_JAR" "${JOB_NAME}-${BUILD_NUMBER}" "$USAGE_FILE" "$OUTPUT_FILE" \
     "${AZURE_REGIONS:-westeurope}" "${AWS_REGIONS:-eu-west-1}" \
     "$HOME/.retorch/prices.json" "${PLAN_ARG[@]}"
+STATUS=$?
+if [ -f "$OUTPUT_FILE" ]; then
+    mkdir -p "$REPORT_DIR" && cp "$OUTPUT_FILE" "$REPORT_DIR/usageprofile.html"
+fi
+exit $STATUS
