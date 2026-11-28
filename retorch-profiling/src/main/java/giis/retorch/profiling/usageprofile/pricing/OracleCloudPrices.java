@@ -64,18 +64,9 @@ public final class OracleCloudPrices extends AbstractPriceProvider {
             double price = paygUsd(item);
             if (BLOCK_VOLUME.equals(name) && BLOCK_VOLUME_METRIC.equals(item.path("metricName").asText())) {
                 block = price;
-                continue;
+            } else {
+                addComputeItem(families, item, name, price);
             }
-            Matcher m = COMPUTE_ITEM.matcher(name);
-            if (!m.matches() || !VM_CATEGORY.equals(item.path("serviceCategory").asText()) || Double.isNaN(price)) {
-                continue;
-            }
-            String metric = item.path("metricName").asText();
-            boolean ocpu = "OCPU".equals(m.group(2));
-            if (ocpu ? !OCPU_METRIC.equals(metric) : !MEMORY_METRIC.matcher(metric).matches()) {
-                continue;
-            }
-            families.computeIfAbsent(m.group(1), f -> new double[]{Double.NaN, Double.NaN})[ocpu ? 0 : 1] = price;
         }
         addShapes(families, region, out);
         if (Double.isNaN(block)) {
@@ -83,6 +74,20 @@ public final class OracleCloudPrices extends AbstractPriceProvider {
                     + BLOCK_VOLUME_METRIC + "'");
         }
         out.addStorage(storage(region, "Block Volume", block));
+    }
+
+    /** Records the OCPU or memory price of a flexible compute family; any other item is ignored. */
+    private static void addComputeItem(Map<String, double[]> families, JsonNode item, String name, double price) {
+        Matcher m = COMPUTE_ITEM.matcher(name);
+        if (!m.matches() || !VM_CATEGORY.equals(item.path("serviceCategory").asText()) || Double.isNaN(price)) {
+            return;
+        }
+        String metric = item.path("metricName").asText();
+        boolean ocpu = "OCPU".equals(m.group(2));
+        boolean metricMatches = ocpu ? OCPU_METRIC.equals(metric) : MEMORY_METRIC.matcher(metric).matches();
+        if (metricMatches) {
+            families.computeIfAbsent(m.group(1), f -> new double[]{Double.NaN, Double.NaN})[ocpu ? 0 : 1] = price;
+        }
     }
 
     private void addShapes(Map<String, double[]> families, String region, PriceCatalog.Builder out) throws IOException {

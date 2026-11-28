@@ -47,7 +47,7 @@ public class RetorchConfig {
     /** Optional property with the extra price providers of the usage profile: {@code oracle=global;ibm=us-south,eu-de}. */
     public static final String PRICE_PROVIDERS_PROPERTY = "price-providers";
     private static final Pattern PROVIDER_ID = Pattern.compile("[a-z][a-z0-9-]*");
-    private static final Pattern PROVIDER_REGIONS = Pattern.compile("[A-Za-z0-9_.-]+(,[A-Za-z0-9_.-]+)*");
+    private static final Pattern PROVIDER_REGION = Pattern.compile("[A-Za-z0-9_.-]+");
 
     private static final String TJOB_NAME_TOKEN = "$TJOB_NAME";
 
@@ -203,7 +203,7 @@ public class RetorchConfig {
             int eq = entry.indexOf('=');
             String id = eq < 0 ? "" : entry.substring(0, eq).trim();
             String regions = eq < 0 ? "" : entry.substring(eq + 1).replace(" ", "");
-            if (!PROVIDER_ID.matcher(id).matches() || !PROVIDER_REGIONS.matcher(regions).matches()) {
+            if (!PROVIDER_ID.matcher(id).matches() || !isRegionList(regions)) {
                 throw new IllegalStateException("The property '" + PRICE_PROVIDERS_PROPERTY + "' must be a list of "
                         + "id=region1,region2 separated by ';' (e.g. oracle=global;ibm=us-south) but has '" + entry.trim()
                         + "' in " + source);
@@ -219,5 +219,15 @@ public class RetorchConfig {
             throw new IllegalStateException("The required property '" + name + "' is missing in " + source);
         }
         return value;
+    }
+
+    /** Comma separated regions, none empty (checked one by one: no repeated regex group, so no deep backtracking). */
+    private static boolean isRegionList(String regions) {
+        for (String region : regions.split(",", -1)) {
+            if (!PROVIDER_REGION.matcher(region).matches()) {
+                return false;
+            }
+        }
+        return true;
     }
 }

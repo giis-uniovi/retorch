@@ -103,30 +103,49 @@ public final class IbmCloudPrices extends AbstractPriceProvider {
 
     /** The USD price of a metric of the deployment of a plan in a region; the unit is checked when not null. */
     private double price(String planId, String region, String metricId, String unit) throws IOException {
-        String deployment = null;
-        for (JsonNode d : pages(CATALOG + planId + "/deployment?languages=en", "resources", "next")) {
-            for (JsonNode tag : d.path("geo_tags")) {
-                if (region.equals(tag.asText())) {
-                    deployment = d.path("id").asText();
-                }
-            }
-            if (deployment != null) {
-                break;
-            }
-        }
-        if (deployment == null) {
-            throw new IOException("no deployment in " + region);
-        }
+        String deployment = deploymentIn(planId, region);
         for (JsonNode metric : readJson(CATALOG + deployment + "/pricing").path("metrics")) {
-            if (metricId.equals(metric.path("metric_id").asText())
-                    && (unit == null || unit.equals(metric.path("charge_unit").asText()))) {
-                for (JsonNode amount : metric.path("amounts")) {
-                    if ("USD".equals(amount.path("currency").asText()) && amount.path("prices").size() > 0) {
-                        return amount.path("prices").get(0).path("price").asDouble();
-                    }
+            if (isMetric(metric, metricId, unit)) {
+                Double usd = firstUsd(metric);
+                if (usd != null) {
+                    return usd;
                 }
             }
         }
         throw new IOException("metric " + metricId + " not found");
+    }
+
+    /** The id of the deployment of a plan in a region (the one whose geo tags include it). */
+    private String deploymentIn(String planId, String region) throws IOException {
+        for (JsonNode deployment : pages(CATALOG + planId + "/deployment?languages=en", "resources", "next")) {
+            if (hasGeoTag(deployment, region)) {
+                return deployment.path("id").asText();
+            }
+        }
+        throw new IOException("no deployment in " + region);
+    }
+
+    private static boolean hasGeoTag(JsonNode deployment, String region) {
+        for (JsonNode tag : deployment.path("geo_tags")) {
+            if (region.equals(tag.asText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isMetric(JsonNode metric, String metricId, String unit) {
+        return metricId.equals(metric.path("metric_id").asText())
+                && (unit == null || unit.equals(metric.path("charge_unit").asText()));
+    }
+
+    /** The first tier price of the USD amount of a metric, or null if it has none. */
+    private static Double firstUsd(JsonNode metric) {
+        for (JsonNode amount : metric.path("amounts")) {
+            if ("USD".equals(amount.path("currency").asText()) && amount.path("prices").size() > 0) {
+                return amount.path("prices").get(0).path("price").asDouble();
+            }
+        }
+        return null;
     }
 }

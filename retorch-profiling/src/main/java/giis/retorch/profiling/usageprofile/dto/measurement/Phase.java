@@ -4,7 +4,6 @@
  */
 package giis.retorch.profiling.usageprofile.dto.measurement;
 
-import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

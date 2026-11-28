@@ -88,6 +88,6 @@ public final class AppIcon {
                 }
             }
         }
-        return ROOT.matcher(rest).find() ? rest.replaceAll("\\s*\\R\\s*", " ") : null;
+        return ROOT.matcher(rest).find() ? SvgText.oneLine(rest) : null;
     }
 }

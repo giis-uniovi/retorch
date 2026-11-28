@@ -189,7 +189,7 @@ public class UsageProfileGenerator {
     }
 
     private static String inlineSvg(String svg) {
-        return svg.replaceAll("<\\?xml[^>]*\\?>", "").replaceAll("(?s)<!DOCTYPE[^>]*>", "").trim().replaceAll("\\s*\\R\\s*", " ");
+        return SvgText.oneLine(svg.replaceAll("<\\?xml[^>]*\\?>", "").replaceAll("(?s)<!DOCTYPE[^>]*>", "").trim());
     }
 
     static String toJson(UsageProfileDTO data) throws IOException {
