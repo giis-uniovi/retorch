@@ -48,7 +48,7 @@ public class JenkinsfileRendererTests {
         assertTrue(pipeline.contains("stage('Usage-Profile')"));
         assertTrue(pipeline.contains("      publishHTML(target: ["));
         // the custom steps are inserted verbatim: their indentation is the user's
-        assertTrue(pipeline.contains("\n      junit 'x.xml'\n      archiveArtifacts artifacts: 'target/testlogs"));
+        assertTrue(pipeline.contains("\n      junit 'x.xml'\n      archiveArtifacts artifacts: 'artifacts/debug/**/*.*"));
         // and without custom steps no empty line is left behind
         assertFalse(new JenkinsfileRenderer().render(plan, config(false)).contains("\n\n"));
     }

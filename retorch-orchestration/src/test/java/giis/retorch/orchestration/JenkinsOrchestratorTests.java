@@ -116,6 +116,7 @@ public class JenkinsOrchestratorTests {
         utils.compareFiles(expOutputFolder + "savetjoblifecycledata.sh", actualOutputFolder + "savetjoblifecycledata.sh");
         utils.compareFiles(expOutputFolder + "storeContainerLogs.sh", actualOutputFolder + "storeContainerLogs.sh");
         utils.compareFiles(expOutputFolder + "printLog.sh", actualOutputFolder + "printLog.sh");
+        utils.compareFiles(expOutputFolder + "collectdebug.sh", actualOutputFolder + "collectdebug.sh");
 
     }
 
@@ -137,6 +138,7 @@ public class JenkinsOrchestratorTests {
             utils.compareFiles(expFolder + "coi-setup.sh", actualFolder + "coilifecycles/coi-setup.sh");
             utils.compareFiles(expFolder + "coi-teardown.sh", actualFolder + "coilifecycles/coi-teardown.sh");
             utils.compareFiles(expFolder + "generateusageprofile.sh", actualFolder + "generateusageprofile.sh");
+            utils.compareFiles(expFolder + "collectdebug.sh", actualFolder + "collectdebug.sh");
             utils.compareFiles(expFolder + "executionplan.json", ".retorch/executionplan.json");
         } finally {
             System.clearProperty("retorch.profiling");
@@ -168,7 +170,7 @@ public class JenkinsOrchestratorTests {
             String coiScript = new String(java.nio.file.Files.readAllBytes(
                     java.nio.file.Paths.get(".retorch/scripts/coilifecycles/coi-teardown.sh")), java.nio.charset.StandardCharsets.UTF_8);
             org.junit.Assert.assertTrue(coiScript.contains("echo coverage-report"));
-            org.junit.Assert.assertTrue(pipeline.contains("      archiveArtifacts artifacts: 'coverage/*.xml'\n      archiveArtifacts artifacts: 'target/testlogs"));
+            org.junit.Assert.assertTrue(pipeline.contains("      archiveArtifacts artifacts: 'coverage/*.xml'\n      archiveArtifacts artifacts: 'artifacts/debug/**/*.*"));
         } finally {
             java.nio.file.Files.deleteIfExists(coiTearDown);
             java.nio.file.Files.deleteIfExists(jenkinsPost);
