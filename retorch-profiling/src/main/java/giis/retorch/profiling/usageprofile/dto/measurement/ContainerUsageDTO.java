@@ -23,14 +23,29 @@ public final class ContainerUsageDTO {
     /** {@code layerGb + imageGb + volumeGb}. */
     public final double storageGb;
 
-    public ContainerUsageDTO(String name, String image, double peakCpu, double avgCpu, double peakMemGb, double avgMemGb, // NOSONAR: one value per field of the JSON contract
-                             double layerGb, double imageGb, double volumeGb) {
+    /** The highest and the mean value of a resource of a container (not part of the JSON: it only groups constructor arguments). */
+    public static final class Stats {
+        private final double peak;
+        private final double average;
+
+        public Stats(double peak, double average) {
+            this.peak = peak;
+            this.average = average;
+        }
+    }
+
+    /**
+     * @param cpu   peak and average CPU (cores)
+     * @param memGb peak and average memory (GB)
+     */
+    public ContainerUsageDTO(String name, String image, Stats cpu, Stats memGb, double layerGb, double imageGb,
+                             double volumeGb) {
         this.name = name;
         this.image = image;
-        this.peakCpu = peakCpu;
-        this.avgCpu = avgCpu;
-        this.peakMemGb = peakMemGb;
-        this.avgMemGb = avgMemGb;
+        this.peakCpu = cpu.peak;
+        this.avgCpu = cpu.average;
+        this.peakMemGb = memGb.peak;
+        this.avgMemGb = memGb.average;
         this.layerGb = layerGb;
         this.imageGb = imageGb;
         this.volumeGb = volumeGb;

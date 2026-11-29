@@ -81,8 +81,9 @@ final class TJobMetricsCalculator {
                 layer = Math.max(layer, s.diskGb);
             }
         }
-        return new ContainerUsageDTO(name, info == null ? "" : info.image, peak.cpu, avgCpu, peak.memGb, avgMemGb, layer,
-                info == null ? 0 : info.imageGb, info == null ? 0 : info.volumeGb);
+        return new ContainerUsageDTO(name, info == null ? "" : info.image, new ContainerUsageDTO.Stats(peak.cpu, avgCpu),
+                new ContainerUsageDTO.Stats(peak.memGb, avgMemGb), layer, info == null ? 0 : info.imageGb,
+                info == null ? 0 : info.volumeGb);
     }
 
     /** The highest CPU (cores) and memory (GB) seen so far. */

@@ -32,21 +32,47 @@ public final class GraphNodeDTO {
     /** Usage per container, sorted by name; empty when there is no container information. Never null. */
     public final List<ContainerUsageDTO> containers;
 
-    /** Plan data of a node plus its (nullable) measured values and its containers ({@code null} means none). */
-    public GraphNodeDTO(String id, int stage, List<String> resources, List<String> tests, List<String> predecessors, // NOSONAR: one value per field of the JSON contract
-                        Double startSec, Double setupSec, Double execSec, Double teardownSec, Double peakCpu,
-                        Double peakMemGb, List<ContainerUsageDTO> containers) {
+    /** The measured values of a TJob, all nullable (not part of the JSON: it only groups constructor arguments). */
+    public static final class Measured {
+        private static final Measured NONE = new Measured(null, null, null, null, null, null);
+
+        private final Double startSec;
+        private final Double setupSec;
+        private final Double execSec;
+        private final Double teardownSec;
+        private final Double peakCpu;
+        private final Double peakMemGb;
+
+        public Measured(Double startSec, Double setupSec, Double execSec, Double teardownSec, Double peakCpu,
+                        Double peakMemGb) {
+            this.startSec = startSec;
+            this.setupSec = setupSec;
+            this.execSec = execSec;
+            this.teardownSec = teardownSec;
+            this.peakCpu = peakCpu;
+            this.peakMemGb = peakMemGb;
+        }
+
+        /** The TJob has no measurements. */
+        public static Measured none() {
+            return NONE;
+        }
+    }
+
+    /** Plan data of a node plus its measured values and its containers ({@code null} means none). */
+    public GraphNodeDTO(String id, int stage, List<String> resources, List<String> tests, List<String> predecessors,
+                        Measured measured, List<ContainerUsageDTO> containers) {
         this.id = id;
         this.stage = stage;
         this.resources = ProfilingUtil.immutableCopy(resources);
         this.tests = ProfilingUtil.immutableCopy(tests);
         this.predecessors = ProfilingUtil.immutableCopy(predecessors);
-        this.startSec = startSec;
-        this.setupSec = setupSec;
-        this.execSec = execSec;
-        this.teardownSec = teardownSec;
-        this.peakCpu = peakCpu;
-        this.peakMemGb = peakMemGb;
+        this.startSec = measured.startSec;
+        this.setupSec = measured.setupSec;
+        this.execSec = measured.execSec;
+        this.teardownSec = measured.teardownSec;
+        this.peakCpu = measured.peakCpu;
+        this.peakMemGb = measured.peakMemGb;
         this.containers = ProfilingUtil.immutableCopy(containers);
     }
 }

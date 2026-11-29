@@ -31,10 +31,9 @@ public final class ExecutionGraphBuilder {
         for (PlanNode p : plan.nodes()) {
             String key = ProfilingUtil.lower(p.id);
             TJobMetrics m = metrics.get(key);
-            nodes.add(new GraphNodeDTO(p.id, p.stage, p.resources, p.tests, p.predecessors,
-                    m == null ? null : m.startSec, m == null ? null : m.setupSec, m == null ? null : m.execSec,
-                    m == null ? null : m.teardownSec, m == null ? null : m.peakCpu, m == null ? null : m.peakMemGb,
-                    containers.get(key)));
+            GraphNodeDTO.Measured measured = m == null ? GraphNodeDTO.Measured.none()
+                    : new GraphNodeDTO.Measured(m.startSec, m.setupSec, m.execSec, m.teardownSec, m.peakCpu, m.peakMemGb);
+            nodes.add(new GraphNodeDTO(p.id, p.stage, p.resources, p.tests, p.predecessors, measured, containers.get(key)));
         }
         return new ExecutionGraphDTO(nodes);
     }
