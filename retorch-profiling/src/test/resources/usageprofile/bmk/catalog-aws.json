@@ -1,0 +1,53 @@
+{
+  "schemaVersion" : 3,
+  "fetchedAtEpochMs" : 1700000000000,
+  "regionsKey" : "bmk",
+  "vms" : [ {
+    "provider" : "AWS",
+    "region" : "eu-west-1",
+    "name" : "m5.large",
+    "vcpu" : 2.0,
+    "memGb" : 8.0,
+    "hourly" : 0.096,
+    "reservations" : [ {
+      "termYears" : 1,
+      "payment" : "NO_UPFRONT",
+      "effectiveHourly" : 0.06
+    }, {
+      "termYears" : 1,
+      "payment" : "ALL_UPFRONT",
+      "effectiveHourly" : 0.060000000000000005
+    }, {
+      "termYears" : 3,
+      "payment" : "ALL_UPFRONT",
+      "effectiveHourly" : 0.03
+    }, {
+      "termYears" : 3,
+      "payment" : "NO_UPFRONT",
+      "effectiveHourly" : 0.041
+    } ]
+  }, {
+    "provider" : "AWS",
+    "region" : "eu-west-1",
+    "name" : "c5.xlarge",
+    "vcpu" : 4.0,
+    "memGb" : 8.0,
+    "hourly" : 0.17,
+    "reservations" : [ ]
+  } ],
+  "containers" : [ {
+    "provider" : "AWS",
+    "region" : "eu-west-1",
+    "service" : "Fargate",
+    "vcpuHour" : 0.04048,
+    "gbHour" : 0.004445
+  } ],
+  "storage" : [ {
+    "provider" : "AWS",
+    "region" : "eu-west-1",
+    "name" : "EBS gp3",
+    "gbMonth" : 0.08
+  } ],
+  "browsers" : [ ],
+  "warnings" : [ ]
+}

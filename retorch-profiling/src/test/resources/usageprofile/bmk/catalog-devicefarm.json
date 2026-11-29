@@ -1,0 +1,22 @@
+{
+  "schemaVersion" : 3,
+  "fetchedAtEpochMs" : 1700000000000,
+  "regionsKey" : "bmk",
+  "vms" : [ ],
+  "containers" : [ ],
+  "storage" : [ ],
+  "browsers" : [ {
+    "provider" : "AWS",
+    "region" : "us-west-2",
+    "service" : "AWS Device Farm",
+    "name" : "Chrome",
+    "minuteUsd" : 0.005
+  }, {
+    "provider" : "AWS",
+    "region" : "us-west-2",
+    "service" : "AWS Device Farm",
+    "name" : "Android devices",
+    "minuteUsd" : 0.17
+  } ],
+  "warnings" : [ ]
+}

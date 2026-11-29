@@ -1,0 +1,111 @@
+{
+  "schemaVersion" : 3,
+  "fetchedAtEpochMs" : 1700000000000,
+  "regionsKey" : "bmk",
+  "vms" : [ {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.1ocpu-8gb",
+    "vcpu" : 2.0,
+    "memGb" : 8.0,
+    "hourly" : 0.037000000000000005,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.2ocpu-16gb",
+    "vcpu" : 4.0,
+    "memGb" : 16.0,
+    "hourly" : 0.07400000000000001,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.4ocpu-32gb",
+    "vcpu" : 8.0,
+    "memGb" : 32.0,
+    "hourly" : 0.14800000000000002,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.8ocpu-64gb",
+    "vcpu" : 16.0,
+    "memGb" : 64.0,
+    "hourly" : 0.29600000000000004,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.16ocpu-128gb",
+    "vcpu" : 32.0,
+    "memGb" : 128.0,
+    "hourly" : 0.5920000000000001,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.32ocpu-256gb",
+    "vcpu" : 64.0,
+    "memGb" : 256.0,
+    "hourly" : 1.1840000000000002,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.1ocpu-16gb",
+    "vcpu" : 2.0,
+    "memGb" : 16.0,
+    "hourly" : 0.049,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.2ocpu-32gb",
+    "vcpu" : 4.0,
+    "memGb" : 32.0,
+    "hourly" : 0.098,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.4ocpu-64gb",
+    "vcpu" : 8.0,
+    "memGb" : 64.0,
+    "hourly" : 0.196,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.8ocpu-128gb",
+    "vcpu" : 16.0,
+    "memGb" : 128.0,
+    "hourly" : 0.392,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.16ocpu-256gb",
+    "vcpu" : 32.0,
+    "memGb" : 256.0,
+    "hourly" : 0.784,
+    "reservations" : [ ]
+  }, {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "VM.Flex.E3.32ocpu-512gb",
+    "vcpu" : 64.0,
+    "memGb" : 512.0,
+    "hourly" : 1.568,
+    "reservations" : [ ]
+  } ],
+  "containers" : [ ],
+  "storage" : [ {
+    "provider" : "Oracle Cloud",
+    "region" : "global",
+    "name" : "Block Volume",
+    "gbMonth" : 0.0255
+  } ],
+  "browsers" : [ ],
+  "warnings" : [ ]
+}

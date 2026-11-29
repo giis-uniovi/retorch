@@ -1,0 +1,220 @@
+{
+  "plan" : "Plan",
+  "pricesFetchedAt" : 1700000000000,
+  "durationSec" : 61.0,
+  "peakCpu" : 2.2,
+  "peakMemGb" : 1.625,
+  "peakDiskGb" : 2.9453125,
+  "warnings" : [ ],
+  "alternatives" : [ {
+    "id" : "P/r1/Serverless",
+    "provider" : "P",
+    "kind" : "CONTAINER",
+    "label" : "Serverless",
+    "region" : "r1",
+    "hourlyPrice" : 0.0,
+    "total" : 0.03636805555555555,
+    "items" : [ {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-setup",
+      "cost" : 0.0044444444444444444
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-setup",
+      "cost" : 0.0
+    }, {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-testexec",
+      "cost" : 0.016486111111111108
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-testexec",
+      "cost" : 0.0037500000000000003
+    }, {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-teardown",
+      "cost" : 0.00939583333333333
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-teardown",
+      "cost" : 0.0022916666666666667
+    } ],
+    "reservations" : [ ]
+  }, {
+    "id" : "P/r1/BrowserFarm/Chrome+P/r1/Serverless",
+    "provider" : "BrowserFarm",
+    "kind" : "BROWSER_SERVICE",
+    "label" : "Chrome + P Serverless",
+    "region" : "r1",
+    "hourlyPrice" : 0.0,
+    "total" : 0.03803472222222221,
+    "items" : [ {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-setup",
+      "cost" : 0.0044444444444444444
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-setup",
+      "cost" : 0.0
+    }, {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-testexec",
+      "cost" : 0.016486111111111108
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-testexec",
+      "cost" : 0.0037500000000000003
+    }, {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-teardown",
+      "cost" : 0.00939583333333333
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-teardown",
+      "cost" : 0.0022916666666666667
+    }, {
+      "object" : "browser",
+      "tjob" : "tjoba",
+      "phase" : "tjob-testexec",
+      "cost" : 0.0016666666666666663
+    } ],
+    "reservations" : [ ]
+  }, {
+    "id" : "P/r1/big",
+    "provider" : "P",
+    "kind" : "VM",
+    "label" : "big (4 vCPU, 8 GB)",
+    "region" : "r1",
+    "hourlyPrice" : 3.6,
+    "total" : 0.06100706018518519,
+    "items" : [ {
+      "object" : "compute",
+      "tjob" : "COI",
+      "phase" : "COI-setup",
+      "cost" : 0.010000000000000002
+    }, {
+      "object" : "storage",
+      "tjob" : "COI",
+      "phase" : "COI-setup",
+      "cost" : 1.1574074074074076E-6
+    }, {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-setup",
+      "cost" : 0.002
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-setup",
+      "cost" : 0.0
+    }, {
+      "object" : "compute",
+      "tjob" : "(idle)",
+      "phase" : "oversubscription",
+      "cost" : 0.022099999999999995
+    }, {
+      "object" : "storage",
+      "tjob" : "tjoba",
+      "phase" : "tjob-setup",
+      "cost" : 3.858024691358025E-7
+    }, {
+      "object" : "storage",
+      "tjob" : "tjobb",
+      "phase" : "tjob-setup",
+      "cost" : 0.0
+    }, {
+      "object" : "storage",
+      "tjob" : "(idle)",
+      "phase" : "oversubscription",
+      "cost" : 9.066358024691355E-7
+    }, {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-testexec",
+      "cost" : 0.00815
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-testexec",
+      "cost" : 0.002250000000000001
+    }, {
+      "object" : "storage",
+      "tjob" : "tjoba",
+      "phase" : "tjob-testexec",
+      "cost" : 1.60016348857108E-6
+    }, {
+      "object" : "storage",
+      "tjob" : "tjobb",
+      "phase" : "tjob-testexec",
+      "cost" : 5.796204620462047E-7
+    }, {
+      "object" : "compute",
+      "tjob" : "tjoba",
+      "phase" : "tjob-teardown",
+      "cost" : 0.0042499999999999994
+    }, {
+      "object" : "compute",
+      "tjob" : "tjobb",
+      "phase" : "tjob-teardown",
+      "cost" : 0.0012500000000000002
+    }, {
+      "object" : "storage",
+      "tjob" : "tjoba",
+      "phase" : "tjob-teardown",
+      "cost" : 8.353960396039604E-7
+    }, {
+      "object" : "storage",
+      "tjob" : "tjobb",
+      "phase" : "tjob-teardown",
+      "cost" : 3.22011367803447E-7
+    }, {
+      "object" : "compute",
+      "tjob" : "COI",
+      "phase" : "coi-teardown",
+      "cost" : 0.011000000000000003
+    }, {
+      "object" : "storage",
+      "tjob" : "COI",
+      "phase" : "coi-teardown",
+      "cost" : 1.2731481481481483E-6
+    } ],
+    "reservations" : [ {
+      "termYears" : 1,
+      "payment" : "NO_UPFRONT",
+      "effectiveHourly" : 2.5
+    }, {
+      "termYears" : 3,
+      "payment" : "ALL_UPFRONT",
+      "effectiveHourly" : 1.5220700152207
+    } ]
+  } ],
+  "timeline" : {
+    "t" : [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60 ],
+    "cpu" : [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ],
+    "memGb" : [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ],
+    "diskGb" : [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 2.945, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ]
+  },
+  "graph" : null,
+  "sut" : {
+    "name" : "sut",
+    "url" : "https://github.com/o/sut",
+    "branch" : "main"
+  },
+  "meta" : {
+    "phases" : [ "COI-setup", "tjob-setup", "tjob-testexec", "tjob-teardown", "coi-teardown", "oversubscription" ],
+    "kinds" : [ "VM", "CONTAINER", "BROWSER_SERVICE" ],
+    "objects" : [ "compute", "storage", "browser" ]
+  }
+}
