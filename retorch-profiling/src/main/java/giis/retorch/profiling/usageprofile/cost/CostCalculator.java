@@ -10,7 +10,7 @@ import giis.retorch.profiling.usageprofile.measurement.Timeline;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -38,26 +38,21 @@ import java.util.Set;
 public class CostCalculator {
 
     private static final Comparator<AlternativeDTO> BY_TOTAL = Comparator.comparingDouble((AlternativeDTO a) -> a.total);
-    private final IAlternativeCost vms = new VmCost();
-    private final IAlternativeCost containers = new ContainerCost();
-    private final IAlternativeCost browserServices = new BrowserServiceCost();
-
-    public CostReportDTO calculate(Timeline timeline, PriceCatalog catalog) {
-        return calculate(timeline, catalog, Collections.<String>emptySet());
-    }
+    /** The strategies in the order they run: the browser services build on the cheapest of the alternatives before them. */
+    private final List<IAlternativeCost> strategies = Arrays.<IAlternativeCost>asList(new VmCost(), new ContainerCost(),
+            new BrowserServiceCost());
 
     /**
-     * Same as above; {@code browserTjobs} are the (case-insensitive) ids of the TJobs that use a browser, which
-     * the browser services of the catalog are charged for.
+     * @param browserTjobs the (case-insensitive) ids of the TJobs that use a browser, which the browser services of the
+     *                     catalog are charged for (empty if there are none)
      */
     public CostReportDTO calculate(Timeline timeline, PriceCatalog catalog, Set<String> browserTjobs) {
         CostContext context = new CostContext(timeline, catalog, lowerCase(browserTjobs));
         List<AlternativeDTO> alternatives = new ArrayList<>();
-        alternatives.addAll(vms.calculate(context, alternatives));
-        alternatives.addAll(containers.calculate(context, alternatives));
-        alternatives.sort(BY_TOTAL);
-        alternatives.addAll(browserServices.calculate(context, alternatives));
-        alternatives.sort(BY_TOTAL);
+        for (IAlternativeCost strategy : strategies) {
+            alternatives.addAll(strategy.calculate(context, alternatives));
+            alternatives.sort(BY_TOTAL);
+        }
         return new CostReportDTO(context.peakCpu, context.peakMemGb, context.peakDiskGb, timeline.slices.size(),
                 alternatives, context.warnings);
     }

@@ -6,6 +6,7 @@ package giis.retorch.profiling.usageprofile.report;
 
 import static giis.retorch.profiling.usageprofile.TestFixtures.DATA;
 import static giis.retorch.profiling.usageprofile.TestFixtures.MAPPER;
+import static giis.retorch.profiling.usageprofile.TestFixtures.NO_BROWSERS;
 import static giis.retorch.profiling.usageprofile.TestFixtures.embeddedJson;
 import static giis.retorch.profiling.usageprofile.TestFixtures.html;
 import static giis.retorch.profiling.usageprofile.TestFixtures.set;
@@ -58,9 +59,8 @@ public class PageJsonBenchmarkTests extends Base {
             throws IOException {
         ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + usage));
         PriceCatalog catalog = catalog();
-        CostReportDTO report = browserTjobs == null
-                ? new CostCalculator().calculate(m.toTimeline(), catalog)
-                : new CostCalculator().calculate(m.toTimeline(), catalog, browserTjobs);
+        CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), catalog,
+                browserTjobs == null ? NO_BROWSERS : browserTjobs);
         ExecutionGraphDTO graph = null;
         if (withPlan) {
             graph = withContainers

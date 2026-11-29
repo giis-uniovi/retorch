@@ -117,7 +117,7 @@ public class AppIconTests {
         String out = new File(tmp.getRoot(), "page/with.html").getPath();
         String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>a</title><script>x</script></svg>";
         new UsageProfileGenerator().generate("P", timeline(), new giis.retorch.profiling.usageprofile.cost.CostCalculator()
-                .calculate(timeline(), smallCatalog()), smallCatalog(), null, SutInfoDTO.none(), svg, Paths.get(out));
+                .calculate(timeline(), smallCatalog(), NO_BROWSERS), smallCatalog(), null, SutInfoDTO.none(), svg, Paths.get(out));
         String page = html(Paths.get(out));
         assertFalse(page.contains("/*ICONS*/"));
         assertTrue("escaped like the rest of the page", page.contains("<title>a<\\/title><script>x<\\/script><\\/svg>"));

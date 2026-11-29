@@ -35,7 +35,7 @@ public class CostCalculatorTests {
                 .addVm(vm("P", "tiny", 1, 1, 0.5)) // cannot hold the peak, must be discarded
                 .addStorage(new PriceCatalog.StorageRate("P", "r1", "ssd", 0.1)).build();
 
-        CostReportDTO report = new CostCalculator().calculate(timeline(), catalog);
+        CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS);
 
         assertEquals(2, report.alternatives.size());
         AlternativeDTO small = report.alternatives.get(0);
@@ -61,7 +61,7 @@ public class CostCalculatorTests {
         PriceCatalog catalog = PriceCatalog.builder()
                 .addContainer(new PriceCatalog.ContainerRate("P", "r1", "Serverless", 3600, 0)).build();
 
-        AlternativeDTO alt = new CostCalculator().calculate(timeline(), catalog).alternatives.get(0);
+        AlternativeDTO alt = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS).alternatives.get(0);
 
         // vCPU-seconds: tjoba uses 1 vCPU for the 10+40+10... the samples hold between 12 s and 70 s
         double cpuSeconds = 0;
@@ -79,7 +79,7 @@ public class CostCalculatorTests {
     @Test
     public void testNoVmFitsProducesWarning() throws IOException {
         PriceCatalog catalog = PriceCatalog.builder().addVm(vm("P", "tiny", 1, 1, 0.5)).build();
-        CostReportDTO report = new CostCalculator().calculate(timeline(), catalog);
+        CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS);
         assertTrue(report.alternatives.isEmpty());
         assertEquals(1, report.warnings.size());
     }
@@ -88,7 +88,7 @@ public class CostCalculatorTests {
     public void testBrowserServiceAddsBrowserMinutesToTheCheapestAlternative() throws IOException {
         PriceCatalog catalog = smallCatalogBuilder()
                 .addBrowser(new PriceCatalog.BrowserRate("AWS", "us-west-2", "AWS Device Farm", "Chrome", 0.6)).build();
-        CostReportDTO plain = new CostCalculator().calculate(timeline(), catalog);
+        CostReportDTO plain = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS);
         AlternativeDTO cheapest = plain.alternatives.get(0);
 
         CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, set("TJOBA"));

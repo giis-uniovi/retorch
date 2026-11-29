@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
+import static giis.retorch.profiling.usageprofile.TestFixtures.NO_BROWSERS;
 import static giis.retorch.profiling.usageprofile.TestFixtures.DATA;
 import static giis.retorch.profiling.usageprofile.TestFixtures.vm;
 import static org.junit.Assert.assertEquals;
@@ -137,7 +138,7 @@ public class GlobalDiskTests {
         // 1 USD per GB and second for the volume (30 days * 86400 per GB-month), nothing for the VM
         PriceCatalog catalog = PriceCatalog.builder().addVm(vm("P", "big", 8, 8, 0))
                 .addStorage(new PriceCatalog.StorageRate("P", "r1", "ssd", 30.0 * 86400)).build();
-        AlternativeDTO alt = new CostCalculator().calculate(t, catalog).alternatives.get(0);
+        AlternativeDTO alt = new CostCalculator().calculate(t, catalog, NO_BROWSERS).alternatives.get(0);
         double all = 0;
         double storage = 0;
         double oversubscription = 0;

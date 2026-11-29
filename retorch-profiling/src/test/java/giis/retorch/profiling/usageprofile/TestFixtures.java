@@ -35,6 +35,8 @@ public final class TestFixtures {
     /** Folder with the sample usage files and the execution plan. */
     public static final String DATA = "src/test/resources/usageprofile/inp/";
     public static final ObjectMapper MAPPER = new ObjectMapper();
+    /** No TJob uses a browser. */
+    public static final Set<String> NO_BROWSERS = java.util.Collections.emptySet();
 
     private TestFixtures() {
     }

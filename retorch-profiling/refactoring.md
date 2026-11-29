@@ -226,12 +226,12 @@ Specs: `dto-measurement.md`, `dto-cost.md`, `dto-report.md` (`MetaDTO`), `measur
 
 Specs: `plan.md`, `dto-plan.md`, `main.md` (`browserTjobs` sale de `main`).
 
-### Fase 4: coste
+### Fase 4: coste (HECHA)
 - `AlternativeCost` pasa a llamarse `IAlternativeCost`. `CostCalculator` guarda `List<IAlternativeCost>` en orden (VM, contenedor,
   navegador) y ejecuta un único bucle: `alternatives.addAll(s.calculate(ctx, sorted(alternatives)))`, con la ordenación final.
   Es equivalente a lo actual porque la ordenación es estable y las dos primeras estrategias no miran `existing`.
-- Una sola firma: `calculate(Timeline, PriceCatalog, Set<String> browserTjobs)`.
-- `CostContext.fmt` se sustituye por `ProfilingUtil.fmt`. `COI` e `IDLE` quedan como constantes de `VmCost`; los tests usan
+- Una sola firma: `calculate(Timeline, PriceCatalog, Set<String> browserTjobs)`; `null` no se acepta (los tests pasan `TestFixtures.NO_BROWSERS`).
+- `CostContext.fmt` se sustituye por `ProfilingUtil.fmt` en la fase 1 (aún no hecha, por eso sigue en `CostContext`). `COI` e `IDLE` quedan como constantes de `VmCost`; los tests usan
   esas o el enum.
 
 Specs: `cost.md`.

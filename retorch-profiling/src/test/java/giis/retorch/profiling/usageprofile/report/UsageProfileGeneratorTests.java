@@ -49,7 +49,7 @@ public class UsageProfileGeneratorTests {
     public void testJsonContractMatchesWhatTheUsageProfilePageReads() throws IOException {
         Timeline t = timeline();
         PriceCatalog catalog = smallCatalog();
-        CostReportDTO report = new CostCalculator().calculate(t, catalog);
+        CostReportDTO report = new CostCalculator().calculate(t, catalog, NO_BROWSERS);
         assertFalse(report.alternatives.isEmpty());
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0, 1), Arrays.asList(0.5, 1.5),
                 Arrays.asList(0.1, 0.2), Arrays.asList(0.0, 1.0));
@@ -102,7 +102,7 @@ public class UsageProfileGeneratorTests {
         assertTrue(t.slices.size() > 600);
 
         PriceCatalog catalog = smallCatalog();
-        CostReportDTO report = new CostCalculator().calculate(t, catalog);
+        CostReportDTO report = new CostCalculator().calculate(t, catalog, NO_BROWSERS);
         Path out = new File(tmp.getRoot(), "long/usageprofile.html").toPath();
         new UsageProfileGenerator().generate("Long", t, report, catalog, null, out);
 
@@ -120,7 +120,7 @@ public class UsageProfileGeneratorTests {
         catalog = smallCatalogBuilder().replaceVms(Arrays.asList(catalog.vms.get(0).withReservations(Arrays.asList(
                 new ReservationOptionDTO(1, ReservationOptionDTO.Payment.NO_UPFRONT, 0.5),
                 ReservationOptionDTO.allUpfront(3, 8760 * 3 * 0.25))))).build();
-        CostReportDTO report = new CostCalculator().calculate(timeline(), catalog);
+        CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1),
                 Arrays.asList(0.0));
         JsonNode json = MAPPER.readTree(UsageProfileGenerator.toJson(
@@ -153,7 +153,7 @@ public class UsageProfileGeneratorTests {
         ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage.csv"));
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(
                 ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
-        CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog());
+        CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
         JsonNode withGraph = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph)));
         JsonNode node = withGraph.get("graph").get("nodes").get(0);
@@ -170,7 +170,7 @@ public class UsageProfileGeneratorTests {
         ExecutionMeasurements m = containers();
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")),
                 m.tjobMetrics(m.toTimeline()), m.containerUsage());
-        CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog());
+        CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
         JsonNode nodes = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph)))
                 .get("graph").get("nodes");
@@ -287,7 +287,7 @@ public class UsageProfileGeneratorTests {
     public void testTheHeaderDataTravelsInThePage() throws IOException {
         Timeline t = timeline();
         PriceCatalog catalog = smallCatalog();
-        CostReportDTO report = new CostCalculator().calculate(t, catalog);
+        CostReportDTO report = new CostCalculator().calculate(t, catalog, NO_BROWSERS);
         Path out = new File(tmp.getRoot(), "sut/usageprofile.html").toPath();
         new UsageProfileGenerator().generate("P", t, report, catalog, null,
                 new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main"), out);
