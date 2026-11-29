@@ -22,7 +22,7 @@ import java.util.Set;
 /**
  * Computes, for every deployment alternative (VMs of the different providers, managed container services and browser
  * services), what the measured execution would cost and how that cost is split between the TJob phases and the cloud
- * objects. It only orchestrates: each kind of alternative is an {@link AlternativeCost} strategy ({@link VmCost},
+ * objects. It only orchestrates: each kind of alternative is an {@link IAlternativeCost} strategy ({@link VmCost},
  * {@link ContainerCost}, {@link BrowserServiceCost}) and the result is sorted by total, cheapest first.
  * <p>
  * Cost model. Every second of the execution is a cost slice:
@@ -47,9 +47,9 @@ public class CostCalculator {
     public static final String OVERSUBSCRIPTION = Phase.OVERSUBSCRIPTION.label();
 
     private static final Comparator<AlternativeDTO> BY_TOTAL = Comparator.comparingDouble((AlternativeDTO a) -> a.total);
-    private final AlternativeCost vms = new VmCost();
-    private final AlternativeCost containers = new ContainerCost();
-    private final AlternativeCost browserServices = new BrowserServiceCost();
+    private final IAlternativeCost vms = new VmCost();
+    private final IAlternativeCost containers = new ContainerCost();
+    private final IAlternativeCost browserServices = new BrowserServiceCost();
 
     public CostReportDTO calculate(Timeline timeline, PriceCatalog catalog) {
         return calculate(timeline, catalog, Collections.<String>emptySet());

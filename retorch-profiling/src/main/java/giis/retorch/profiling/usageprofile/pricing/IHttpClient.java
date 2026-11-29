@@ -11,13 +11,13 @@ import java.net.URI;
 
 /** Opens a URL and returns its body; injectable so the price providers can be tested without network. */
 @FunctionalInterface
-public interface HttpGet {
+public interface IHttpClient {
 
     /** The body of a successful (HTTP 200) response; the caller closes it. */
     InputStream open(String url) throws IOException;
 
     /** The real thing, over {@link HttpURLConnection}. */
-    static HttpGet standard() {
+    static IHttpClient standard() {
         return url -> {
             HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection();
             c.setConnectTimeout(15_000);

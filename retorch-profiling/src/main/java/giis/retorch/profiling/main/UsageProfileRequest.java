@@ -10,7 +10,7 @@ import giis.retorch.profiling.usageprofile.pricing.PriceSource;
 import java.nio.file.Path;
 
 /**
- * Everything {@link UsageProfilerToolBox#generate(UsageProfileRequest)} needs to build one usage profile. Immutable; use
+ * Everything {@link UsageProfileApi#generate(UsageProfileRequest)} needs to build one usage profile. Immutable; use
  * {@link #builder(String, String, String)}.
  */
 public final class UsageProfileRequest {

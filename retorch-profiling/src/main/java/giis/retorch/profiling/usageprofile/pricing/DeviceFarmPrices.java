@@ -23,7 +23,7 @@ public final class DeviceFarmPrices extends AbstractPriceProvider {
     private static final Pattern BROWSER = Pattern.compile("^[A-Z0-9]+-Windows-(Chrome|Firefox|Edge)-automated-minute$");
     private static final Pattern DEVICE = Pattern.compile("^[A-Z0-9]+-(Android|iOS)-Device-Minute$");
 
-    public DeviceFarmPrices(HttpGet http) {
+    public DeviceFarmPrices(IHttpClient http) {
         super(http, "aws-devicefarm", SERVICE, AwsPrices.PROVIDER);
     }
 

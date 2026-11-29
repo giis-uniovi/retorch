@@ -14,9 +14,9 @@ import java.util.List;
 
 /**
  * Builds a {@link PriceCatalog} from the public price lists of the cloud providers (no credentials required), through
- * the {@link PriceProvider}s of a {@link PriceProviderRegistry}. It knows no concrete provider. The catalog is cached on
+ * the {@link IPriceProvider}s of a {@link PriceProviderRegistry}. It knows no concrete provider. The catalog is cached on
  * disk by {@link PriceCache}, because the AWS EC2 file weighs hundreds of MB. A provider that cannot be reached only adds
- * a warning. The HTTP access is injected ({@link HttpGet}) so the whole flow can be tested without network.
+ * a warning. The HTTP access is injected ({@link IHttpClient}) so the whole flow can be tested without network.
  */
 public class PricingFetcher {
 
@@ -26,11 +26,11 @@ public class PricingFetcher {
 
     /** With the real HTTP access. */
     public PricingFetcher() {
-        this(HttpGet.standard());
+        this(IHttpClient.standard());
     }
 
     /** With the standard providers over this HTTP access. */
-    public PricingFetcher(HttpGet http) {
+    public PricingFetcher(IHttpClient http) {
         this(PriceProviderRegistry.standard(http));
     }
 
@@ -72,14 +72,14 @@ public class PricingFetcher {
 
     private PriceCatalog download(ProviderRegions regions, String regionsKey) {
         PriceCatalog.Builder fresh = PriceCatalog.builder().fetchedAt(System.currentTimeMillis()).regionsKey(regionsKey);
-        for (PriceProvider provider : registry.providers()) {
+        for (IPriceProvider provider : registry.providers()) {
             fetchRegions(fresh, provider, provider.regionsFor(regions));
         }
         return fresh.build();
     }
 
     /** Fetches the prices of the regions of a provider; a region that fails only adds a warning to the target. */
-    private static void fetchRegions(PriceCatalog.Builder target, PriceProvider provider, List<String> regions) {
+    private static void fetchRegions(PriceCatalog.Builder target, IPriceProvider provider, List<String> regions) {
         for (String region : regions) {
             try {
                 target.merge(provider.fetch(region));

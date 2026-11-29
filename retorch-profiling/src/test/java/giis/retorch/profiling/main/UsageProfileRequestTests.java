@@ -27,7 +27,7 @@ import static org.junit.Assert.fail;
 /** {@link UsageProfileRequest}, the browser resource pattern and the single {@code generate} entry point. */
 public class UsageProfileRequestTests {
 
-    private static final String DATA = "src/test/java/giis/retorch/profiling/testdata/usageprofile/";
+    private static final String DATA = "src/test/resources/usageprofile/inp/";
     private static final String PROPERTY = UsageProfileRequest.BROWSER_RESOURCES_PROPERTY;
 
     @Rule
@@ -80,10 +80,10 @@ public class UsageProfileRequestTests {
     public void testBrowserTjobsUseThePatternCaseInsensitively() {
         List<ExecutionPlanReader.PlanNode> plan = Arrays.asList(node("a", "executor"), node("b", "executor", "Browser-Chrome"),
                 node("c", "Selenium-Hub"));
-        assertEquals(1, UsageProfilerToolBox.browserTjobs(plan, "browser").size());
-        assertTrue(UsageProfilerToolBox.browserTjobs(plan, "browser").contains("b"));
-        assertTrue(UsageProfilerToolBox.browserTjobs(plan, "SELENIUM").contains("c"));
-        assertTrue(UsageProfilerToolBox.browserTjobs(new ArrayList<ExecutionPlanReader.PlanNode>(), "browser").isEmpty());
+        assertEquals(1, UsageProfileApi.browserTjobs(plan, "browser").size());
+        assertTrue(UsageProfileApi.browserTjobs(plan, "browser").contains("b"));
+        assertTrue(UsageProfileApi.browserTjobs(plan, "SELENIUM").contains("c"));
+        assertTrue(UsageProfileApi.browserTjobs(new ArrayList<ExecutionPlanReader.PlanNode>(), "browser").isEmpty());
     }
 
     @Test
@@ -93,9 +93,9 @@ public class UsageProfileRequestTests {
         String withoutFile = new File(tmp.getRoot(), "a.html").getPath();
         String withEmpty = new File(tmp.getRoot(), "b.html").getPath();
 
-        new UsageProfilerToolBox().generate(UsageProfileRequest.builder("P", DATA + "usage.csv", withoutFile)
+        new UsageProfileApi().generate(UsageProfileRequest.builder("P", DATA + "usage.csv", withoutFile)
                 .prices(catalog()).executionPlan(new File(tmp.getRoot(), "missing.json").getPath()).build());
-        new UsageProfilerToolBox().generate(UsageProfileRequest.builder("P", DATA + "usage.csv", withEmpty)
+        new UsageProfileApi().generate(UsageProfileRequest.builder("P", DATA + "usage.csv", withEmpty)
                 .prices(catalog()).executionPlan(plan.getPath()).build());
 
         String none = new String(Files.readAllBytes(Paths.get(withoutFile)), StandardCharsets.UTF_8);

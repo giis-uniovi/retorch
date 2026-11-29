@@ -54,7 +54,7 @@ public class PriceSource {
     /** {@code base} plus, for each opt-in provider of the registry, the regions of its system property if it is not blank. */
     static ProviderRegions regionsFromSystemProperties(ProviderRegions base, PriceProviderRegistry registry) {
         ProviderRegions result = base;
-        for (PriceProvider p : registry.providers()) {
+        for (IPriceProvider p : registry.providers()) {
             String value = p.optional() ? System.getProperty(REGIONS_PROPERTY_PREFIX + p.configId()) : null;
             if (value != null && !value.trim().isEmpty()) {
                 result = result.with(p.configId(), value);
@@ -87,7 +87,7 @@ public class PriceSource {
             return this;
         }
 
-        /** The providers to use instead of {@link PriceProviderRegistry#standard(HttpGet)}. */
+        /** The providers to use instead of {@link PriceProviderRegistry#standard(IHttpClient)}. */
         public Builder providers(PriceProviderRegistry providers) {
             this.registry = providers;
             return this;
@@ -105,7 +105,7 @@ public class PriceSource {
 
         public PriceSource build() {
             if (systemPropertyRegions) {
-                PriceProviderRegistry used = registry == null ? PriceProviderRegistry.standard(HttpGet.standard()) : registry;
+                PriceProviderRegistry used = registry == null ? PriceProviderRegistry.standard(IHttpClient.standard()) : registry;
                 return new PriceSource(regionsFromSystemProperties(regions, used), cacheFile, maxAgeHours, registry);
             }
             return new PriceSource(regions, cacheFile, maxAgeHours, registry);

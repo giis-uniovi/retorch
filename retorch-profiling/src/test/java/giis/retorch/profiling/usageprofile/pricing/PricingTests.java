@@ -29,7 +29,7 @@ public class PricingTests {
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
-    private static final HttpGet NO_HTTP = url -> {
+    private static final IHttpClient NO_HTTP = url -> {
         throw new IOException("no network in tests");
     };
 

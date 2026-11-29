@@ -18,7 +18,7 @@ import java.util.List;
  * Managed container services: pay-per-use, each TJob phase is charged the vCPU and GB it actually used per second, so
  * there is no oversubscription (the COI phases run outside the service and are not charged; disk is not charged).
  */
-final class ContainerCost implements AlternativeCost {
+final class ContainerCost implements IAlternativeCost {
 
     @Override
     public List<AlternativeDTO> calculate(CostContext context, List<AlternativeDTO> existing) {

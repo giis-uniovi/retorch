@@ -42,7 +42,7 @@ public final class IbmCloudPrices extends AbstractPriceProvider {
     static final Pattern PROFILE = Pattern.compile("^(bxf|cxf|mxf)-(\\d+)x(\\d+)$");
     static final int[] VCPUS = {2, 4, 8, 16, 32};
 
-    public IbmCloudPrices(HttpGet http) {
+    public IbmCloudPrices(IHttpClient http) {
         super(http, "ibm", PROVIDER, PROVIDER);
     }
 

@@ -30,13 +30,13 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * {@code UsageProfilerToolBox} generates the usage profile of an execution: an interactive HTML usage profile with the
+ * {@code UsageProfileApi} generates the usage profile of an execution: an interactive HTML usage profile with the
  * measured resource usage and the cost of every cloud deployment alternative. The entry point is
- * {@link #generate(UsageProfileRequest)}; the {@code generateUsageProfile} overloads are deprecated and delegate to it.
+ * {@link #generate(UsageProfileRequest)}.
  */
-public class UsageProfilerToolBox {
+public class UsageProfileApi {
 
-    private static final Logger log = LoggerFactory.getLogger(UsageProfilerToolBox.class);
+    private static final Logger log = LoggerFactory.getLogger(UsageProfileApi.class);
 
     /**
      * Generates the usage profile from the usage file exported by the orchestration scripts of one execution

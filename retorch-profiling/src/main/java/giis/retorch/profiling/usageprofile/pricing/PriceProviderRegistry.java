@@ -12,14 +12,14 @@ import java.util.Set;
 
 /**
  * The price providers known to the fetcher, in the order they are queried (and their warnings reported). It is the only
- * place that knows the concrete providers: to add one, register it in {@link #standard(HttpGet)}.
+ * place that knows the concrete providers: to add one, register it in {@link #standard(IHttpClient)}.
  */
 public final class PriceProviderRegistry {
 
-    private final List<PriceProvider> providers = new ArrayList<>();
+    private final List<IPriceProvider> providers = new ArrayList<>();
 
     /** The providers shipped with RETORCH: Azure, AWS and AWS Device Farm, plus the opt-in Oracle Cloud and IBM Cloud. */
-    public static PriceProviderRegistry standard(HttpGet http) {
+    public static PriceProviderRegistry standard(IHttpClient http) {
         return new PriceProviderRegistry()
                 .register(new AzurePrices(http))
                 .register(new AwsPrices(http))
@@ -29,8 +29,8 @@ public final class PriceProviderRegistry {
     }
 
     /** Adds a provider; its id must be unique. Returns this, to chain. */
-    public PriceProviderRegistry register(PriceProvider provider) {
-        for (PriceProvider p : providers) {
+    public PriceProviderRegistry register(IPriceProvider provider) {
+        for (IPriceProvider p : providers) {
             if (p.id().equals(provider.id())) {
                 throw new IllegalArgumentException("Price provider id already registered: " + provider.id());
             }
@@ -40,18 +40,18 @@ public final class PriceProviderRegistry {
     }
 
     /** The registered providers, in registration order. */
-    public List<PriceProvider> providers() {
+    public List<IPriceProvider> providers() {
         return Collections.unmodifiableList(providers);
     }
 
     /**
      * The cache key of a region configuration: {@code azure=a,b;aws=c}, one entry per region setting
-     * ({@link PriceProvider#configId()}) in registration order (an {@link PriceProvider#optional() optional} provider only when it has regions), so a provider that is added or whose regions change
+     * ({@link IPriceProvider#configId()}) in registration order (an {@link IPriceProvider#optional() optional} provider only when it has regions), so a provider that is added or whose regions change
      * invalidates the cache.
      */
     public String regionsKey(ProviderRegions config) {
         Set<String> ids = new LinkedHashSet<>();
-        for (PriceProvider p : providers) {
+        for (IPriceProvider p : providers) {
             if (!p.optional() || !config.regions(p.configId()).isEmpty()) {
                 ids.add(p.configId());
             }

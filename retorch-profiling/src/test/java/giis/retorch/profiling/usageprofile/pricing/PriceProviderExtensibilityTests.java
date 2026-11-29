@@ -32,7 +32,7 @@ public class PriceProviderExtensibilityTests {
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
-    private static final HttpGet DOWN = url -> {
+    private static final IHttpClient DOWN = url -> {
         throw new IOException("down");
     };
 
@@ -40,7 +40,7 @@ public class PriceProviderExtensibilityTests {
     private static final class FakeCloudPrices extends AbstractPriceProvider {
         final List<String> calls = new ArrayList<>();
 
-        FakeCloudPrices(HttpGet http) {
+        FakeCloudPrices(IHttpClient http) {
             super(http, "fakecloud", "FakeCloud", "FakeCloud");
         }
 
@@ -58,7 +58,7 @@ public class PriceProviderExtensibilityTests {
     }
 
     /** Two pages of canned responses. */
-    private static HttpGet fakeCloudHttp() {
+    private static IHttpClient fakeCloudHttp() {
         return url -> {
             String body = url.endsWith("page2")
                     ? "{\"items\":[{\"name\":\"small\",\"usd\":0.5}]}"

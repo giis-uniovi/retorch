@@ -19,9 +19,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import giis.retorch.profiling.usageprofile.pricing.AzurePrices;
-import giis.retorch.profiling.usageprofile.pricing.HttpGet;
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
-import giis.retorch.profiling.usageprofile.pricing.PriceProvider;
+import giis.retorch.profiling.usageprofile.pricing.IPriceProvider;
 import giis.retorch.profiling.usageprofile.pricing.PricingFetcher;
 
 /** {@code PricingFetcher.fetchOrLoad} with canned HTTP responses and fake providers: no network. */
@@ -31,7 +31,7 @@ public class PricingFetcherTests {
     public TemporaryFolder tmp = new TemporaryFolder();
 
     /** A provider that returns one VM named after the region, or fails. */
-    private static final class FakeProvider implements PriceProvider {
+    private static final class FakeProvider implements IPriceProvider {
         final String id;
         final String configId;
         final boolean fails;
@@ -89,7 +89,7 @@ public class PricingFetcherTests {
         return new FakeProvider("aws-devicefarm", "aws", fails);
     }
 
-    private static PricingFetcher fetcher(PriceProvider azure, PriceProvider aws, PriceProvider deviceFarm) {
+    private static PricingFetcher fetcher(IPriceProvider azure, IPriceProvider aws, IPriceProvider deviceFarm) {
         return new PricingFetcher(new PriceProviderRegistry().register(azure).register(aws).register(deviceFarm));
     }
 
@@ -159,7 +159,7 @@ public class PricingFetcherTests {
     @Test
     public void testOneFailingRegionOnlyAddsAWarning() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        PriceProvider flaky = new PriceProvider() {
+        IPriceProvider flaky = new IPriceProvider() {
             @Override
             public String id() {
                 return "azure";
@@ -199,7 +199,7 @@ public class PricingFetcherTests {
     @Test
     public void testAzureWithCannedHttpResponses() throws IOException {
         List<String> urls = new ArrayList<>();
-        HttpGet http = url -> {
+        IHttpClient http = url -> {
             urls.add(url);
             String body;
             if (url.contains("Container%20Instances")) {
@@ -228,7 +228,7 @@ public class PricingFetcherTests {
 
     @Test
     public void testHttpFailureBecomesAWarningThroughTheRealProviders() throws IOException {
-        HttpGet down = url -> {
+        IHttpClient down = url -> {
             throw new IOException("HTTP 503 from " + url);
         };
         File file = new File(tmp.getRoot(), "down.json");

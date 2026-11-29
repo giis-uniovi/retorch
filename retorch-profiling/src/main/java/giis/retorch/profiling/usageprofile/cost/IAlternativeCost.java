@@ -12,7 +12,7 @@ import java.util.List;
  * One way of costing the measured execution (VMs, managed containers, browser services). {@link CostCalculator} runs the
  * strategies and sorts what they return, so a new kind of alternative is a new strategy, not a change of the calculator.
  */
-interface AlternativeCost {
+interface IAlternativeCost {
 
     /**
      * The alternatives of this kind. {@code existing} are the alternatives already calculated by the previous

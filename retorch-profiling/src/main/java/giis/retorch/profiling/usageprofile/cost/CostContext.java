@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** What the {@link AlternativeCost} strategies need: the execution, the prices, its peaks and where to report warnings. */
+/** What the {@link IAlternativeCost} strategies need: the execution, the prices, its peaks and where to report warnings. */
 final class CostContext {
     final Timeline timeline;
     final PriceCatalog catalog;

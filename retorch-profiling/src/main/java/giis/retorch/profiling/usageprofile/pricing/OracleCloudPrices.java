@@ -42,7 +42,7 @@ public final class OracleCloudPrices extends AbstractPriceProvider {
     /** GB per OCPU of the general purpose and of the memory optimised variants. */
     static final int[] GB_PER_OCPU = {8, 16};
 
-    public OracleCloudPrices(HttpGet http) {
+    public OracleCloudPrices(IHttpClient http) {
         super(http, "oracle", PROVIDER, PROVIDER);
     }
 

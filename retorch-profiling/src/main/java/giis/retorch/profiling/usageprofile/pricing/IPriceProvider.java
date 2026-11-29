@@ -11,7 +11,7 @@ import java.util.List;
  * Strategy: a source of prices (a cloud provider or one of its services) that can be asked for one region. Providers
  * are registered in a {@link PriceProviderRegistry}; see {@link AbstractPriceProvider} for the shared plumbing.
  */
-public interface PriceProvider {
+public interface IPriceProvider {
 
     /** Short unique id ({@code azure}, {@code aws-devicefarm}): the key of its regions in {@link ProviderRegions}. */
     String id();

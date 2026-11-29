@@ -114,10 +114,6 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
-					<excludes> <!-- This configuration excludes the test cases for analysis-executions purposes -->
-						<exclude>**/testdata/**</exclude>
-					</excludes>
-					<!-- END This configuration excludes the test cases for analysis purposes -->
 					<!-- Sets the VM argument line used when unit tests are run under JaCoCo -->
 					<argLine>${surefireArgLine}</argLine>
 					<testFailureIgnore>true</testFailureIgnore>

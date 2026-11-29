@@ -6,7 +6,7 @@ package giis.retorch.profiling.usageprofile.report;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import giis.retorch.profiling.main.UsageProfileRequest;
-import giis.retorch.profiling.main.UsageProfilerToolBox;
+import giis.retorch.profiling.main.UsageProfileApi;
 import giis.retorch.profiling.usageprofile.dto.report.SutInfoDTO;
 import org.junit.Rule;
 import org.junit.Test;
@@ -128,7 +128,7 @@ public class AppIconTests {
     @Test
     public void testThePageWithoutIconHasNoAppKeyAndNoPlaceholder() throws IOException {
         String out = new File(tmp.getRoot(), "page/without.html").getPath();
-        new UsageProfilerToolBox().generate(UsageProfileRequest.builder("MyPlan", DATA + "usage.csv", out).prices(smallCatalog())
+        new UsageProfileApi().generate(UsageProfileRequest.builder("MyPlan", DATA + "usage.csv", out).prices(smallCatalog())
                 .appIcon(tmp.getRoot().toPath().resolve("no-such.svg")).build());
         String page = html(Paths.get(out));
         assertFalse(page.contains("/*ICONS*/"));
@@ -139,12 +139,12 @@ public class AppIconTests {
     public void testTheRequestOverrideIsEmbeddedAndAnInvalidOneIsIgnored() throws IOException {
         String out = new File(tmp.getRoot(), "page/override.html").getPath();
         Path good = write("logo/mine.svg", "<?xml version=\"1.0\"?>\n" + SVG);
-        new UsageProfilerToolBox().generate(UsageProfileRequest.builder("MyPlan", DATA + "usage.csv", out).prices(smallCatalog())
+        new UsageProfileApi().generate(UsageProfileRequest.builder("MyPlan", DATA + "usage.csv", out).prices(smallCatalog())
                 .appIcon(good).build());
         assertTrue(iconsBlock(html(Paths.get(out))).contains("\"app\":\"" + SVG.replace("\"", "\\\"").replace("</", "<\\/") + "\""));
 
         Path bad = write("logo/bad.svg", "<html/>");
-        new UsageProfilerToolBox().generate(UsageProfileRequest.builder("MyPlan", DATA + "usage.csv", out).prices(smallCatalog())
+        new UsageProfileApi().generate(UsageProfileRequest.builder("MyPlan", DATA + "usage.csv", out).prices(smallCatalog())
                 .appIcon(bad).build());
         assertFalse(iconsBlock(html(Paths.get(out))).contains("\"app\":"));
     }

@@ -31,7 +31,7 @@ import static org.junit.Assert.assertTrue;
 public final class TestFixtures {
 
     /** Folder with the sample usage files and the execution plan. */
-    public static final String DATA = "src/test/java/giis/retorch/profiling/testdata/usageprofile/";
+    public static final String DATA = "src/test/resources/usageprofile/inp/";
     public static final ObjectMapper MAPPER = new ObjectMapper();
 
     private TestFixtures() {

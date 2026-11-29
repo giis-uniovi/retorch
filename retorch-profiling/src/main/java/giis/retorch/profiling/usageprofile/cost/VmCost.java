@@ -27,7 +27,7 @@ import java.util.function.ToDoubleFunction;
  * remainder is the oversubscription. The volume is provisioned at {@code max(1, ceil(peak disk GB))} and split the same
  * way with its prorated GB-month price.
  */
-final class VmCost implements AlternativeCost {
+final class VmCost implements IAlternativeCost {
 
     static final String COI = "COI";
     static final String IDLE = "(idle)";

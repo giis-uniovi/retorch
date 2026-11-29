@@ -43,7 +43,7 @@ public final class AzurePrices extends AbstractPriceProvider {
             {"Standard_F2s_v2", 2, 4}, {"Standard_F4s_v2", 4, 8}, {"Standard_F8s_v2", 8, 16},
             {"Standard_F16s_v2", 16, 32}};
 
-    public AzurePrices(HttpGet http) {
+    public AzurePrices(IHttpClient http) {
         super(http, "azure", PROVIDER, PROVIDER);
     }
 

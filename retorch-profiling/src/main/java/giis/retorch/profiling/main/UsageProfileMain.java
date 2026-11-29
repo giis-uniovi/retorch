@@ -48,7 +48,7 @@ public final class UsageProfileMain {
         }
         PriceSource prices = PriceSource.builder().regions("azure", args[3]).regions("aws", args[4])
                 .cacheFile(args[5]).maxAgeHours(PRICE_CACHE_HOURS).systemPropertyRegions().build();
-        new UsageProfilerToolBox().generate(UsageProfileRequest.builder(args[0], args[1], args[2]).prices(prices)
+        new UsageProfileApi().generate(UsageProfileRequest.builder(args[0], args[1], args[2]).prices(prices)
                 .executionPlan(args.length == MAX_ARGS ? args[MAX_ARGS - 1] : null).appIcon(appIconOverride()).build());
     }
 }

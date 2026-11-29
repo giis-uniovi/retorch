@@ -21,7 +21,7 @@ import java.util.Locale;
  * that uses a browser rents one browser session during its test execution phase, billed per minute. Without TJobs that use
  * a browser, or without another alternative, nothing is added and a warning says so.
  */
-final class BrowserServiceCost implements AlternativeCost {
+final class BrowserServiceCost implements IAlternativeCost {
 
     private static final String TEST_EXECUTION = Phase.TJOB_TESTEXEC.label();
 

@@ -37,11 +37,11 @@ public class OptInProvidersTests {
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
-    private static final HttpGet DOWN = url -> {
+    private static final IHttpClient DOWN = url -> {
         throw new IOException("down");
     };
 
-    private static InputStream resource(String name) throws IOException {
+    static InputStream resource(String name) throws IOException {
         InputStream in = OptInProvidersTests.class.getResourceAsStream(RES + name);
         if (in == null) {
             throw new FileNotFoundException(name);
@@ -64,7 +64,7 @@ public class OptInProvidersTests {
 
     // ---- Oracle
 
-    private static HttpGet oracleHttp(String file) {
+    private static IHttpClient oracleHttp(String file) {
         return url -> {
             assertEquals(OracleCloudPrices.URL, url);
             return resource(file);
@@ -146,7 +146,7 @@ public class OptInProvidersTests {
     // ---- IBM
 
     /** Catalog responses: plans (2 pages) and volume plans from the fixtures; deployments and prices built from them. */
-    private static final class IbmCatalogHttp implements HttpGet {
+    static final class IbmCatalogHttp implements IHttpClient {
         final List<String> urls = new ArrayList<>();
         final Map<String, String> planNames = new HashMap<>();
         /** Plan name -> regions where it has a deployment (others: only eu-de and us-south). */
@@ -262,7 +262,7 @@ public class OptInProvidersTests {
     @Test
     public void testProvidersAreRegisteredButDisabledWithoutRegions() throws IOException {
         List<String> calls = new ArrayList<>();
-        HttpGet spy = url -> {
+        IHttpClient spy = url -> {
             calls.add(url);
             throw new IOException("down");
         };

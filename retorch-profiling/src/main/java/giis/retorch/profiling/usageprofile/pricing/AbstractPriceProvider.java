@@ -36,16 +36,16 @@ import java.util.regex.Pattern;
  *   <li>factories of catalog entries labelled with this provider ({@link #vm}, {@link #container}, {@link #storage},
  *       {@link #browser}).</li>
  * </ul>
- * The HTTP access is the injected {@link HttpGet}, so a provider is tested with canned responses.
+ * The HTTP access is the injected {@link IHttpClient}, so a provider is tested with canned responses.
  */
-public abstract class AbstractPriceProvider implements PriceProvider {
+public abstract class AbstractPriceProvider implements IPriceProvider {
 
     /** Attribute of an AWS product that tells what is billed, e.g. {@code EU-Fargate-GB-Hours}. */
     static final String USAGE_TYPE = "usagetype";
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Pattern TERM = Pattern.compile("^(\\d+)\\s*(?:years?|yr)$", Pattern.CASE_INSENSITIVE);
 
-    private final HttpGet http;
+    private final IHttpClient http;
     private final String id;
     private final String name;
     private final String catalogProvider;
@@ -56,7 +56,7 @@ public abstract class AbstractPriceProvider implements PriceProvider {
      * @param name            name used in the warnings, e.g. {@code Azure}
      * @param catalogProvider the provider label of the entries of the catalog, e.g. {@code AWS} (Device Farm: not its own name)
      */
-    protected AbstractPriceProvider(HttpGet http, String id, String name, String catalogProvider) {
+    protected AbstractPriceProvider(IHttpClient http, String id, String name, String catalogProvider) {
         this.http = http;
         this.id = id;
         this.name = name;

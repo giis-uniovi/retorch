@@ -44,7 +44,7 @@ import static org.junit.Assert.assertTrue;
  */
 public class UsageProfilePageTests {
 
-    private static final String DATA = "src/test/java/giis/retorch/profiling/testdata/usageprofile/";
+    private static final String DATA = "src/test/resources/usageprofile/inp/";
     /** Where the page for {@code src/test/js/smoke.mjs} is written (the profile {@code js-tests} opens it). */
     static final String SMOKE_PAGE = "target/usageprofile-smoke/usageprofile.html";
     /** The same page without the logo of the application under test (the browser smoke test checks both). */

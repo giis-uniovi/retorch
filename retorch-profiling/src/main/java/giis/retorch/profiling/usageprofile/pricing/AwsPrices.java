@@ -33,7 +33,7 @@ public final class AwsPrices extends AbstractPriceProvider {
     private static final String PRODUCT_FAMILY = "productFamily";
     private static final String STORAGE_FAMILY = "Storage";
 
-    public AwsPrices(HttpGet http) {
+    public AwsPrices(IHttpClient http) {
         super(http, "aws", PROVIDER, PROVIDER);
     }
 
