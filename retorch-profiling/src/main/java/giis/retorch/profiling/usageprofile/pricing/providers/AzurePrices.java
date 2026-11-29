@@ -2,9 +2,12 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-package giis.retorch.profiling.usageprofile.pricing;
+package giis.retorch.profiling.usageprofile.pricing.providers;
 
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
+import giis.retorch.profiling.usageprofile.pricing.AbstractPriceProvider;
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
+import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -13,11 +16,9 @@ import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Prices of Azure from the public Retail Prices API: VMs (with their reservations), Container Instances and the
@@ -69,25 +70,28 @@ public final class AzurePrices extends AbstractPriceProvider {
         String names = String.join(" or ", filters);
         String regionFilter = "armRegionName eq '" + region + "' and ";
         String base = regionFilter + "priceType eq 'Consumption' and ";
-        parseVms(items(VM_SERVICE + base + "(" + names + ")"), region, catalog);
-        parseReservations(items(VM_SERVICE + regionFilter + "priceType eq 'Reservation' and (" + names + ")"),
-                region, catalog);
+        // The reservations come first, so every VM is added already with its own
+        Map<String, List<ReservationOptionDTO>> reservations = parseReservations(
+                items(VM_SERVICE + regionFilter + "priceType eq 'Reservation' and (" + names + ")"));
+        parseVms(items(VM_SERVICE + base + "(" + names + ")"), reservations, region, catalog);
         parseContainers(items("serviceName eq 'Container Instances' and " + base + "skuName eq 'Standard'"),
                 region, catalog);
         parseDisks(items("serviceName eq 'Storage' and " + base
                 + "productName eq 'Standard SSD Managed Disks' and skuName eq 'E10 LRS'"), region, catalog);
     }
 
-    private JsonNode[] items(String filter) throws IOException {
+    private List<JsonNode> items(String filter) throws IOException {
         try {
             String url = AZURE_URL + URLEncoder.encode(filter, "UTF-8").replace("+", "%20");
-            return pages(url, "Items", "NextPageLink").toArray(new JsonNode[0]);
+            return pages(url, "Items", "NextPageLink");
         } catch (UnsupportedEncodingException e) {
             throw new IllegalStateException(e);
         }
     }
 
-    void parseVms(JsonNode[] items, String region, PriceCatalog.Builder out) {
+    /** Adds the cheapest on-demand Linux price of each known size, with the reservations of {@code reservations} (by size). */
+    void parseVms(List<JsonNode> items, Map<String, List<ReservationOptionDTO>> reservations, String region,
+                  PriceCatalog.Builder out) {
         Map<String, VmSize> sizes = new HashMap<>();
         for (VmSize size : VM_SIZES) {
             sizes.put(size.name, size);
@@ -107,55 +111,36 @@ public final class AzurePrices extends AbstractPriceProvider {
         }
         for (Map.Entry<String, Double> e : bestPrice.entrySet()) {
             VmSize size = sizes.get(e.getKey());
-            out.addVm(vm(region, e.getKey(), size.vcpu, size.memGb, e.getValue()));
+            out.addVm(vm(region, e.getKey(), size.vcpu, size.memGb, e.getValue(), reservations.get(e.getKey())));
         }
     }
 
     /**
-     * Adds to the VMs already in {@code out} their reservations. Azure gives the total price of the whole term in
-     * {@code retailPrice} ("1 Year" / "3 Years" in {@code reservationTerm}), so it is an all-upfront option; the cheapest
-     * price of each term wins.
+     * The reservations by size of the items of the reservation price list. Azure gives the total price of the whole term
+     * in {@code retailPrice} ("1 Year" / "3 Years" in {@code reservationTerm}), so it is an all-upfront option; the cheapest
+     * price of each term wins and the options are sorted by term.
      */
-    static void parseReservations(JsonNode[] items, String region, PriceCatalog.Builder out) {
-        List<PriceCatalog.VmOffer> current = out.vms();
-        Set<String> known = new HashSet<>();
-        for (PriceCatalog.VmOffer vm : current) {
-            if (isOf(vm, region)) {
-                known.add(vm.name);
-            }
-        }
+    static Map<String, List<ReservationOptionDTO>> parseReservations(List<JsonNode> items) {
         Map<String, List<ReservationOptionDTO>> best = new HashMap<>();
         for (JsonNode item : items) {
-            int years = termYears(item.path("reservationTerm").asText());
+            int years = Reservations.termYears(item.path("reservationTerm").asText());
             String name = item.path("armSkuName").asText();
-            if (years > 0 && known.contains(name) && !item.path("productName").asText().contains("Windows")) {
+            if (years > 0 && !item.path("productName").asText().contains("Windows")) {
                 List<ReservationOptionDTO> options = best.get(name);
                 if (options == null) {
                     options = new ArrayList<>();
                     best.put(name, options);
                 }
-                addCheapest(options, ReservationOptionDTO.allUpfront(years, item.path(RETAIL_PRICE).asDouble()));
+                Reservations.addCheapest(options, ReservationOptionDTO.allUpfront(years, item.path(RETAIL_PRICE).asDouble()));
             }
         }
-        List<PriceCatalog.VmOffer> updated = new ArrayList<>();
-        for (PriceCatalog.VmOffer vm : current) {
-            if (isOf(vm, region) && best.containsKey(vm.name)) {
-                List<ReservationOptionDTO> all = new ArrayList<>(vm.reservations);
-                all.addAll(best.get(vm.name));
-                sortByTerm(all);
-                updated.add(vm.withReservations(all));
-            } else {
-                updated.add(vm);
-            }
+        for (List<ReservationOptionDTO> options : best.values()) {
+            Reservations.sortByTerm(options);
         }
-        out.replaceVms(updated);
+        return best;
     }
 
-    private static boolean isOf(PriceCatalog.VmOffer vm, String region) {
-        return PROVIDER.equals(vm.provider) && region.equals(vm.region);
-    }
-
-    void parseContainers(JsonNode[] items, String region, PriceCatalog.Builder out) {
+    void parseContainers(List<JsonNode> items, String region, PriceCatalog.Builder out) {
         double cpu = Double.NaN;
         double mem = Double.NaN;
         for (JsonNode item : items) {
@@ -171,7 +156,7 @@ public final class AzurePrices extends AbstractPriceProvider {
         }
     }
 
-    void parseDisks(JsonNode[] items, String region, PriceCatalog.Builder out) {
+    void parseDisks(List<JsonNode> items, String region, PriceCatalog.Builder out) {
         for (JsonNode item : items) {
             if (item.path(METER_NAME).asText().endsWith(" Disk") && item.path(UNIT_OF_MEASURE).asText().contains("Month")) {
                 out.addStorage(storage(region, "Standard SSD (E10)",

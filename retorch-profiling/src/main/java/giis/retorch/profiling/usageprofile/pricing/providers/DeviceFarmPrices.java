@@ -2,8 +2,12 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-package giis.retorch.profiling.usageprofile.pricing;
+package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import giis.retorch.profiling.usageprofile.pricing.AbstractPriceProvider;
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
+import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
+import giis.retorch.profiling.usageprofile.pricing.ProviderRegions;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -11,6 +15,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static giis.retorch.profiling.usageprofile.pricing.providers.AwsOfferReader.USAGE_TYPE;
+import static giis.retorch.profiling.usageprofile.pricing.providers.AwsOfferReader.attr;
+import static giis.retorch.profiling.usageprofile.pricing.providers.AwsOfferReader.firstUsdPrice;
 
 /**
  * Prices of AWS Device Farm: a single global offer (its prices do not depend on the EC2 regions being compared), so the

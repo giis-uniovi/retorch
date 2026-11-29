@@ -72,6 +72,18 @@ public final class ProfilingUtil {
         return result;
     }
 
+    /** A number from a text such as {@code "8 GiB"} or {@code "1,024 GiB"} (unit and thousands separators dropped), or {@code fallback}. */
+    public static double parseNumber(String text, double fallback) {
+        if (text == null) {
+            return fallback;
+        }
+        try {
+            return Double.parseDouble(text.replace("GiB", "").replace(",", "").trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
     /** The workspace of the execution: the {@code WORKSPACE} variable (Jenkins) or the current directory. */
     public static Path workspace(Map<String, String> env) {
         String workspace = env.get("WORKSPACE");

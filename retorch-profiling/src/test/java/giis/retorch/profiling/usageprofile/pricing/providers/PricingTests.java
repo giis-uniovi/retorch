@@ -2,8 +2,11 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-package giis.retorch.profiling.usageprofile.pricing;
+package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
+import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
+import giis.retorch.profiling.usageprofile.pricing.PricingFetcher;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.Rule;
@@ -14,14 +17,14 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static giis.retorch.profiling.usageprofile.TestFixtures.*;
 
 public class PricingTests {
@@ -40,25 +43,27 @@ public class PricingTests {
                 "{\"skuName\":\"Standard_D2s_v5 Spot\",\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.02}," +
                 "{\"skuName\":\"Standard_D2s_v5\",\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series Windows\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.2}]");
         PriceCatalog.Builder out = PriceCatalog.builder();
-        new AzurePrices(NO_HTTP).parseVms(toArray(items), "westeurope", out);
+        new AzurePrices(NO_HTTP).parseVms(items(items), new HashMap<String, List<ReservationOptionDTO>>(), "westeurope", out);
         assertEquals(1, out.build().vms.size());
         assertEquals(0.115, out.build().vms.get(0).hourly, 1e-9);
         assertEquals(8, out.build().vms.get(0).memGb, 1e-9);
 
         JsonNode aci = MAPPER.readTree("[{\"meterName\":\"Standard vCPU Duration\",\"retailPrice\":0.0466}," +
                 "{\"meterName\":\"Standard Memory Duration\",\"retailPrice\":0.00511},{\"meterName\":\"Standard Windows Software Duration\",\"retailPrice\":1}]");
-        new AzurePrices(NO_HTTP).parseContainers(toArray(aci), "westeurope", out);
+        new AzurePrices(NO_HTTP).parseContainers(items(aci), "westeurope", out);
         assertEquals(0.0466, out.build().containers.get(0).vcpuHour, 1e-9);
 
         JsonNode disks = MAPPER.readTree("[{\"meterName\":\"E10 LRS Disk Mount\",\"unitOfMeasure\":\"1/Month\",\"retailPrice\":1.183}," +
                 "{\"meterName\":\"E10 LRS Disk\",\"unitOfMeasure\":\"1/Month\",\"retailPrice\":9.6}]");
-        new AzurePrices(NO_HTTP).parseDisks(toArray(disks), "westeurope", out);
+        new AzurePrices(NO_HTTP).parseDisks(items(disks), "westeurope", out);
         assertEquals(0.075, out.build().storage.get(0).gbMonth, 1e-9);
     }
 
-    private static JsonNode[] toArray(JsonNode array) {
-        JsonNode[] result = new JsonNode[array.size()];
-        for (int i = 0; i < result.length; i++) result[i] = array.get(i);
+    private static List<JsonNode> items(JsonNode array) {
+        List<JsonNode> result = new ArrayList<>();
+        for (JsonNode n : array) {
+            result.add(n);
+        }
         return result;
     }
 
@@ -73,7 +78,7 @@ public class PricingTests {
                 "\"S2\":{\"S2.T\":{\"priceDimensions\":{\"S2.T.R\":{\"unit\":\"Hrs\",\"pricePerUnit\":{\"USD\":\"0.2\"}}}}}," +
                 "\"S3\":{\"S3.T\":{\"priceDimensions\":{\"S3.T.R\":{\"unit\":\"GB-Mo\",\"pricePerUnit\":{\"USD\":\"0.08\"}}}}}}," +
                 "\"Reserved\":{}}}";
-        Map<JsonNode, Double> offer = AwsPrices.readOffer(
+        Map<JsonNode, Double> offer = AwsOfferReader.readOffer(
                 new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)), p -> p.path("attributes").path("operatingSystem").asText("Linux").equals("Linux"));
         PriceCatalog.Builder builder = PriceCatalog.builder();
         new AwsPrices(NO_HTTP).parseEc2(offer, "eu-west-1", builder);
@@ -86,14 +91,17 @@ public class PricingTests {
 
     @Test
     public void testAzureReservationsAreAllUpfrontPerTerm() throws IOException {
-        PriceCatalog.Builder builder = PriceCatalog.builder()
-                .addVm(new PriceCatalog.VmOffer("Azure", "westeurope", "Standard_D2s_v5", 2, 8, 0.1));
         JsonNode items = MAPPER.readTree("[" +
                 "{\"reservationTerm\":\"1 Year\",\"retailPrice\":876.0,\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"type\":\"Reservation\"}," +
                 "{\"reservationTerm\":\"3 Years\",\"retailPrice\":1752.0,\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"type\":\"Reservation\"}," +
                 "{\"reservationTerm\":\"5 Years\",\"retailPrice\":1,\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"x\"}," +
                 "{\"reservationTerm\":\"1 Year\",\"retailPrice\":5,\"armSkuName\":\"Other\",\"productName\":\"x\"}]");
-        AzurePrices.parseReservations(toArray(items), "westeurope", builder);
+        Map<String, List<ReservationOptionDTO>> byVm = AzurePrices.parseReservations(items(items));
+        assertEquals(2, byVm.size());
+        JsonNode vms = MAPPER.readTree("[{\"skuName\":\"Standard_D2s_v5\",\"armSkuName\":\"Standard_D2s_v5\","
+                + "\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.1}]");
+        PriceCatalog.Builder builder = PriceCatalog.builder();
+        new AzurePrices(NO_HTTP).parseVms(items(vms), byVm, "westeurope", builder);
         List<ReservationOptionDTO> r = builder.build().vms.get(0).reservations;
         assertEquals(2, r.size());
         assertEquals(1, r.get(0).termYears);
@@ -118,7 +126,7 @@ public class PricingTests {
                 + "," + term("F", "1yr", "No Upfront", "convertible", "0.07", null)
                 + "},\"S9\":{" + term("G", "1yr", "No Upfront", "standard", "0.1", null) + "}}}}";
         Map<JsonNode, List<ReservationOptionDTO>> reserved = new HashMap<>();
-        Map<JsonNode, Double> offer = AwsPrices.readOffer(
+        Map<JsonNode, Double> offer = AwsOfferReader.readOffer(
                 new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
                 p -> "Linux".equals(p.path("attributes").path("operatingSystem").asText("Linux"))
                         && p.path("attributes").has("instanceType"), reserved);
@@ -150,55 +158,6 @@ public class PricingTests {
                 + "\",\"OfferingClass\":\"" + cls + "\"}}";
     }
 
-    @Test
-    public void testCacheWithoutOrWithAnotherSchemaVersionIsRefetched() throws IOException {
-        File old = new File(tmp.getRoot(), "old.json");
-        Files.write(old.toPath(), ("{\"fetchedAtEpochMs\":" + System.currentTimeMillis()
-                + ",\"regionsKey\":\"azure=;aws=\",\"vms\":[],\"containers\":[],\"storage\":[],\"warnings\":[]}")
-                .getBytes(StandardCharsets.UTF_8));
-        assertEquals(0, PriceCatalog.load(old).schemaVersion);
-        try {
-            new PricingFetcher().fetchOrLoad("", "", old, 3600_000L); // old cache ignored, nothing to fetch
-            org.junit.Assert.fail("the cache without version must not be used");
-        } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("No prices"));
-        }
-        File cache = new File(tmp.getRoot(), "v.json");
-        PriceCatalog current = PriceCatalog.builder().addVm(vm("P", "x", 1, 1, 1)
-                .withReservations(Arrays.asList(ReservationOptionDTO.allUpfront(1, 8760)))).build();
-        current.save(cache);
-        PriceCatalog loaded = PriceCatalog.load(cache);
-        assertEquals(PriceCatalog.SCHEMA_VERSION, loaded.schemaVersion);
-        assertEquals(1.0, loaded.vms.get(0).reservations.get(0).effectiveHourly, 1e-9);
-    }
-
-    @Test
-    public void testFreshCacheAvoidsTheNetwork() throws IOException {
-        PriceCatalog catalog = PriceCatalog.builder().fetchedAt(System.currentTimeMillis()).regionsKey("azure=x;aws=y")
-                .addVm(vm("P", "cached", 1, 1, 1)).build();
-        File cache = new File(tmp.getRoot(), "prices.json");
-        catalog.save(cache);
-        PriceCatalog loaded = new PricingFetcher().fetchOrLoad("x", "y", cache, 3600_000L);
-        assertEquals("cached", loaded.vms.get(0).name);
-    }
-
-    @Test
-    public void testPriceSourceUsesTheCacheForTheSameRegions() throws IOException {
-        PriceCatalog catalog = PriceCatalog.builder().fetchedAt(System.currentTimeMillis())
-                .regionsKey("azure=westeurope;aws=eu-west-1").addVm(vm("P", "cached", 1, 1, 1)).build();
-        File cache = new File(tmp.getRoot(), "source-prices.json");
-        catalog.save(cache);
-        PriceCatalog loaded = new PriceSource("westeurope", "eu-west-1", cache.getPath(), 1).load();
-        assertEquals("cached", loaded.vms.get(0).name);
-    }
-
-    @Test
-    public void testRegionsAreCommaSeparatedAndBlankDisablesAProvider() {
-        assertEquals(java.util.Arrays.asList("westeurope", "northeurope"), PricingFetcher.split(" westeurope , northeurope,"));
-        assertTrue(PricingFetcher.split("").isEmpty());
-        assertTrue(PricingFetcher.split(null).isEmpty());
-    }
-
     private static String deviceFarmProduct(String sku, String usage, String price) {
         return "\"" + sku + "\":{\"sku\":\"" + sku + "\",\"attributes\":{\"usagetype\":\"" + usage
                 + "\",\"regionCode\":\"us-west-2\"}}|\"" + sku + "\":{\"T\":{\"priceDimensions\":{\"D\":{\"pricePerUnit\":{\"USD\":\""
@@ -228,5 +187,51 @@ public class PricingTests {
         assertEquals("Android devices", catalog.browsers.get(1).name);
         assertEquals("AWS Device Farm", catalog.browsers.get(1).service);
         assertEquals("us-west-2", catalog.browsers.get(1).region);
+    }
+
+    @Test
+    public void testAzureWithCannedHttpResponses() throws IOException {
+        List<String> urls = new ArrayList<>();
+        IHttpClient http = url -> {
+            urls.add(url);
+            String body;
+            if (url.contains("Container%20Instances")) {
+                body = "{\"Items\":[{\"meterName\":\"Standard vCPU Duration\",\"retailPrice\":0.04},"
+                        + "{\"meterName\":\"Standard Memory Duration\",\"retailPrice\":0.005}]}";
+            } else if (url.contains("Reservation")) {
+                body = "{\"Items\":[{\"reservationTerm\":\"1 Year\",\"retailPrice\":876.0,\"armSkuName\":\"Standard_D2s_v5\","
+                        + "\"productName\":\"Virtual Machines Dsv5 Series\"}]}";
+            } else if (url.contains("Storage")) {
+                body = "{\"Items\":[{\"meterName\":\"E10 LRS Disk\",\"unitOfMeasure\":\"1/Month\",\"retailPrice\":9.6}]}";
+            } else {
+                body = "{\"Items\":[{\"skuName\":\"Standard_D2s_v5\",\"armSkuName\":\"Standard_D2s_v5\","
+                        + "\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.1}]}";
+            }
+            return new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8));
+        };
+        PriceCatalog azure = new AzurePrices(http).fetch("westeurope");
+        assertEquals(4, urls.size());
+        assertEquals(1, azure.vms.size());
+        assertEquals("Standard_D2s_v5", azure.vms.get(0).name);
+        assertEquals(1, azure.vms.get(0).reservations.size());
+        assertEquals(0.1, azure.vms.get(0).reservations.get(0).effectiveHourly, 1e-9);
+        assertEquals(0.04, azure.containers.get(0).vcpuHour, 1e-9);
+        assertEquals(0.075, azure.storage.get(0).gbMonth, 1e-9);
+    }
+
+    @Test
+    public void testHttpFailureBecomesAWarningThroughTheRealProviders() throws IOException {
+        IHttpClient down = url -> {
+            throw new IOException("HTTP 503 from " + url);
+        };
+        File file = new File(tmp.getRoot(), "down.json");
+        try {
+            new PricingFetcher(PriceProviderFactory.standard(down)).fetchOrLoad(azureAws("westeurope", "eu-west-1"), file, 1_000L);
+            fail("without prices and cache it must fail");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Azure prices for westeurope not available"));
+            assertTrue(expected.getMessage().contains("AWS prices for eu-west-1 not available"));
+            assertTrue(expected.getMessage().contains("AWS Device Farm prices not available"));
+        }
     }
 }

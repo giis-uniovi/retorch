@@ -49,8 +49,7 @@ public class PageJsonBenchmarkTests extends Base {
         PriceCatalog.VmOffer withReservations = vm("P", "big", 4, 8, 3.6).withReservations(Arrays.asList(
                 new ReservationOptionDTO(1, ReservationOptionDTO.Payment.NO_UPFRONT, 2.5),
                 ReservationOptionDTO.allUpfront(3, 40000)));
-        return smallCatalogBuilder()
-                .replaceVms(Collections.singletonList(withReservations))
+        return smallCatalogBuilder(withReservations)
                 .addBrowser(new PriceCatalog.BrowserRate("P", "r1", "BrowserFarm", "Chrome", 0.005))
                 .build();
     }

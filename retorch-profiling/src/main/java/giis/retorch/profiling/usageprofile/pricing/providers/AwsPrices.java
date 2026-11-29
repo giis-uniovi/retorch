@@ -2,9 +2,13 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-package giis.retorch.profiling.usageprofile.pricing;
+package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import giis.retorch.profiling.usageprofile.pricing.AbstractPriceProvider;
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
+import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,10 +23,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import static giis.retorch.profiling.usageprofile.pricing.providers.AwsOfferReader.USAGE_TYPE;
+import static giis.retorch.profiling.usageprofile.pricing.providers.AwsOfferReader.attr;
+import static giis.retorch.profiling.usageprofile.pricing.providers.AwsOfferReader.readOffer;
+
 /**
  * Prices of AWS from the Price List bulk files, parsed in streaming (the EC2 file is ~450 MB per region): current
  * generation Linux shared on-demand instances with their reservations, EBS gp3 and Fargate (x86 Linux). Only the AWS
- * specific filters and mapping live here; the streaming is in {@link AbstractPriceProvider}.
+ * specific filters and mapping live here; the streaming is in {@link AwsOfferReader}.
  */
 public final class AwsPrices extends AbstractPriceProvider {
 
@@ -92,8 +100,8 @@ public final class AwsPrices extends AbstractPriceProvider {
             }
             String type = attr(p, "instanceType");
             PriceCatalog.VmOffer previous = cheapest.get(type);
-            double vcpu = number(attr(p, "vcpu"), Double.NaN);
-            double memGb = number(attr(p, "memory"), Double.NaN);
+            double vcpu = ProfilingUtil.parseNumber(attr(p, "vcpu"), Double.NaN);
+            double memGb = ProfilingUtil.parseNumber(attr(p, "memory"), Double.NaN);
             if ((previous == null || e.getValue() < previous.hourly) && !Double.isNaN(vcpu) && !Double.isNaN(memGb)) {
                 cheapest.put(type, vm(region, type, vcpu, memGb, e.getValue(),
                         new ArrayList<>(reserved.getOrDefault(p, Collections.<ReservationOptionDTO>emptyList()))));

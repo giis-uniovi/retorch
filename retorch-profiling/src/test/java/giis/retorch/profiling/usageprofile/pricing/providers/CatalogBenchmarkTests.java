@@ -2,11 +2,16 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-package giis.retorch.profiling.usageprofile.pricing;
+package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
+import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
+import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
+import giis.retorch.profiling.usageprofile.TestFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import giis.retorch.profiling.Base;
+import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import org.junit.Rule;
 import org.junit.Test;
@@ -25,7 +30,7 @@ import java.util.Map;
 
 /**
  * Benchmarks of the price catalogs each provider builds from canned data (no network): the JSON written by
- * {@link PriceCatalog#save(File)} is compared with the expected files, and so is the cache key of the registry.
+ * {@code JsonUtil.writePretty} is compared with the expected files, and so is the cache key of the registry.
  */
 public class CatalogBenchmarkTests extends Base {
 
@@ -41,15 +46,14 @@ public class CatalogBenchmarkTests extends Base {
     private void assertCatalog(String provider, PriceCatalog catalog) throws IOException {
         PriceCatalog fixed = PriceCatalog.builder().fetchedAt(FETCHED_AT).regionsKey("bmk").merge(catalog).build();
         File file = new File(tmp.getRoot(), provider + ".json");
-        fixed.save(file);
+        JsonUtil.writePretty(file, fixed);
         assertBenchmark("catalog-" + provider + ".json", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
     }
 
-    private static JsonNode[] array(String json) throws IOException {
-        JsonNode node = MAPPER.readTree(json);
-        JsonNode[] result = new JsonNode[node.size()];
-        for (int i = 0; i < result.length; i++) {
-            result[i] = node.get(i);
+    private static List<JsonNode> array(String json) throws IOException {
+        List<JsonNode> result = new ArrayList<>();
+        for (JsonNode node : MAPPER.readTree(json)) {
+            result.add(node);
         }
         return result;
     }
@@ -58,17 +62,16 @@ public class CatalogBenchmarkTests extends Base {
     public void testAzureCatalog() throws IOException {
         PriceCatalog.Builder out = PriceCatalog.builder();
         AzurePrices azure = new AzurePrices(NO_HTTP);
+        Map<String, List<ReservationOptionDTO>> reservations = AzurePrices.parseReservations(array("["
+                + "{\"reservationTerm\":\"1 Year\",\"retailPrice\":876.0,\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"type\":\"Reservation\"},"
+                + "{\"reservationTerm\":\"3 Years\",\"retailPrice\":1752.0,\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"type\":\"Reservation\"},"
+                + "{\"reservationTerm\":\"1 Year\",\"retailPrice\":5,\"armSkuName\":\"Other\",\"productName\":\"x\"}]"));
         azure.parseVms(array("["
                 + "{\"skuName\":\"Standard_D2s_v5\",\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.115},"
                 + "{\"skuName\":\"Standard_D2s_v5 Spot\",\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.02},"
                 + "{\"skuName\":\"Standard_D4s_v5\",\"armSkuName\":\"Standard_D4s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.23},"
                 + "{\"skuName\":\"Standard_D2s_v5\",\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series Windows\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.2}]"),
-                "westeurope", out);
-        AzurePrices.parseReservations(array("["
-                + "{\"reservationTerm\":\"1 Year\",\"retailPrice\":876.0,\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"type\":\"Reservation\"},"
-                + "{\"reservationTerm\":\"3 Years\",\"retailPrice\":1752.0,\"armSkuName\":\"Standard_D2s_v5\",\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"type\":\"Reservation\"},"
-                + "{\"reservationTerm\":\"1 Year\",\"retailPrice\":5,\"armSkuName\":\"Other\",\"productName\":\"x\"}]"),
-                "westeurope", out);
+                reservations, "westeurope", out);
         azure.parseContainers(array("[{\"meterName\":\"Standard vCPU Duration\",\"retailPrice\":0.0466},"
                 + "{\"meterName\":\"Standard Memory Duration\",\"retailPrice\":0.00511},"
                 + "{\"meterName\":\"Standard Windows Software Duration\",\"retailPrice\":1}]"), "westeurope", out);
@@ -110,7 +113,7 @@ public class CatalogBenchmarkTests extends Base {
                 + term("C", "3yr", "All Upfront", "0.000", "788.4") + ","
                 + term("D", "3yr", "No Upfront", "0.041", null) + "}}}}";
         Map<JsonNode, List<ReservationOptionDTO>> reserved = new HashMap<>();
-        Map<JsonNode, Double> offer = AwsPrices.readOffer(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
+        Map<JsonNode, Double> offer = AwsOfferReader.readOffer(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
                 p -> p.path("attributes").has("instanceType") || "Storage".equals(p.path("productFamily").asText()), reserved);
         PriceCatalog.Builder out = PriceCatalog.builder();
         AwsPrices aws = new AwsPrices(NO_HTTP);
@@ -122,7 +125,7 @@ public class CatalogBenchmarkTests extends Base {
                 + "\"terms\":{\"OnDemand\":{"
                 + "\"F1\":{\"F1.T\":{\"priceDimensions\":{\"F1.T.R\":{\"unit\":\"hours\",\"pricePerUnit\":{\"USD\":\"0.04048\"}}}}},"
                 + "\"F2\":{\"F2.T\":{\"priceDimensions\":{\"F2.T.R\":{\"unit\":\"GB-Hours\",\"pricePerUnit\":{\"USD\":\"0.004445\"}}}}}}}}";
-        Map<JsonNode, Double> fargateOffer = AwsPrices.readOffer(
+        Map<JsonNode, Double> fargateOffer = AwsOfferReader.readOffer(
                 new ByteArrayInputStream(fargate.getBytes(StandardCharsets.UTF_8)), p -> true);
         aws.parseFargate(fargateOffer, "eu-west-1", out);
         assertCatalog("aws", out.build());
@@ -161,12 +164,12 @@ public class CatalogBenchmarkTests extends Base {
 
     @Test
     public void testRegionsKeys() throws IOException {
-        PriceProviderRegistry registry = PriceProviderRegistry.standard(NO_HTTP);
+        PriceProviderRegistry registry = PriceProviderFactory.standard(NO_HTTP);
         Map<String, String> keys = new LinkedHashMap<>();
-        keys.put("azure/aws only", registry.regionsKey(ProviderRegions.of("westeurope,northeurope", "eu-west-1")));
-        keys.put("with oracle", registry.regionsKey(ProviderRegions.of("westeurope", "eu-west-1").with("oracle", "global")));
+        keys.put("azure/aws only", registry.regionsKey(TestFixtures.azureAws("westeurope,northeurope", "eu-west-1")));
+        keys.put("with oracle", registry.regionsKey(TestFixtures.azureAws("westeurope", "eu-west-1").with("oracle", "global")));
         keys.put("with oracle and ibm", registry.regionsKey(
-                ProviderRegions.of("westeurope", "eu-west-1").with("oracle", "global").with("ibm", "us-south, eu-de")));
+                TestFixtures.azureAws("westeurope", "eu-west-1").with("oracle", "global").with("ibm", "us-south, eu-de")));
         List<String> lines = new ArrayList<>();
         for (Map.Entry<String, String> e : keys.entrySet()) {
             lines.add(e.getKey() + ": " + e.getValue());

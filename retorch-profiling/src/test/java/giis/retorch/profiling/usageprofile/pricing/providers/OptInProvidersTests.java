@@ -2,8 +2,15 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-package giis.retorch.profiling.usageprofile.pricing;
+package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
+import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
+import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
+import giis.retorch.profiling.usageprofile.pricing.PriceSource;
+import giis.retorch.profiling.usageprofile.pricing.PricingFetcher;
+import giis.retorch.profiling.usageprofile.pricing.ProviderRegions;
+import giis.retorch.profiling.usageprofile.TestFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.Rule;
@@ -19,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Properties;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
@@ -266,11 +274,11 @@ public class OptInProvidersTests {
             calls.add(url);
             throw new IOException("down");
         };
-        PriceProviderRegistry registry = PriceProviderRegistry.standard(spy);
+        PriceProviderRegistry registry = PriceProviderFactory.standard(spy);
         assertTrue(registry.providers().toString(), registry.providers().stream().anyMatch(p -> "oracle".equals(p.id())));
         assertTrue(registry.providers().stream().anyMatch(p -> "ibm".equals(p.id())));
         try {
-            new PricingFetcher(registry).fetchOrLoad(ProviderRegions.of("", ""), new File(tmp.getRoot(), "x.json"), 1_000L);
+            new PricingFetcher(registry).fetchOrLoad(TestFixtures.azureAws("", ""), new File(tmp.getRoot(), "x.json"), 1_000L);
         } catch (IOException expected) {
             assertTrue(expected.getMessage(), expected.getMessage().contains("[]")); // no provider asked, so no warnings
         }
@@ -279,30 +287,27 @@ public class OptInProvidersTests {
 
     @Test
     public void testNothingEnabledLeavesTheCacheKeyAsBefore() {
-        PriceProviderRegistry registry = PriceProviderRegistry.standard(DOWN);
-        assertEquals("azure=a;aws=", registry.regionsKey(ProviderRegions.of("a", null)));
+        PriceProviderRegistry registry = PriceProviderFactory.standard(DOWN);
+        assertEquals("azure=a;aws=", registry.regionsKey(TestFixtures.azureAws("a", null)));
         assertEquals("azure=a;aws=;oracle=global;ibm=us-south,eu-de",
-                registry.regionsKey(ProviderRegions.of("a", "").with("oracle", "global").with("ibm", "us-south, eu-de")));
+                registry.regionsKey(TestFixtures.azureAws("a", "").with("oracle", "global").with("ibm", "us-south, eu-de")));
         assertEquals("azure=;aws=;ibm=eu-de", registry.regionsKey(ProviderRegions.none().with("ibm", "eu-de")));
     }
 
     @Test
-    public void testPriceSourceReadsExtraRegionsFromSystemProperties() throws IOException {
-        System.setProperty("usageprofile-regions-oracle", "global");
-        System.setProperty("usageprofile-regions-ibm", " eu-de , us-south ");
-        try {
-            ProviderRegions regions = PriceSource.regionsFromSystemProperties(ProviderRegions.of("westeurope", "eu-west-1"),
-                    PriceProviderRegistry.standard(DOWN));
-            assertEquals(java.util.Arrays.asList("global"), regions.regions("oracle"));
-            assertEquals(java.util.Arrays.asList("eu-de", "us-south"), regions.regions("ibm"));
-            assertEquals(java.util.Arrays.asList("westeurope"), regions.regions("azure"));
-            assertNotNull(PriceProviderRegistry.standard(DOWN).regionsKey(regions));
-        } finally {
-            System.clearProperty("usageprofile-regions-oracle");
-            System.clearProperty("usageprofile-regions-ibm");
-        }
-        ProviderRegions none = PriceSource.regionsFromSystemProperties(ProviderRegions.of("a", "b"),
-                PriceProviderRegistry.standard(DOWN));
+    public void testPriceSourceReadsExtraRegionsFromTheGivenProperties() throws IOException {
+        Properties props = new Properties();
+        props.setProperty("usageprofile-regions-oracle", "global");
+        props.setProperty("usageprofile-regions-ibm", " eu-de , us-south ");
+        PriceProviderRegistry registry = PriceProviderFactory.standard(DOWN);
+        ProviderRegions regions = new PriceSource(registry).setRegions("azure", "westeurope").setRegions("aws", "eu-west-1")
+                .setRegionsFromSystemProperties(props).regions();
+        assertEquals(java.util.Arrays.asList("global"), regions.regions("oracle"));
+        assertEquals(java.util.Arrays.asList("eu-de", "us-south"), regions.regions("ibm"));
+        assertEquals(java.util.Arrays.asList("westeurope"), regions.regions("azure"));
+        assertNotNull(registry.regionsKey(regions));
+        ProviderRegions none = new PriceSource(registry).setRegions("azure", "a").setRegions("aws", "b")
+                .setRegionsFromSystemProperties(new Properties()).regions();
         assertTrue(none.regions("oracle").isEmpty());
         assertTrue(none.regions("ibm").isEmpty());
     }

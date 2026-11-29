@@ -11,22 +11,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The price providers known to the fetcher, in the order they are queried (and their warnings reported). It is the only
- * place that knows the concrete providers: to add one, register it in {@link #standard(IHttpClient)}.
+ * The price providers known to the fetcher, in the order they are queried (and their warnings reported). It only registers
+ * them and computes the cache key; it knows no concrete provider (the standard set is built by
+ * {@code giis.retorch.profiling.usageprofile.pricing.providers.PriceProviderFactory}).
  */
 public final class PriceProviderRegistry {
 
     private final List<IPriceProvider> providers = new ArrayList<>();
-
-    /** The providers shipped with RETORCH: Azure, AWS and AWS Device Farm, plus the opt-in Oracle Cloud and IBM Cloud. */
-    public static PriceProviderRegistry standard(IHttpClient http) {
-        return new PriceProviderRegistry()
-                .register(new AzurePrices(http))
-                .register(new AwsPrices(http))
-                .register(new DeviceFarmPrices(http))
-                .register(new OracleCloudPrices(http))
-                .register(new IbmCloudPrices(http));
-    }
 
     /** Adds a provider; its id must be unique. Returns this, to chain. */
     public PriceProviderRegistry register(IPriceProvider provider) {

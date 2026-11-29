@@ -5,7 +5,9 @@
 package giis.retorch.profiling.main;
 
 import giis.retorch.profiling.shared.ProfilingUtil;
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceSource;
+import giis.retorch.profiling.usageprofile.pricing.providers.PriceProviderFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,8 +50,9 @@ public final class UsageProfileMain {
             log.error("Usage: UsageProfileMain <planName> <usageCsv> <outputHtml> <azureRegions> <awsRegions> <priceCacheFile> [executionPlanJson]");
             System.exit(1);
         }
-        PriceSource prices = PriceSource.builder().regions("azure", args[3]).regions("aws", args[4])
-                .cacheFile(args[5]).maxAgeHours(PRICE_CACHE_HOURS).systemPropertyRegions().build();
+        PriceSource prices = new PriceSource(PriceProviderFactory.standard(IHttpClient.standard()))
+                .setRegions("azure", args[3]).setRegions("aws", args[4]).setCacheFile(args[5])
+                .setMaxAgeHours(PRICE_CACHE_HOURS).setRegionsFromSystemProperties(System.getProperties());
         new UsageProfileApi().generate(UsageProfileRequest.builder(args[0], args[1], args[2]).prices(prices)
                 .executionPlan(args.length == MAX_ARGS ? args[MAX_ARGS - 1] : null).appIcon(appIconOverride()).build());
     }

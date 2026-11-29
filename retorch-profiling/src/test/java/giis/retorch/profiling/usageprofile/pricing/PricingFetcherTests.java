@@ -8,21 +8,15 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import static giis.retorch.profiling.usageprofile.TestFixtures.azureAws;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
-import giis.retorch.profiling.usageprofile.pricing.AzurePrices;
-import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
-import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
-import giis.retorch.profiling.usageprofile.pricing.IPriceProvider;
-import giis.retorch.profiling.usageprofile.pricing.PricingFetcher;
 
 /** {@code PricingFetcher.fetchOrLoad} with canned HTTP responses and fake providers: no network. */
 public class PricingFetcherTests {
@@ -101,10 +95,10 @@ public class PricingFetcherTests {
     @Test
     public void testFreshCacheIsUsedWithoutCallingTheProviders() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        cached(System.currentTimeMillis(), "azure=a;aws=").save(file);
+        new PriceCache(file).save(cached(System.currentTimeMillis(), "azure=a;aws="));
         FakeProvider azure = azure(false);
         PriceCatalog loaded = fetcher(azure, aws(false), deviceFarm(false))
-                .fetchOrLoad("a", "", file, 3600_000L);
+                .fetchOrLoad(azureAws("a", ""), file, 3600_000L);
         assertEquals("cached", loaded.vms.get(0).name);
         assertTrue(azure.calls.isEmpty());
     }
@@ -112,32 +106,32 @@ public class PricingFetcherTests {
     @Test
     public void testExpiredCacheIsRefetchedAndSaved() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        cached(System.currentTimeMillis() - 10_000L, "azure=a,b;aws=").save(file);
+        new PriceCache(file).save(cached(System.currentTimeMillis() - 10_000L, "azure=a,b;aws="));
         FakeProvider azure = azure(false);
         PriceCatalog fresh = fetcher(azure, aws(false), deviceFarm(false))
-                .fetchOrLoad("a,b", "", file, 1_000L);
+                .fetchOrLoad(azureAws("a,b", ""), file, 1_000L);
         assertEquals(2, fresh.vms.size());
         assertEquals("vm-a", fresh.vms.get(0).name);
         assertEquals(java.util.Arrays.asList("a", "b"), azure.calls);
         assertEquals("azure=a,b;aws=", fresh.regionsKey);
-        assertEquals(2, PriceCatalog.load(file).vms.size());
+        assertEquals(2, new PriceCache(file).load("azure=a,b;aws=").vms.size());
     }
 
     @Test
     public void testCacheFromOtherRegionsIsIgnored() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        cached(System.currentTimeMillis(), "azure=other;aws=").save(file);
+        new PriceCache(file).save(cached(System.currentTimeMillis(), "azure=other;aws="));
         PriceCatalog fresh = fetcher(azure(false), aws(false), deviceFarm(false))
-                .fetchOrLoad("a", "", file, 3600_000L);
+                .fetchOrLoad(azureAws("a", ""), file, 3600_000L);
         assertEquals("vm-a", fresh.vms.get(0).name);
     }
 
     @Test
     public void testAllProvidersFailingFallsBackToTheExpiredCacheWithWarnings() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        cached(System.currentTimeMillis() - 10_000L, "azure=a;aws=").save(file);
+        new PriceCache(file).save(cached(System.currentTimeMillis() - 10_000L, "azure=a;aws="));
         PriceCatalog loaded = fetcher(azure(true), aws(true), deviceFarm(true))
-                .fetchOrLoad("a", "", file, 1_000L);
+                .fetchOrLoad(azureAws("a", ""), file, 1_000L);
         assertEquals("cached", loaded.vms.get(0).name);
         assertEquals(2, loaded.warnings.size());
         assertTrue(loaded.warnings.get(0).startsWith("Prices could not be refreshed"));
@@ -149,7 +143,7 @@ public class PricingFetcherTests {
         File file = new File(tmp.getRoot(), "none.json");
         try {
             fetcher(azure(true), aws(true), deviceFarm(true))
-                    .fetchOrLoad("a", "", file, 1_000L);
+                    .fetchOrLoad(azureAws("a", ""), file, 1_000L);
             fail("no prices and no cache must fail");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("No prices could be obtained"));
@@ -179,7 +173,7 @@ public class PricingFetcherTests {
             }
         };
         PriceCatalog fresh = fetcher(flaky, aws(false), deviceFarm(false))
-                .fetchOrLoad("good,bad", "", file, 1_000L);
+                .fetchOrLoad(azureAws("good,bad", ""), file, 1_000L);
         assertEquals(1, fresh.vms.size());
         assertEquals(1, fresh.warnings.size());
         assertTrue(fresh.warnings.get(0).contains("Flaky prices for bad not available: down"));
@@ -189,56 +183,10 @@ public class PricingFetcherTests {
     public void testDeviceFarmIsFetchedOnceAndOnlyWhenAwsIsEnabled() throws IOException {
         FakeProvider deviceFarm = deviceFarm(false);
         fetcher(azure(false), aws(false), deviceFarm)
-                .fetchOrLoad("a", "", new File(tmp.getRoot(), "a.json"), 1_000L);
+                .fetchOrLoad(azureAws("a", ""), new File(tmp.getRoot(), "a.json"), 1_000L);
         assertTrue(deviceFarm.calls.isEmpty());
         fetcher(azure(false), aws(false), deviceFarm)
-                .fetchOrLoad("", "r1,r2", new File(tmp.getRoot(), "b.json"), 1_000L);
+                .fetchOrLoad(azureAws("", "r1,r2"), new File(tmp.getRoot(), "b.json"), 1_000L);
         assertEquals(1, deviceFarm.calls.size());
-    }
-
-    @Test
-    public void testAzureWithCannedHttpResponses() throws IOException {
-        List<String> urls = new ArrayList<>();
-        IHttpClient http = url -> {
-            urls.add(url);
-            String body;
-            if (url.contains("Container%20Instances")) {
-                body = "{\"Items\":[{\"meterName\":\"Standard vCPU Duration\",\"retailPrice\":0.04},"
-                        + "{\"meterName\":\"Standard Memory Duration\",\"retailPrice\":0.005}]}";
-            } else if (url.contains("Reservation")) {
-                body = "{\"Items\":[{\"reservationTerm\":\"1 Year\",\"retailPrice\":876.0,\"armSkuName\":\"Standard_D2s_v5\","
-                        + "\"productName\":\"Virtual Machines Dsv5 Series\"}]}";
-            } else if (url.contains("Storage")) {
-                body = "{\"Items\":[{\"meterName\":\"E10 LRS Disk\",\"unitOfMeasure\":\"1/Month\",\"retailPrice\":9.6}]}";
-            } else {
-                body = "{\"Items\":[{\"skuName\":\"Standard_D2s_v5\",\"armSkuName\":\"Standard_D2s_v5\","
-                        + "\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.1}]}";
-            }
-            return new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8));
-        };
-        PriceCatalog azure = new AzurePrices(http).fetch("westeurope");
-        assertEquals(4, urls.size());
-        assertEquals(1, azure.vms.size());
-        assertEquals("Standard_D2s_v5", azure.vms.get(0).name);
-        assertEquals(1, azure.vms.get(0).reservations.size());
-        assertEquals(0.1, azure.vms.get(0).reservations.get(0).effectiveHourly, 1e-9);
-        assertEquals(0.04, azure.containers.get(0).vcpuHour, 1e-9);
-        assertEquals(0.075, azure.storage.get(0).gbMonth, 1e-9);
-    }
-
-    @Test
-    public void testHttpFailureBecomesAWarningThroughTheRealProviders() throws IOException {
-        IHttpClient down = url -> {
-            throw new IOException("HTTP 503 from " + url);
-        };
-        File file = new File(tmp.getRoot(), "down.json");
-        try {
-            new PricingFetcher(down).fetchOrLoad("westeurope", "eu-west-1", file, 1_000L);
-            fail("without prices and cache it must fail");
-        } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("Azure prices for westeurope not available"));
-            assertTrue(expected.getMessage().contains("AWS prices for eu-west-1 not available"));
-            assertTrue(expected.getMessage().contains("AWS Device Farm prices not available"));
-        }
     }
 }

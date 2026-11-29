@@ -2,7 +2,7 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-package giis.retorch.profiling.usageprofile.pricing;
+package giis.retorch.profiling.usageprofile.pricing.providers;
 
 import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
@@ -57,7 +57,7 @@ final class AwsReservations {
         for (JsonNode term : skuTerms) {
             ReservationOptionDTO option = option(term);
             if (option != null) {
-                AbstractPriceProvider.addCheapest(result, option);
+                Reservations.addCheapest(result, option);
             }
         }
         return result;
@@ -67,7 +67,7 @@ final class AwsReservations {
     /** The option of one term, or null if it is not a standard 1/3 year No Upfront or All Upfront term. */
     private static ReservationOptionDTO option(JsonNode term) {
         JsonNode attrs = term.path("termAttributes");
-        int years = AbstractPriceProvider.termYears(attrs.path("LeaseContractLength").asText());
+        int years = Reservations.termYears(attrs.path("LeaseContractLength").asText());
         if (years == 0 || !STANDARD.equals(attrs.path("OfferingClass").asText())) {
             return null;
         }

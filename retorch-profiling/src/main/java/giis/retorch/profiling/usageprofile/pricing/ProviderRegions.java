@@ -30,15 +30,10 @@ public final class ProviderRegions {
         return NONE;
     }
 
-    /** The two classic settings: Azure and AWS regions (blank = disabled). */
-    public static ProviderRegions of(String azureRegions, String awsRegions) {
-        return NONE.with("azure", azureRegions).with("aws", awsRegions);
-    }
-
     /** A copy where provider {@code id} uses these regions (comma separated; blank disables it). */
     public ProviderRegions with(String id, String regions) {
         Map<String, List<String>> copy = new LinkedHashMap<>(byId);
-        copy.put(id, Collections.unmodifiableList(split(regions)));
+        copy.put(id, Collections.unmodifiableList(ProfilingUtil.splitCsv(regions)));
         return new ProviderRegions(Collections.unmodifiableMap(copy));
     }
 
@@ -46,10 +41,5 @@ public final class ProviderRegions {
     public List<String> regions(String id) {
         List<String> r = byId.get(id);
         return r == null ? Collections.<String>emptyList() : r;
-    }
-
-    /** "westeurope, northeurope" -> [westeurope, northeurope]; blanks are ignored. */
-    static List<String> split(String regions) {
-        return ProfilingUtil.splitCsv(regions);
     }
 }

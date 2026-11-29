@@ -24,17 +24,7 @@ public class PricingFetcher {
 
     private final PriceProviderRegistry registry;
 
-    /** With the real HTTP access. */
-    public PricingFetcher() {
-        this(IHttpClient.standard());
-    }
-
-    /** With the standard providers over this HTTP access. */
-    public PricingFetcher(IHttpClient http) {
-        this(PriceProviderRegistry.standard(http));
-    }
-
-    /** With the providers of a registry (e.g. fakes in tests, or the standard ones plus a new one). */
+    /** With the providers of a registry (the standard ones, fakes in tests, or the standard ones plus a new one). */
     public PricingFetcher(PriceProviderRegistry registry) {
         this.registry = registry;
     }
@@ -65,11 +55,6 @@ public class PricingFetcher {
         return cached.withWarnings(warnings);
     }
 
-    /** The classic form with Azure and AWS regions (comma separated lists, blank = disabled). */
-    public PriceCatalog fetchOrLoad(String azureRegions, String awsRegions, File cacheFile, long maxAgeMs) throws IOException {
-        return fetchOrLoad(ProviderRegions.of(azureRegions, awsRegions), cacheFile, maxAgeMs);
-    }
-
     private PriceCatalog download(ProviderRegions regions, String regionsKey) {
         PriceCatalog.Builder fresh = PriceCatalog.builder().fetchedAt(System.currentTimeMillis()).regionsKey(regionsKey);
         for (IPriceProvider provider : registry.providers()) {
@@ -87,10 +72,5 @@ public class PricingFetcher {
                 target.addWarning(provider.describe(region) + " not available: " + e.getMessage());
             }
         }
-    }
-
-    /** See {@link ProviderRegions}: "westeurope, northeurope" -> [westeurope, northeurope]; blanks are ignored. */
-    static List<String> split(String regions) {
-        return ProviderRegions.split(regions);
     }
 }

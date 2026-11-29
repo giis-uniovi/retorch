@@ -4,21 +4,17 @@
  */
 package giis.retorch.profiling.usageprofile.pricing;
 
-import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.JsonNode;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Normalized prices (USD) of the cloud objects that can host the execution of a plan, regardless of the provider
- * they were obtained from. It is serialized as JSON, so it is also the local cache of the dynamically fetched prices.
+ * they were obtained from. It is serialized as JSON (by {@link PriceCache}), which is also the local cache of the dynamically fetched prices.
  * Immutable: it is built with {@link #builder()} and combined with {@link #merge(PriceCatalog)}, which returns a new catalog.
  */
 public final class PriceCatalog {
@@ -225,19 +221,6 @@ public final class PriceCatalog {
             return this;
         }
 
-        /** The VMs added so far (a copy). */
-        public List<VmOffer> vms() {
-            return new ArrayList<>(vms);
-        }
-
-        /** Replaces all the VMs (e.g. with the same VMs plus their reservations). */
-        public Builder replaceVms(List<VmOffer> newVms) {
-            List<VmOffer> copy = new ArrayList<>(newVms);
-            vms.clear();
-            vms.addAll(copy);
-            return this;
-        }
-
         /** Adds the offers and warnings of {@code other}. */
         public Builder merge(PriceCatalog other) {
             vms.addAll(other.vms);
@@ -252,18 +235,5 @@ public final class PriceCatalog {
             return new PriceCatalog(schemaVersion, fetchedAtEpochMs, regionsKey, vms, containers, storage, browsers,
                     warnings);
         }
-    }
-
-    public static PriceCatalog load(File file) throws IOException {
-        JsonNode tree = JsonUtil.mapper().readTree(file);
-        return JsonUtil.mapper().treeToValue(tree, PriceCatalog.class);
-    }
-
-    public void save(File file) throws IOException {
-        File parent = file.getAbsoluteFile().getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            throw new IOException("Cannot create " + parent);
-        }
-        JsonUtil.writePretty(file, this);
     }
 }

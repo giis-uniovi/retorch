@@ -240,7 +240,8 @@ Specs: `plan.md`, `dto-plan.md`, `main.md` (`browserTjobs` sale de `main`).
 
 Specs: `cost.md`.
 
-### Fase 5: precios
+### Fase 5: precios (HECHA)
+> Desviaciones: `PriceSource` gana `regions()` (solo lectura, lo usan los tests); `PricingTests` se parte: los tests de proveedores van a `pricing.providers` y los de caché y `PriceSource` a `PriceCacheTests` (pricing); `TestFixtures` gana `azureAws(azure, aws)` y `smallCatalogBuilder(vm)`; `CatalogBenchmarkTests` escribe con `JsonUtil.writePretty` (mismo JSON que el antiguo `save`). `AzurePrices.parseReservations` ahora devuelve el mapa por SKU y `parseVms` lo recibe. Los ficheros `bmk/` no se regeneraron.
 1. **Adelgazar `AbstractPriceProvider`** (composición en vez de herencia):
    - `AwsOfferReader` (package-private, en `pricing.providers`): `readOffer`, `readProducts`, `readOnDemandPrices`,
      `firstUsdPrice`, `attr` y `USAGE_TYPE`. Lo usan `AwsPrices`, `DeviceFarmPrices` y `AwsReservations`.

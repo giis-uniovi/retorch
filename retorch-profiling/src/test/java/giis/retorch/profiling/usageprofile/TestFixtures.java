@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
+import giis.retorch.profiling.usageprofile.pricing.ProviderRegions;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -35,6 +36,11 @@ public final class TestFixtures {
     /** Folder with the sample usage files and the execution plan. */
     public static final String DATA = "src/test/resources/usageprofile/inp/";
     public static final ObjectMapper MAPPER = new ObjectMapper();
+    /** The classic two settings: Azure and AWS regions (comma separated, blank = disabled). */
+    public static ProviderRegions azureAws(String azure, String aws) {
+        return ProviderRegions.none().with("azure", azure).with("aws", aws);
+    }
+
     /** No TJob uses a browser. */
     public static final Set<String> NO_BROWSERS = java.util.Collections.emptySet();
 
@@ -65,8 +71,13 @@ public final class TestFixtures {
     }
 
     public static PriceCatalog.Builder smallCatalogBuilder() {
+        return smallCatalogBuilder(vm("P", "big", 4, 8, 3.6));
+    }
+
+    /** Like {@link #smallCatalogBuilder()} with this VM. */
+    public static PriceCatalog.Builder smallCatalogBuilder(PriceCatalog.VmOffer vm) {
         return PriceCatalog.builder().fetchedAt(1700000000000L)
-                .addVm(vm("P", "big", 4, 8, 3.6))
+                .addVm(vm)
                 .addContainer(new PriceCatalog.ContainerRate("P", "r1", "Serverless", 1, 1))
                 .addStorage(new PriceCatalog.StorageRate("P", "r1", "ssd", 0.1));
     }

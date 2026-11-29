@@ -117,9 +117,9 @@ public class UsageProfileGeneratorTests {
     @Test
     public void testReservationsAreInTheJsonOfAVmAlternativeAndEmptyForContainers() throws IOException {
         PriceCatalog catalog = smallCatalog();
-        catalog = smallCatalogBuilder().replaceVms(Arrays.asList(catalog.vms.get(0).withReservations(Arrays.asList(
+        catalog = smallCatalogBuilder(catalog.vms.get(0).withReservations(Arrays.asList(
                 new ReservationOptionDTO(1, ReservationOptionDTO.Payment.NO_UPFRONT, 0.5),
-                ReservationOptionDTO.allUpfront(3, 8760 * 3 * 0.25))))).build();
+                ReservationOptionDTO.allUpfront(3, 8760 * 3 * 0.25)))).build();
         CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1),
                 Arrays.asList(0.0));

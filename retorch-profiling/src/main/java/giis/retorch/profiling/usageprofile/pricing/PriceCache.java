@@ -4,13 +4,14 @@
  */
 package giis.retorch.profiling.usageprofile.pricing;
 
+import giis.retorch.profiling.shared.JsonUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
 
-/** The local JSON file where the fetched prices are kept. */
+/** The local JSON file where the fetched prices are kept; it reads and writes the {@link PriceCatalog} (schema version 3). */
 final class PriceCache {
 
     private static final Logger log = LoggerFactory.getLogger(PriceCache.class);
@@ -25,7 +26,7 @@ final class PriceCache {
         if (!file.exists()) {
             return null;
         }
-        PriceCatalog cached = PriceCatalog.load(file);
+        PriceCatalog cached = JsonUtil.mapper().readValue(file, PriceCatalog.class);
         if (cached.schemaVersion != PriceCatalog.SCHEMA_VERSION) {
             log.info("The cached prices have an old format (version {}), ignoring the cache", cached.schemaVersion);
             return null;
@@ -38,7 +39,11 @@ final class PriceCache {
     }
 
     void save(PriceCatalog catalog) throws IOException {
-        catalog.save(file);
+        File parent = file.getAbsoluteFile().getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Cannot create " + parent);
+        }
+        JsonUtil.writePretty(file, catalog);
     }
 
     @Override
