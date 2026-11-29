@@ -4,9 +4,8 @@
  */
 package giis.retorch.profiling.usageprofile.measurement;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -21,6 +20,6 @@ public final class Slice {
     Slice(Phase coiPhase, List<Load> loads, double globalDiskGb) {
         this.globalDiskGb = globalDiskGb;
         this.coiPhase = coiPhase;
-        this.loads = Collections.unmodifiableList(new ArrayList<>(loads));
+        this.loads = ProfilingUtil.immutableCopy(loads);
     }
 }

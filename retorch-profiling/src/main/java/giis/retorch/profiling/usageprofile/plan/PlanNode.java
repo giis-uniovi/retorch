@@ -7,8 +7,7 @@ package giis.retorch.profiling.usageprofile.plan;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.util.ArrayList;
-import java.util.Collections;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import java.util.List;
 
 /** A TJob of the execution plan. Immutable; unknown properties of the file are ignored, missing lists are empty. */
@@ -34,6 +33,6 @@ public final class PlanNode {
     }
 
     private static List<String> immutable(List<String> list) {
-        return list == null ? Collections.<String>emptyList() : Collections.unmodifiableList(new ArrayList<>(list));
+        return ProfilingUtil.immutableCopy(list);
     }
 }

@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.main;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
 import giis.retorch.profiling.usageprofile.dto.plan.ExecutionGraphDTO;
 import giis.retorch.profiling.usageprofile.dto.report.SutInfoDTO;
@@ -55,7 +56,7 @@ public class UsageProfileApi {
     /** The plan of the file, or {@link ExecutionPlan#none()} (no graph) if none was given or it does not exist. */
     private static ExecutionPlan readPlan(String executionPlanJson) throws IOException {
         ExecutionPlan plan = ExecutionPlanReader.read(
-                executionPlanJson == null || executionPlanJson.isEmpty() ? null : Paths.get(executionPlanJson));
+                ProfilingUtil.isBlank(executionPlanJson) ? null : Paths.get(executionPlanJson.trim()));
         if (!plan.isPresent()) {
             log.info("No execution plan file, the usage profile will not include the execution graph");
         }

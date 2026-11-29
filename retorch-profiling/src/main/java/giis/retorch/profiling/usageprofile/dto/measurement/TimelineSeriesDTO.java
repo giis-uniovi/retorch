@@ -4,8 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.dto.measurement;
 
-import java.util.ArrayList;
-import java.util.Collections;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import java.util.List;
 
 /** The total CPU, memory and disk over time, as parallel lists (one entry per point). Immutable. */
@@ -17,9 +16,9 @@ public final class TimelineSeriesDTO {
     public final List<Double> diskGb;
 
     public TimelineSeriesDTO(List<Integer> t, List<Double> cpu, List<Double> memGb, List<Double> diskGb) {
-        this.t = Collections.unmodifiableList(new ArrayList<>(t));
-        this.cpu = Collections.unmodifiableList(new ArrayList<>(cpu));
-        this.memGb = Collections.unmodifiableList(new ArrayList<>(memGb));
-        this.diskGb = Collections.unmodifiableList(new ArrayList<>(diskGb));
+        this.t = ProfilingUtil.immutableCopy(t);
+        this.cpu = ProfilingUtil.immutableCopy(cpu);
+        this.memGb = ProfilingUtil.immutableCopy(memGb);
+        this.diskGb = ProfilingUtil.immutableCopy(diskGb);
     }
 }

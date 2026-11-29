@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.main;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.pricing.PriceSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,14 +38,15 @@ public final class UsageProfileMain {
 
     /** The file of the system property {@value UsageProfileRequest#APP_ICON_PROPERTY}, or null (blank) to detect it in the workspace. */
     private static Path appIconOverride() {
-        String file = java.lang.System.getProperty(UsageProfileRequest.APP_ICON_PROPERTY);
-        return file == null || file.trim().isEmpty() ? null : Paths.get(file.trim());
+        String file = System.getProperty(UsageProfileRequest.APP_ICON_PROPERTY);
+        String trimmed = ProfilingUtil.trimToNull(file);
+        return trimmed == null ? null : Paths.get(trimmed);
     }
 
     public static void main(String[] args) throws IOException {
         if (args.length < MIN_ARGS || args.length > MAX_ARGS) {
             log.error("Usage: UsageProfileMain <planName> <usageCsv> <outputHtml> <azureRegions> <awsRegions> <priceCacheFile> [executionPlanJson]");
-            java.lang.System.exit(1);
+            System.exit(1);
         }
         PriceSource prices = PriceSource.builder().regions("azure", args[3]).regions("aws", args[4])
                 .cacheFile(args[5]).maxAgeHours(PRICE_CACHE_HOURS).systemPropertyRegions().build();

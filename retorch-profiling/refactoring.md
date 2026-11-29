@@ -177,7 +177,7 @@ Reglas para todas las fases:
 
 Specs: `measurement.md`, `report.md`, `main.md`, `cost.md`, `plan.md` (rutas de los fixtures).
 
-### Fase 1: paquete `shared`
+### Fase 1: paquete `shared` (HECHA)
 - `ProfilingException extends RuntimeException`: constructores `(String)`, `(String, Throwable)` y `(Throwable)`, como
   `LoaderException`.
 - `ProfilingUtil` (constructor privado que lanza `IllegalStateException("Utility class")`): `isBlank`, `firstNonBlank(String...)`,
@@ -189,6 +189,10 @@ Specs: `measurement.md`, `report.md`, `main.md`, `cost.md`, `plan.md` (rutas de 
 - Borrar `utils.CsvConstants`: `tjobname` y `;` pasan a ser constantes privadas de `UsageCsvReader`, junto a `COLUMNS`, que
   ya es el contrato.
 - Sustituir todas las repeticiones de §3.1 y quitar el `java.lang.` de `java.lang.System`.
+
+Notas: `ProfilingException` aún no se usa en los lectores ni en los precios (siguen con `IOException`); se adopta en la fase 7, con la
+fachada. `AppIcon` y `SutInfoDTO` aún leen el entorno (fase 7). `ProviderRegions.split` y `PricingFetcher.split` se mantienen
+delegando en `splitCsv` hasta la fase 5.
 
 Specs: `utils.md` se convierte en `shared.md` (y se cambia la fila del README); `measurement.md` (constantes del CSV).
 

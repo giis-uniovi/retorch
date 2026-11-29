@@ -4,7 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.dto.cost;
 
-import java.util.ArrayList;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import java.util.Collections;
 import java.util.List;
 
@@ -32,7 +32,7 @@ public final class AlternativeDTO {
         this.label = label;
         this.region = region;
         this.hourlyPrice = hourlyPrice;
-        this.items = Collections.unmodifiableList(new ArrayList<>(items));
+        this.items = ProfilingUtil.immutableCopy(items);
         double sum = 0;
         for (CostItemDTO item : items) {
             sum += item.cost;
@@ -50,7 +50,7 @@ public final class AlternativeDTO {
         this.hourlyPrice = base.hourlyPrice;
         this.items = base.items;
         this.total = base.total;
-        this.reservations = Collections.unmodifiableList(new ArrayList<>(reservations));
+        this.reservations = ProfilingUtil.immutableCopy(reservations);
     }
 
     /** A copy of this alternative that carries the given reservations (the original is not modified). */

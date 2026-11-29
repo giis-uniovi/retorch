@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.cost;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
 import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
@@ -62,7 +63,7 @@ final class VmCost implements IAlternativeCost {
                 context.peakMemGb);
         if (offers.isEmpty()) {
             context.warnings.add("No " + provider + " VM in " + region + " is large enough for the peak usage ("
-                    + CostContext.fmt(context.peakCpu) + " vCPU, " + CostContext.fmt(context.peakMemGb) + " GB)");
+                    + ProfilingUtil.fmt(context.peakCpu) + " vCPU, " + ProfilingUtil.fmt(context.peakMemGb) + " GB)");
         }
         PriceCatalog.StorageRate disk = cheapestStorage(context.catalog, provider, region);
         List<AlternativeDTO> result = new ArrayList<>();
@@ -121,7 +122,7 @@ final class VmCost implements IAlternativeCost {
             }
         }
         return new AlternativeDTO(vm.provider + "/" + vm.region + "/" + vm.name, vm.provider, AlternativeKind.VM,
-                vm.name + " (" + CostContext.fmt(vm.vcpu) + " vCPU, " + CostContext.fmt(vm.memGb) + " GB)", vm.region,
+                vm.name + " (" + ProfilingUtil.fmt(vm.vcpu) + " vCPU, " + ProfilingUtil.fmt(vm.memGb) + " GB)", vm.region,
                 vm.hourly, acc.items()).withReservations(vm.reservations);
     }
 

@@ -9,7 +9,6 @@ import giis.retorch.profiling.usageprofile.measurement.UsageData.CoiWindow;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.ContainerInfo;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.Sample;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.Window;
-import giis.retorch.profiling.utils.CsvConstants;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 
@@ -36,6 +35,8 @@ import java.util.Map;
 final class UsageCsvReader {
 
     /** TJob name the COI lifecycle phases are exported under. */
+    private static final String TJOB_HEADER = "tjobname";
+    private static final String CSV_DELIMITER = ";";
     private static final String COI_TJOB = "COI";
     private static final String COL_START = "start";
     private static final String COL_ITEM = "item";
@@ -44,7 +45,7 @@ final class UsageCsvReader {
     private static final String COL_VOLUME_BYTES = "volume_bytes";
     /** The columns of the file written by {@code resourcemonitor.sh export}; the last three are optional when reading. */
     static final List<String> COLUMNS = java.util.Collections.unmodifiableList(java.util.Arrays.asList("kind",
-            CsvConstants.TJOB_HEADER, "stage", COL_ITEM, COL_START, "end", "cpu_percent", "mem_bytes", "disk_bytes", COL_IMAGE,
+            TJOB_HEADER, "stage", COL_ITEM, COL_START, "end", "cpu_percent", "mem_bytes", "disk_bytes", COL_IMAGE,
             COL_IMAGE_BYTES, COL_VOLUME_BYTES));
     private static final double MILLIS_THRESHOLD = 1e11; // epoch seconds are ~1.7e9, epoch ms ~1.7e12
     private static final double GB = 1024.0 * 1024 * 1024;
@@ -77,7 +78,7 @@ final class UsageCsvReader {
     private void addRecord(CSVRecord rec, Map<String, Map<String, double[]>> phases) throws IOException {
         String kind = rec.get("kind");
         if (KIND_PHASE.equals(kind)) {
-            phases.computeIfAbsent(rec.get(CsvConstants.TJOB_HEADER), k -> new HashMap<>())
+            phases.computeIfAbsent(rec.get(TJOB_HEADER), k -> new HashMap<>())
                     .put(rec.get(COL_ITEM), new double[]{seconds(rec.get(COL_START)), seconds(rec.get("end"))});
         } else if (KIND_CONTAINER.equals(kind)) {
             addContainer(rec);
@@ -90,7 +91,7 @@ final class UsageCsvReader {
     }
 
     private static CSVFormat format() {
-        return CSVFormat.DEFAULT.builder().setDelimiter(CsvConstants.CSV_DELIMITER).setHeader()
+        return CSVFormat.DEFAULT.builder().setDelimiter(CSV_DELIMITER).setHeader()
                 .setSkipHeaderRecord(true).setIgnoreEmptyLines(true).setTrim(true).build();
     }
 
@@ -102,7 +103,7 @@ final class UsageCsvReader {
     private void addSample(CSVRecord rec) {
         Sample s = new Sample(seconds(rec.get(COL_START)), Double.parseDouble(rec.get("cpu_percent")) / 100.0,
                 Double.parseDouble(rec.get("mem_bytes")) / GB, Double.parseDouble(rec.get("disk_bytes")) / GB);
-        data.samples.computeIfAbsent(rec.get(CsvConstants.TJOB_HEADER), k -> new HashMap<>())
+        data.samples.computeIfAbsent(rec.get(TJOB_HEADER), k -> new HashMap<>())
                 .computeIfAbsent(rec.get(COL_ITEM), k -> new ArrayList<>()).add(s);
     }
 
@@ -124,7 +125,7 @@ final class UsageCsvReader {
         String image = optional(rec, COL_IMAGE);
         ContainerInfo info = new ContainerInfo(start == null ? Double.NEGATIVE_INFINITY : seconds(start),
                 image == null ? "" : image, optionalGb(rec, COL_IMAGE_BYTES), optionalGb(rec, COL_VOLUME_BYTES));
-        data.containerInfo.computeIfAbsent(rec.get(CsvConstants.TJOB_HEADER), k -> new HashMap<>())
+        data.containerInfo.computeIfAbsent(rec.get(TJOB_HEADER), k -> new HashMap<>())
                 .merge(rec.get(COL_ITEM), info, (a, b) -> a.firstSeen <= b.firstSeen ? a : b);
     }
 

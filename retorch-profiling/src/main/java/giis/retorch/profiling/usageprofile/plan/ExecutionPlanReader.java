@@ -5,8 +5,8 @@
 package giis.retorch.profiling.usageprofile.plan;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
+import giis.retorch.profiling.shared.JsonUtil;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,7 +25,6 @@ public final class ExecutionPlanReader {
     /** The properties of every TJob of the file, the contract with the orchestration module (extra ones are ignored). */
     public static final List<String> NODE_FIELDS = Collections.unmodifiableList(
             Arrays.asList("id", "stage", "resources", "tests", "predecessors"));
-    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private ExecutionPlanReader() {
     }
@@ -43,7 +42,7 @@ public final class ExecutionPlanReader {
         if (planJson == null || !Files.exists(planJson)) {
             return ExecutionPlan.none();
         }
-        PlanFile file = MAPPER.readValue(planJson.toFile(), PlanFile.class);
+        PlanFile file = JsonUtil.mapper().readValue(planJson.toFile(), PlanFile.class);
         return ExecutionPlan.of(file.tjobs == null ? new ArrayList<PlanNode>() : file.tjobs);
     }
 }

@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.measurement;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.measurement.ContainerUsageDTO;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.ContainerInfo;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.Sample;
@@ -13,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -38,7 +38,7 @@ final class TJobMetricsCalculator {
         Map<String, TJobMetrics> result = new HashMap<>();
         for (Window w : data.windows) {
             Peak peak = peaks.get(w.tjob);
-            result.put(w.tjob.toLowerCase(Locale.ROOT),
+            result.put(ProfilingUtil.lower(w.tjob),
                     new TJobMetrics(w.setupStart - timeline.startSec, w.execStart - w.setupStart,
                             w.teardownStart - w.execStart, w.teardownEnd - w.teardownStart,
                             peak == null ? null : peak.cpu, peak == null ? null : peak.memGb));
@@ -63,7 +63,7 @@ final class TJobMetricsCalculator {
             for (String name : names) {
                 usage.add(usageOf(name, e.getValue().get(name), byContainer.get(name)));
             }
-            result.put(e.getKey().toLowerCase(Locale.ROOT), usage);
+            result.put(ProfilingUtil.lower(e.getKey()), usage);
         }
         return result;
     }

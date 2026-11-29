@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.main;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceSource;
 
@@ -132,7 +133,7 @@ public final class UsageProfileRequest {
 
         /** Overrides the system property {@code usageprofile-browser-resources}; blank means the default. */
         public Builder browserResourcePattern(String pattern) {
-            this.browserResourcePattern = pattern == null || pattern.trim().isEmpty() ? DEFAULT_BROWSER_RESOURCES : pattern.trim();
+            this.browserResourcePattern = ProfilingUtil.isBlank(pattern) ? DEFAULT_BROWSER_RESOURCES : pattern.trim();
             return this;
         }
 

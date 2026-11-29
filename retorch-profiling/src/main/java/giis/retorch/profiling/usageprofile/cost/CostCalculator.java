@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.cost;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
@@ -14,7 +15,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -60,7 +60,7 @@ public class CostCalculator {
     private static Set<String> lowerCase(Set<String> ids) {
         Set<String> result = new HashSet<>();
         for (String id : ids) {
-            result.add(id.toLowerCase(Locale.ROOT));
+            result.add(ProfilingUtil.lower(id));
         }
         return result;
     }

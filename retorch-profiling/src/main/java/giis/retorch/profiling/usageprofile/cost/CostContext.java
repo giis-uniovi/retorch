@@ -32,10 +32,4 @@ final class CostContext {
         this.peakDiskGb = timeline.peakDiskGb();
         this.warnings = new ArrayList<>(catalog.warnings);
     }
-
-    /** Two decimals at most, without trailing zeros: 2.0 -> "2", 1.456 -> "1.46". */
-    static String fmt(double v) {
-        double r = Math.round(v * 100.0) / 100.0;
-        return r == Math.rint(r) ? String.valueOf((long) r) : String.valueOf(r);
-    }
 }

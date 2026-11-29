@@ -4,11 +4,11 @@
  */
 package giis.retorch.profiling.usageprofile.pricing;
 
+import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -22,7 +22,6 @@ import java.util.Map;
  */
 final class AwsReservations {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String STANDARD = "standard";
     private static final String NO_UPFRONT = "No Upfront";
     private static final String ALL_UPFRONT = "All Upfront";
@@ -45,7 +44,7 @@ final class AwsReservations {
                 parser.skipChildren();
                 continue;
             }
-            List<ReservationOptionDTO> options = options(MAPPER.readTree(parser));
+            List<ReservationOptionDTO> options = options(JsonUtil.mapper().readTree(parser));
             if (!options.isEmpty()) {
                 out.put(products.get(sku), options);
             }

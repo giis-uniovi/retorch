@@ -4,8 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.measurement;
 
-import java.util.ArrayList;
-import java.util.Collections;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
 
@@ -16,7 +15,7 @@ public final class Timeline {
 
     Timeline(double startSec, List<Slice> slices) {
         this.startSec = startSec;
-        this.slices = Collections.unmodifiableList(new ArrayList<>(slices));
+        this.slices = ProfilingUtil.immutableCopy(slices);
     }
 
     /** Highest simultaneous CPU (cores) of the running TJobs. */

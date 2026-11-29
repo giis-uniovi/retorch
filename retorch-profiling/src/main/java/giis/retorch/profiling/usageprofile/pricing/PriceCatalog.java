@@ -4,16 +4,16 @@
  */
 package giis.retorch.profiling.usageprofile.pricing;
 
+import giis.retorch.profiling.shared.JsonUtil;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -149,7 +149,7 @@ public final class PriceCatalog {
     }
 
     private static <T> List<T> immutable(List<T> list) {
-        return list == null ? Collections.<T>emptyList() : Collections.unmodifiableList(new ArrayList<>(list));
+        return ProfilingUtil.immutableCopy(list);
     }
 
     public static Builder builder() {
@@ -255,9 +255,8 @@ public final class PriceCatalog {
     }
 
     public static PriceCatalog load(File file) throws IOException {
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode tree = mapper.readTree(file);
-        return mapper.treeToValue(tree, PriceCatalog.class);
+        JsonNode tree = JsonUtil.mapper().readTree(file);
+        return JsonUtil.mapper().treeToValue(tree, PriceCatalog.class);
     }
 
     public void save(File file) throws IOException {
@@ -265,6 +264,6 @@ public final class PriceCatalog {
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw new IOException("Cannot create " + parent);
         }
-        new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(file, this);
+        JsonUtil.writePretty(file, this);
     }
 }

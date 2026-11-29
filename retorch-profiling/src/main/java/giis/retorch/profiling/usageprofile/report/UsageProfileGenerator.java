@@ -14,13 +14,15 @@ import giis.retorch.profiling.usageprofile.measurement.Load;
 import giis.retorch.profiling.usageprofile.measurement.Slice;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import giis.retorch.profiling.shared.JsonUtil;
+import giis.retorch.profiling.shared.JsonUtil;
+import giis.retorch.profiling.shared.ProfilingUtil;
+import giis.retorch.profiling.shared.ResourceUtil;
+import giis.retorch.profiling.shared.ResourceUtil;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,7 +43,6 @@ import java.util.TreeSet;
 public class UsageProfileGenerator {
 
     private static final int MAX_TIMELINE_POINTS = 600;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String DIR = "usageprofile/";
     private static final String SCRIPT_END = "</script";
     private static final String SCRIPT_END_ESCAPED = "<\\/script";
@@ -82,12 +83,12 @@ public class UsageProfileGenerator {
                          ExecutionGraphDTO graph, SutInfoDTO sut, String appIconSvg, Path output) throws IOException {
         UsageProfileDTO data = new UsageProfileDTO(planName, catalog.fetchedAtEpochMs, report, sample(timeline), graph, sut);
         // the JSON goes last: it is user data and must never be scanned for placeholders
-        String html = resource(DIR + "usageprofile.html")
-                .replace("/*CSS*/", resource(DIR + "usageprofile.css"))
-                .replace("<!--HEADER_LOGO_SVG-->", resource(DIR + "giis-logo.svg"))
-                .replace("<!--FOOTER_SVG-->", resource(DIR + "giis-footer.svg"))
+        String html = ResourceUtil.read(DIR + "usageprofile.html")
+                .replace("/*CSS*/", ResourceUtil.read(DIR + "usageprofile.css"))
+                .replace("<!--HEADER_LOGO_SVG-->", ResourceUtil.read(DIR + "giis-logo.svg"))
+                .replace("<!--FOOTER_SVG-->", ResourceUtil.read(DIR + "giis-footer.svg"))
                 .replace("/*FAVICON*/", favicon())
-                .replace("/*ECHARTS*/", inlineScript(resource(DIR + "echarts.min.js")))
+                .replace("/*ECHARTS*/", inlineScript(ResourceUtil.read(DIR + "echarts.min.js")))
                 .replace("/*APP*/", inlineScript(appScript()))
                 .replace("/*I18N*/", translations().replace("</", "<\\/"))
                 .replace("/*ICONS*/", icons(valuesOf(report, false), valuesOf(report, true), appIconSvg).replace("</", "<\\/"))
@@ -105,7 +106,7 @@ public class UsageProfileGenerator {
     /** The page scripts listed in {@code js/scripts.txt}, as classpath resource names, in order (one script, one global scope). */
     static List<String> appScripts() throws IOException {
         List<String> names = new ArrayList<>();
-        for (String line : resource(SCRIPT_LIST).split("\\R")) {
+        for (String line : ResourceUtil.read(SCRIPT_LIST).split("\\R")) {
             String name = line.trim();
             if (!name.isEmpty() && !name.startsWith("#")) {
                 names.add(DIR + "js/" + name);
@@ -117,7 +118,7 @@ public class UsageProfileGenerator {
     private static String appScript() throws IOException {
         StringBuilder all = new StringBuilder();
         for (String name : appScripts()) {
-            all.append(resource(name)).append('\n');
+            all.append(ResourceUtil.read(name)).append('\n');
         }
         return all.toString();
     }
@@ -129,7 +130,7 @@ public class UsageProfileGenerator {
             if (json.length() > 1) {
                 json.append(',');
             }
-            json.append('"').append(language).append("\":").append(resource(DIR + "i18n/" + language + ".json").trim());
+            json.append('"').append(language).append("\":").append(ResourceUtil.read(DIR + "i18n/" + language + ".json").trim());
         }
         return json.append('}').toString();
     }
@@ -155,21 +156,21 @@ public class UsageProfileGenerator {
 
     /** As above, plus the key {@code "app"} with the logo of the application under test, only when {@code appSvg} is not blank. */
     static String icons(Set<String> providers, Set<String> kinds, String appSvg) throws IOException {
-        ObjectNode json = MAPPER.createObjectNode();
+        ObjectNode json = JsonUtil.mapper().createObjectNode();
         json.set("providers", iconSet(providers, PROVIDER_ICONS));
         json.set("kinds", iconSet(kinds, KIND_ICONS));
-        if (appSvg != null && !appSvg.trim().isEmpty()) {
+        if (!ProfilingUtil.isBlank(appSvg)) {
             json.put("app", appSvg.trim());
         }
         return json.toString();
     }
 
     private static ObjectNode iconSet(Set<String> names, String list) throws IOException {
-        ObjectNode set = MAPPER.createObjectNode();
+        ObjectNode set = JsonUtil.mapper().createObjectNode();
         Map<String, String> files = iconFiles(list);
         for (String name : names) {
             if (files.containsKey(name)) {
-                set.put(name, inlineSvg(resource(DIR + list.substring(0, list.lastIndexOf('/') + 1) + files.get(name))));
+                set.put(name, inlineSvg(ResourceUtil.read(DIR + list.substring(0, list.lastIndexOf('/') + 1) + files.get(name))));
             }
         }
         return set;
@@ -178,7 +179,7 @@ public class UsageProfileGenerator {
     /** The name -> icon file mapping of an icon list such as {@link #PROVIDER_ICONS} (blank lines and # comments ignored). */
     static Map<String, String> iconFiles(String list) throws IOException {
         Map<String, String> files = new LinkedHashMap<>();
-        for (String line : resource(DIR + list).split("\\R")) {
+        for (String line : ResourceUtil.read(DIR + list).split("\\R")) {
             String entry = line.trim();
             int eq = entry.lastIndexOf('=');
             if (!entry.isEmpty() && !entry.startsWith("#") && eq > 0) {
@@ -193,7 +194,7 @@ public class UsageProfileGenerator {
     }
 
     static String toJson(UsageProfileDTO data) throws IOException {
-        return MAPPER.writeValueAsString(data);
+        return JsonUtil.mapper().writeValueAsString(data);
     }
 
     /** Total CPU/memory/global disk (shared images once) per second, averaged into at most {@value #MAX_TIMELINE_POINTS} points. */
@@ -218,34 +219,15 @@ public class UsageProfileGenerator {
             }
             int n = to - from;
             t.add(from);
-            cpu.add(round(c / n));
-            mem.add(round(m / n));
-            disk.add(round(d / n));
+            cpu.add(ProfilingUtil.round(c / n, 3));
+            mem.add(ProfilingUtil.round(m / n, 3));
+            disk.add(ProfilingUtil.round(d / n, 3));
         }
         return new TimelineSeriesDTO(t, cpu, mem, disk);
     }
 
-    private static double round(double v) {
-        return Math.round(v * 1000.0) / 1000.0;
-    }
-
     /** The GIIS logo as the page icon: Base64 of the SVG, embedded in a data URI so the page needs no other file. */
     private static String favicon() throws IOException {
-        return Base64.getEncoder().encodeToString(resource(DIR + "giis-logo.svg").getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static String resource(String name) throws IOException {
-        try (InputStream in = UsageProfileGenerator.class.getClassLoader().getResourceAsStream(name)) {
-            if (in == null) {
-                throw new IOException("Resource not found on the classpath: " + name);
-            }
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-            }
-            return new String(out.toByteArray(), StandardCharsets.UTF_8);
-        }
+        return Base64.getEncoder().encodeToString(ResourceUtil.read(DIR + "giis-logo.svg").getBytes(StandardCharsets.UTF_8));
     }
 }

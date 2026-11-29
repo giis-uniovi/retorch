@@ -4,8 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.dto.cost;
 
-import java.util.ArrayList;
-import java.util.Collections;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import java.util.List;
 
 /** The measured peaks of an execution and the cost of every alternative, cheapest first. Immutable. */
@@ -24,7 +23,7 @@ public final class CostReportDTO {
         this.peakMemGb = peakMemGb;
         this.peakDiskGb = peakDiskGb;
         this.durationSec = durationSec;
-        this.alternatives = Collections.unmodifiableList(new ArrayList<>(alternatives));
-        this.warnings = Collections.unmodifiableList(new ArrayList<>(warnings));
+        this.alternatives = ProfilingUtil.immutableCopy(alternatives);
+        this.warnings = ProfilingUtil.immutableCopy(warnings);
     }
 }

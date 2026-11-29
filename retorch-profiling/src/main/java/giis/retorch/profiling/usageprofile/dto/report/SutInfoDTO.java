@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.dto.report;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -40,7 +41,7 @@ public final class SutInfoDTO {
 
     /** From the process environment and the workspace (the {@code WORKSPACE} variable or the current directory). */
     public static SutInfoDTO detect() {
-        Map<String, String> env = java.lang.System.getenv();
+        Map<String, String> env = System.getenv();
         return detect(env, workspace(env));
     }
 
@@ -51,18 +52,9 @@ public final class SutInfoDTO {
     }
 
     public static SutInfoDTO detect(Map<String, String> env, Path workspace) {
-        String url = normalizeUrl(first(env.get("GIT_URL"), remoteUrl(workspace.resolve(".git").resolve("config"))));
-        String branch = first(env.get("BRANCH_NAME"), stripRemote(env.get("GIT_BRANCH")), headBranch(workspace.resolve(".git").resolve("HEAD")));
+        String url = normalizeUrl(ProfilingUtil.firstNonBlank(env.get("GIT_URL"), remoteUrl(workspace.resolve(".git").resolve("config"))));
+        String branch = ProfilingUtil.firstNonBlank(env.get("BRANCH_NAME"), stripRemote(env.get("GIT_BRANCH")), headBranch(workspace.resolve(".git").resolve("HEAD")));
         return new SutInfoDTO(nameOf(url), url, branch);
-    }
-
-    private static String first(String... values) {
-        for (String v : values) {
-            if (v != null && !v.trim().isEmpty()) {
-                return v.trim();
-            }
-        }
-        return "";
     }
 
     private static String stripRemote(String branch) {

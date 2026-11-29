@@ -4,9 +4,8 @@
  */
 package giis.retorch.profiling.usageprofile.dto.plan;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.measurement.ContainerUsageDTO;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -39,16 +38,15 @@ public final class GraphNodeDTO {
                         Double peakMemGb, List<ContainerUsageDTO> containers) {
         this.id = id;
         this.stage = stage;
-        this.resources = Collections.unmodifiableList(new ArrayList<>(resources));
-        this.tests = Collections.unmodifiableList(new ArrayList<>(tests));
-        this.predecessors = Collections.unmodifiableList(new ArrayList<>(predecessors));
+        this.resources = ProfilingUtil.immutableCopy(resources);
+        this.tests = ProfilingUtil.immutableCopy(tests);
+        this.predecessors = ProfilingUtil.immutableCopy(predecessors);
         this.startSec = startSec;
         this.setupSec = setupSec;
         this.execSec = execSec;
         this.teardownSec = teardownSec;
         this.peakCpu = peakCpu;
         this.peakMemGb = peakMemGb;
-        this.containers = containers == null ? Collections.<ContainerUsageDTO>emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(containers));
+        this.containers = ProfilingUtil.immutableCopy(containers);
     }
 }

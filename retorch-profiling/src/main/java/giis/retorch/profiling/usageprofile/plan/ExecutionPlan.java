@@ -4,11 +4,10 @@
  */
 package giis.retorch.profiling.usageprofile.plan;
 
-import java.util.ArrayList;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -24,7 +23,7 @@ public final class ExecutionPlan {
     private final boolean present;
 
     private ExecutionPlan(List<PlanNode> nodes, boolean present) {
-        this.nodes = Collections.unmodifiableList(new ArrayList<>(nodes));
+        this.nodes = ProfilingUtil.immutableCopy(nodes);
         this.present = present;
     }
 
@@ -50,10 +49,10 @@ public final class ExecutionPlan {
     /** Ids of the TJobs that use a browser: those with a resource whose name contains {@code pattern} (case-insensitive). */
     public Set<String> browserTjobs(String pattern) {
         Set<String> ids = new HashSet<>();
-        String wanted = pattern.toLowerCase(Locale.ROOT);
+        String wanted = ProfilingUtil.lower(pattern);
         for (PlanNode node : nodes) {
             for (String resource : node.resources) {
-                if (resource.toLowerCase(Locale.ROOT).contains(wanted)) {
+                if (ProfilingUtil.lower(resource).contains(wanted)) {
                     ids.add(node.id);
                 }
             }

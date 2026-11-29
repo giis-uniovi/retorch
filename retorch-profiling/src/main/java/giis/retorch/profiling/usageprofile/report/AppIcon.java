@@ -4,7 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
-import giis.retorch.profiling.usageprofile.dto.report.SutInfoDTO;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,12 +40,12 @@ public final class AppIcon {
 
     /** The logo file of the workspace given by the environment ({@code WORKSPACE} or the current directory). */
     public static Path detect(Map<String, String> env) {
-        return SutInfoDTO.workspace(env).resolve(RELATIVE_PATH);
+        return ProfilingUtil.workspace(env).resolve(RELATIVE_PATH);
     }
 
     /** The SVG text of the logo of the current workspace, or null when there is none or it is not valid. */
     public static String detectAndRead() {
-        return read(detect(java.lang.System.getenv()));
+        return read(detect(System.getenv()));
     }
 
     /**

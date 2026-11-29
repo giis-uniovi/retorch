@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.cost;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
 import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
@@ -16,7 +17,6 @@ import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Browser services (e.g. AWS Device Farm): the SUT keeps running on the cheapest of the other alternatives and every TJob
@@ -50,7 +50,7 @@ final class BrowserServiceCost implements IAlternativeCost {
         }
         for (Slice s : context.timeline.slices) {
             for (Load l : s.loads) {
-                if (l.phase == Phase.TJOB_TESTEXEC && context.browserTjobs.contains(l.tjob.toLowerCase(Locale.ROOT))) {
+                if (l.phase == Phase.TJOB_TESTEXEC && context.browserTjobs.contains(ProfilingUtil.lower(l.tjob))) {
                     acc.add(CostObject.BROWSER, l.tjob, l.phase, rate.minuteUsd / 60.0);
                 }
             }

@@ -4,6 +4,8 @@
  */
 package giis.retorch.profiling.usageprofile.pricing;
 
+import giis.retorch.profiling.shared.ProfilingUtil;
+
 import java.io.File;
 import java.io.IOException;
 
@@ -56,7 +58,7 @@ public class PriceSource {
         ProviderRegions result = base;
         for (IPriceProvider p : registry.providers()) {
             String value = p.optional() ? System.getProperty(REGIONS_PROPERTY_PREFIX + p.configId()) : null;
-            if (value != null && !value.trim().isEmpty()) {
+            if (!ProfilingUtil.isBlank(value)) {
                 result = result.with(p.configId(), value);
             }
         }

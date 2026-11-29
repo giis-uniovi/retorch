@@ -6,10 +6,11 @@ package giis.retorch.profiling.usageprofile.pricing;
 
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import com.fasterxml.jackson.core.JsonFactory;
+import giis.retorch.profiling.shared.JsonUtil;
+import giis.retorch.profiling.shared.ProfilingUtil;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -42,7 +43,6 @@ public abstract class AbstractPriceProvider implements IPriceProvider {
 
     /** Attribute of an AWS product that tells what is billed, e.g. {@code EU-Fargate-GB-Hours}. */
     static final String USAGE_TYPE = "usagetype";
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Pattern TERM = Pattern.compile("^(\\d+)\\s*(?:years?|yr)$", Pattern.CASE_INSENSITIVE);
 
     private final IHttpClient http;
@@ -94,7 +94,7 @@ public abstract class AbstractPriceProvider implements IPriceProvider {
     /** The JSON document at a URL. */
     protected final JsonNode readJson(String url) throws IOException {
         try (InputStream in = http.open(url)) {
-            return MAPPER.readTree(in);
+            return JsonUtil.mapper().readTree(in);
         }
     }
 
@@ -138,7 +138,7 @@ public abstract class AbstractPriceProvider implements IPriceProvider {
                                            Map<JsonNode, List<ReservationOptionDTO>> reserved) throws IOException {
         Map<String, JsonNode> products = new HashMap<>();
         Map<JsonNode, Double> priced = new LinkedHashMap<>();
-        try (JsonParser parser = new JsonFactory(MAPPER).createParser(in)) {
+        try (JsonParser parser = new JsonFactory(JsonUtil.mapper()).createParser(in)) {
             while (parser.nextToken() != null) {
                 if (parser.currentToken() != JsonToken.FIELD_NAME) {
                     continue;
@@ -163,7 +163,7 @@ public abstract class AbstractPriceProvider implements IPriceProvider {
         while (parser.nextToken() == JsonToken.FIELD_NAME) {
             String sku = parser.currentName();
             parser.nextToken();
-            JsonNode product = MAPPER.readTree(parser);
+            JsonNode product = JsonUtil.mapper().readTree(parser);
             if (filter.test(product)) {
                 products.put(sku, product);
             }
@@ -181,7 +181,7 @@ public abstract class AbstractPriceProvider implements IPriceProvider {
                 parser.skipChildren();
                 continue;
             }
-            Double price = firstUsdPrice(MAPPER.readTree(parser));
+            Double price = firstUsdPrice(JsonUtil.mapper().readTree(parser));
             if (price != null) {
                 priced.put(products.get(sku), price);
             }
@@ -217,7 +217,7 @@ public abstract class AbstractPriceProvider implements IPriceProvider {
 
     /** 1 or 3 for {@code "1 Year"}, {@code "3 Years"}, {@code "1yr"}, {@code "3yr"}; 0 for any other term. */
     static int termYears(String term) {
-        Matcher m = TERM.matcher(term == null ? "" : term.trim());
+        Matcher m = TERM.matcher(ProfilingUtil.isBlank(term) ? "" : term.trim());
         if (!m.matches()) {
             return 0;
         }

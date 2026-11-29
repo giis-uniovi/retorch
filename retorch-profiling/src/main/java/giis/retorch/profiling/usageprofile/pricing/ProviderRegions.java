@@ -4,7 +4,8 @@
  */
 package giis.retorch.profiling.usageprofile.pricing;
 
-import java.util.ArrayList;
+import giis.retorch.profiling.shared.ProfilingUtil;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,12 +50,6 @@ public final class ProviderRegions {
 
     /** "westeurope, northeurope" -> [westeurope, northeurope]; blanks are ignored. */
     static List<String> split(String regions) {
-        List<String> result = new ArrayList<>();
-        for (String r : regions == null ? new String[0] : regions.split(",")) {
-            if (!r.trim().isEmpty()) {
-                result.add(r.trim());
-            }
-        }
-        return result;
+        return ProfilingUtil.splitCsv(regions);
     }
 }
