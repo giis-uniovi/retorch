@@ -317,7 +317,7 @@ Notas de la fase 7 (desviaciones): las constantes `BROWSER_RESOURCES_PROPERTY`, 
 
 Specs: la sección *Tests* de cada spec tocada.
 
-### Fase 9: cierre
+### Fase 9: cierre (HECHA)
 - Revisar todas las specs de `profiling/` frente al código (API pública, paquetes, tests y fixtures) y el índice del README.
 - Javadoc: quitar referencias antiguas y dejar comentarios breves al estilo de tdrules y selema.
 - `mvn test` desde la raíz (comprobar también que los tests de contrato de orchestration siguen en verde).
@@ -379,3 +379,25 @@ Original:
 - [ ] Cabecera GIIS en los ficheros nuevos
 - [ ] Contratos de §1 sin cambios (CLI, propiedades, CSV, plan, JSON y caché)
 - [ ] Ni código muerto ni sobrecargas que solo usen los tests
+
+---
+
+## 10. Resultado
+
+Medido contra `38e85ae` (el commit anterior a la fase 0) y el árbol actual.
+
+| Medida | Antes | Ahora |
+|---|---|---|
+| Líneas de Java en `src/main/java` | 4253 (52 ficheros) | 4507 (64 ficheros) |
+| Tipos públicos (`public class/interface/enum`) en main | 39 | 47 |
+| `new ObjectMapper()` en main | 6 | 1 (`shared.JsonUtil`) |
+| Clases de test (ficheros en `src/test/java`, con `Base`) | 17 | 23 (22 `*Tests` más `Base`) |
+| Métodos `@Test` en Java | 100 | 131 |
+| Total de Maven (`mvn test`, retorch-profiling) | no medido al empezar (100 métodos `@Test`) | 131, 0 fallos |
+| Líneas de Java en `src/test/java` | 2682 | 3453 |
+
+Verificación de la fase 9: `mvn -o test` desde la raíz en verde (annotations, orchestration 84 tests, profiling 131) y
+`mvn -o test -pl retorch-profiling -am -Pjs-tests` en verde (smoke test con axe: 0 violaciones). Los benchmarks pasan sin
+`-Dbmk.update`. Las specs de `profiling/` y las filas del README coinciden con los paquetes existentes. El código principal
+crece porque se separaron paquetes y se añadieron tipos (DTO, estrategias, `shared`), a cambio de quitar la duplicación y
+las instancias sueltas de `ObjectMapper`.
