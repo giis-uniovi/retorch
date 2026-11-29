@@ -27,9 +27,8 @@ public final class SutDetector {
     private SutDetector() {
     }
 
-    /** From the process environment and the workspace (the {@code WORKSPACE} variable or the current directory). */
-    public static SutInfoDTO detect() {
-        Map<String, String> env = System.getenv();
+    /** From the given environment and its workspace (the {@code WORKSPACE} variable or the current directory); never reads {@code System}. */
+    public static SutInfoDTO detect(Map<String, String> env) {
         return detect(env, ProfilingUtil.workspace(env));
     }
 

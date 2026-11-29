@@ -284,7 +284,7 @@ Specs: `report.md` (API pública: `UsageProfileGenerator`, `AppIcon`, `SutDetect
 
 Notas de la fase 6 (desviaciones): se eligió `UsageProfileGenerator.data(...)` estático (no la fachada) para construir el DTO; `PageResources` incluye además `appScript()` e `inlineScript`; `PageResources.icons` solo tiene la firma de 3 argumentos; `SvgText.clean` quita BOM, prólogo, DOCTYPE y comentarios iniciales y deja una línea, y `AppIcon.clean` solo añade la comprobación de raíz `svg`; los tests de `SutInfoDTO` pasaron a `report.SutDetectorTests` y se añadió `TimelineSamplerTests` (124 tests); los JSON de referencia no cambiaron.
 
-### Fase 7: fachada y CLI
+### Fase 7: fachada y CLI (HECHA)
 - `UsageProfileApi` (fluida, al estilo de `OaSchemaApi` y `SeleManager`) sustituye a `UsageProfilerToolBox` y
   `UsageProfileRequest`: constructor `(planName, usageCsv)`, los métodos `setPrices(PriceSource)`, `setPrices(PriceCatalog)`,
   `setExecutionPlan`, `setBrowserResourcePattern` (texto en blanco = `browser`) y `setAppIcon`, y por último `generate(outputHtml)`.
@@ -300,6 +300,8 @@ Notas de la fase 6 (desviaciones): se eligió `UsageProfileGenerator.data(...)` 
   se lee al crear la petición, sino en `UsageProfileMain`. La spec lo dejará escrito.
 
 Specs: `main.md` (se reescribe), `report.md` y `cost.md` (referencias a `UsageProfilerToolBox`).
+
+Notas de la fase 7 (desviaciones): las constantes `BROWSER_RESOURCES_PROPERTY`, `DEFAULT_BROWSER_RESOURCES` y `APP_ICON_PROPERTY` viven en `UsageProfileApi`; `AppIcon.detectAndRead()` y `SutDetector.detect()` (sin argumentos) se eliminaron y `SutDetector.detect(env)` es la nueva sobrecarga; el entorno por defecto de la fachada es un mapa vacío (el workspace es entonces el directorio actual); `UsageProfileMainTests` usa una caché de precios recién escrita con `JsonUtil.writePretty` (sin red) y `UsageProfileApiTests` sustituye a `UsageProfileRequestTests`; los tests de `AppIconTests` y `UsageProfileGeneratorTests` pasaron a la API fluida (131 tests); los ficheros `bmk` no cambiaron.
 
 ### Fase 8: tests
 - `Base` (en `giis.retorch.profiling`) sustituye a `TestFixtures`: rutas `INP`, `BMK` y `OUT = target`, `assertBenchmark(name,

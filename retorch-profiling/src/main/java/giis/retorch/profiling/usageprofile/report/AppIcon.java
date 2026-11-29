@@ -38,11 +38,6 @@ public final class AppIcon {
         return ProfilingUtil.workspace(env).resolve(RELATIVE_PATH);
     }
 
-    /** The SVG text of the logo of the current workspace, or null when there is none or it is not valid. */
-    public static String detectAndRead() {
-        return read(detect(System.getenv()));
-    }
-
     /**
      * The SVG text of the file, without XML prolog, DOCTYPE and leading comments and on one line, ready to embed in the page; null
      * (with a warning, or only an info message when the file does not exist) when there is no valid logo.

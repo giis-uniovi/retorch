@@ -531,7 +531,7 @@ SVG file named `.retorch/app-icon.svg` in the tested project (next to `.retorch/
   runs it at the end, so the generated scripts need no change. The logo is embedded in the HTML page (no external request),
   its alternative text is the name of the application and in the dark theme its dark neutral colours are lightened.
 - By hand, use another file with `-Dusageprofile-app-icon=<path to the svg>` in the java call (a missing file means no logo);
-  from Java, `UsageProfileRequest.builder(...).appIcon(path)`.
+  from Java, `new UsageProfileApi(...).setAppIcon(path)`.
 
 ### Requirements in Jenkins
 
