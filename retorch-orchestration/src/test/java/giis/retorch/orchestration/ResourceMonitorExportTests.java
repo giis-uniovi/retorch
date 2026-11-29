@@ -53,10 +53,23 @@ public class ResourceMonitorExportTests {
         new OrchestrationGenerator(new RetorchPaths(workspace)).generateJenkinsfile(
                 "giis.retorch.orchestration.testdata.integration", "SyntheticIntegration", tmp.newFolder().getPath());
         scripts = workspace.resolve(".retorch/scripts");
+        makeScriptsExecutable();
         browserTJobs("");
         data = workspace.resolve("retorchcostestimationdata/exec7");
         Files.createDirectories(data);
         Files.createDirectories(workspace.resolve("artifacts"));
+    }
+
+    /**
+     * The generated Jenkinsfile runs {@code chmod +x -R $SCRIPTS_FOLDER} before using the scripts, and resourcemonitor.sh calls
+     * usagefile.sh and printLog.sh directly, so the test must do the same (on Linux the generated files are not executable).
+     */
+    private void makeScriptsExecutable() throws Exception {
+        try (java.util.stream.Stream<Path> files = Files.list(scripts)) {
+            for (Path file : files.collect(java.util.stream.Collectors.toList())) {
+                assertTrue(file.toString(), file.toFile().setExecutable(true) || file.toFile().canExecute());
+            }
+        }
     }
 
     /** Sets the TJobs that use a browser in the generated script (what the generator derives from the plan). */
