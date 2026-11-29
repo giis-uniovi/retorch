@@ -14,25 +14,54 @@ import java.util.Map;
 /** What {@link UsageCsvReader} reads from the usage file: phase windows, container rows and samples. */
 final class UsageData {
 
-    /** The phases of one TJob. */
+    /** The phases of one TJob: the instants where its set-up, test execution and teardown start, and where it ends. */
     static final class Window {
         final String tjob;
-        final double[] bounds; // setup-start, testexec-start, teardown-start, teardown-end
+        final double setupStart;
+        final double execStart;
+        final double teardownStart;
+        final double teardownEnd;
 
-        Window(String tjob, double[] bounds) {
+        Window(String tjob, double setupStart, double execStart, double teardownStart, double teardownEnd) {
             this.tjob = tjob;
-            this.bounds = bounds;
+            this.setupStart = setupStart;
+            this.execStart = execStart;
+            this.teardownStart = teardownStart;
+            this.teardownEnd = teardownEnd;
         }
 
-        /** The label of the phase the TJob is in at second {@code t}, or null if it is not running. */
-        String phaseAt(double t) {
-            if (t < bounds[0] || t > bounds[3]) {
+        /** The phase the TJob is in at second {@code t}, or null if it is not running. */
+        Phase phaseAt(double t) {
+            if (t < setupStart || t > teardownEnd) {
                 return null;
             }
-            if (t < bounds[1]) {
-                return Phase.TJOB_SETUP.label();
+            if (t < execStart) {
+                return Phase.TJOB_SETUP;
             }
-            return t < bounds[2] ? Phase.TJOB_TESTEXEC.label() : Phase.TJOB_TEARDOWN.label();
+            return t < teardownStart ? Phase.TJOB_TESTEXEC : Phase.TJOB_TEARDOWN;
+        }
+    }
+
+    /** The COI lifecycle: set-up of the infrastructure at the start of the execution and tear-down at the end. */
+    static final class CoiWindow {
+        final double setupStart;
+        final double setupEnd;
+        final double teardownStart;
+        final double teardownEnd;
+
+        CoiWindow(double setupStart, double setupEnd, double teardownStart, double teardownEnd) {
+            this.setupStart = setupStart;
+            this.setupEnd = setupEnd;
+            this.teardownStart = teardownStart;
+            this.teardownEnd = teardownEnd;
+        }
+
+        /** The COI phase at second {@code t}, or null if no COI phase is running. */
+        Phase phaseAt(double t) {
+            if (t >= setupStart && t < setupEnd) {
+                return Phase.COI_SETUP;
+            }
+            return t >= teardownStart && t <= teardownEnd ? Phase.COI_TEARDOWN : null;
         }
     }
 
@@ -71,12 +100,6 @@ final class UsageData {
     final Map<String, Map<String, ContainerInfo>> containerInfo = new HashMap<>();
     // tjob -> container -> chronologically ordered samples
     final Map<String, Map<String, List<Sample>>> samples = new HashMap<>();
-    double coiSetupStart = Double.NaN;
-    double coiSetupEnd = Double.NaN;
-    double coiTeardownStart = Double.NaN;
-    double coiTeardownEnd = Double.NaN;
-
-    boolean hasCoi() {
-        return !Double.isNaN(coiSetupStart);
-    }
+    /** The COI lifecycle, or null when the file has no COI phases. */
+    CoiWindow coi;
 }

@@ -5,7 +5,9 @@
 package giis.retorch.profiling.usageprofile.cost;
 
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
+import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
 import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
+import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
 import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import giis.retorch.profiling.usageprofile.measurement.Load;
 import giis.retorch.profiling.usageprofile.measurement.Slice;
@@ -22,8 +24,6 @@ import java.util.Locale;
  * a browser, or without another alternative, nothing is added and a warning says so.
  */
 final class BrowserServiceCost implements IAlternativeCost {
-
-    private static final String TEST_EXECUTION = Phase.TJOB_TESTEXEC.label();
 
     @Override
     public List<AlternativeDTO> calculate(CostContext context, List<AlternativeDTO> existing) {
@@ -50,13 +50,13 @@ final class BrowserServiceCost implements IAlternativeCost {
         }
         for (Slice s : context.timeline.slices) {
             for (Load l : s.loads) {
-                if (TEST_EXECUTION.equals(l.phase) && context.browserTjobs.contains(l.tjob.toLowerCase(Locale.ROOT))) {
-                    acc.add(CostItemDTO.OBJECT_BROWSER, l.tjob, l.phase, rate.minuteUsd / 60.0);
+                if (l.phase == Phase.TJOB_TESTEXEC && context.browserTjobs.contains(l.tjob.toLowerCase(Locale.ROOT))) {
+                    acc.add(CostObject.BROWSER, l.tjob, l.phase, rate.minuteUsd / 60.0);
                 }
             }
         }
         return new AlternativeDTO(rate.provider + "/" + rate.region + "/" + rate.service + "/" + rate.name
-                + "+" + base.id, rate.service, AlternativeDTO.KIND_BROWSER_SERVICE,
+                + "+" + base.id, rate.service, AlternativeKind.BROWSER_SERVICE,
                 rate.name + " + " + base.provider + " " + base.label, base.region, 0, acc.items());
     }
 }

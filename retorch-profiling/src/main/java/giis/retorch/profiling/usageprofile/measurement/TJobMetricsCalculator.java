@@ -29,19 +29,19 @@ final class TJobMetricsCalculator {
      * (from the phase windows) and the highest CPU / memory the TJob used in {@code timeline}.
      */
     static Map<String, TJobMetrics> metrics(UsageData data, Timeline timeline) {
-        Map<String, double[]> peaks = new HashMap<>(); // tjob represented as [cpu, mem]
+        Map<String, Peak> peaks = new HashMap<>();
         for (Slice slice : timeline.slices) {
             for (Load l : slice.loads) {
-                double[] peak = peaks.computeIfAbsent(l.tjob, k -> new double[2]);
-                peak[0] = Math.max(peak[0], l.cpu);
-                peak[1] = Math.max(peak[1], l.memGb);
+                peaks.computeIfAbsent(l.tjob, k -> new Peak()).add(l.cpu, l.memGb);
             }
         }
         Map<String, TJobMetrics> result = new HashMap<>();
         for (Window w : data.windows) {
-            double[] peak = peaks.get(w.tjob);
+            Peak peak = peaks.get(w.tjob);
             result.put(w.tjob.toLowerCase(Locale.ROOT),
-                    new TJobMetrics(w.bounds, timeline.startSec, peak == null ? null : peak[0], peak == null ? null : peak[1]));
+                    new TJobMetrics(w.setupStart - timeline.startSec, w.execStart - w.setupStart,
+                            w.teardownStart - w.execStart, w.teardownEnd - w.teardownStart,
+                            peak == null ? null : peak.cpu, peak == null ? null : peak.memGb));
         }
         return result;
     }
@@ -69,18 +69,30 @@ final class TJobMetricsCalculator {
     }
 
     private static ContainerUsageDTO usageOf(String name, ContainerInfo info, List<Sample> list) {
-        double[] stats = new double[4]; // peak cpu, avg cpu, peak mem, avg mem
+        Peak peak = new Peak();
+        double avgCpu = 0;
+        double avgMemGb = 0;
         double layer = 0;
         if (list != null) {
             for (Sample s : list) {
-                stats[0] = Math.max(stats[0], s.cpu);
-                stats[1] += s.cpu / list.size();
-                stats[2] = Math.max(stats[2], s.memGb);
-                stats[3] += s.memGb / list.size();
+                peak.add(s.cpu, s.memGb);
+                avgCpu += s.cpu / list.size();
+                avgMemGb += s.memGb / list.size();
                 layer = Math.max(layer, s.diskGb);
             }
         }
-        return new ContainerUsageDTO(name, info == null ? "" : info.image, stats, layer,
+        return new ContainerUsageDTO(name, info == null ? "" : info.image, peak.cpu, avgCpu, peak.memGb, avgMemGb, layer,
                 info == null ? 0 : info.imageGb, info == null ? 0 : info.volumeGb);
+    }
+
+    /** The highest CPU (cores) and memory (GB) seen so far. */
+    private static final class Peak {
+        double cpu;
+        double memGb;
+
+        void add(double cpuValue, double memGbValue) {
+            cpu = Math.max(cpu, cpuValue);
+            memGb = Math.max(memGb, memGbValue);
+        }
     }
 }

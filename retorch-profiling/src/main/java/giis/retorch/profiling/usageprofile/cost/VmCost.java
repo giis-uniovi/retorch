@@ -5,7 +5,9 @@
 package giis.retorch.profiling.usageprofile.cost;
 
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
+import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
 import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
+import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
 import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import giis.retorch.profiling.usageprofile.measurement.Load;
 import giis.retorch.profiling.usageprofile.measurement.Slice;
@@ -13,6 +15,7 @@ import giis.retorch.profiling.usageprofile.measurement.Timeline;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -31,7 +34,6 @@ final class VmCost implements IAlternativeCost {
 
     static final String COI = "COI";
     static final String IDLE = "(idle)";
-    static final String OVERSUBSCRIPTION = Phase.OVERSUBSCRIPTION.label();
     private static final int VMS_PER_PROVIDER = 3;
     private static final double SECONDS_PER_MONTH = 30.0 * 86400;
 
@@ -39,17 +41,17 @@ final class VmCost implements IAlternativeCost {
     public List<AlternativeDTO> calculate(CostContext context, List<AlternativeDTO> existing) {
         List<AlternativeDTO> result = new ArrayList<>();
         double provisionedGb = Math.max(1, Math.ceil(context.peakDiskGb));
-        for (String key : providerRegions(context.catalog)) {
-            String[] providerRegion = key.split("\\|");
-            result.addAll(forProviderRegion(context, providerRegion[0], providerRegion[1], provisionedGb));
+        for (List<String> providerRegion : providerRegions(context.catalog)) {
+            result.addAll(forProviderRegion(context, providerRegion.get(0), providerRegion.get(1), provisionedGb));
         }
         return result;
     }
 
-    private static Set<String> providerRegions(PriceCatalog catalog) {
-        Set<String> providerRegions = new LinkedHashSet<>();
+    /** The (provider, region) pairs of the catalog, in order of first appearance. */
+    private static Set<List<String>> providerRegions(PriceCatalog catalog) {
+        Set<List<String>> providerRegions = new LinkedHashSet<>();
         for (PriceCatalog.VmOffer vm : catalog.vms) {
-            providerRegions.add(vm.provider + "|" + vm.region);
+            providerRegions.add(Arrays.asList(vm.provider, vm.region));
         }
         return providerRegions;
     }
@@ -111,20 +113,20 @@ final class VmCost implements IAlternativeCost {
         double diskSecond = disk == null ? 0 : disk.gbMonth * provisionedGb / SECONDS_PER_MONTH;
         for (Slice s : timeline.slices) {
             if (s.coiPhase != null) {
-                acc.add(CostItemDTO.OBJECT_COMPUTE, COI, s.coiPhase, vmSecond);
-                acc.add(CostItemDTO.OBJECT_STORAGE, COI, s.coiPhase, diskSecond);
+                acc.add(CostObject.COMPUTE, COI, s.coiPhase, vmSecond);
+                acc.add(CostObject.STORAGE, COI, s.coiPhase, diskSecond);
             } else {
-                split(acc, CostItemDTO.OBJECT_COMPUTE, s, vmSecond, l -> Math.max(l.cpu / vm.vcpu, l.memGb / vm.memGb));
-                split(acc, CostItemDTO.OBJECT_STORAGE, s, diskSecond, l -> l.diskGb / provisionedGb);
+                split(acc, CostObject.COMPUTE, s, vmSecond, l -> Math.max(l.cpu / vm.vcpu, l.memGb / vm.memGb));
+                split(acc, CostObject.STORAGE, s, diskSecond, l -> l.diskGb / provisionedGb);
             }
         }
-        return new AlternativeDTO(vm.provider + "/" + vm.region + "/" + vm.name, vm.provider, AlternativeDTO.KIND_VM,
+        return new AlternativeDTO(vm.provider + "/" + vm.region + "/" + vm.name, vm.provider, AlternativeKind.VM,
                 vm.name + " (" + CostContext.fmt(vm.vcpu) + " vCPU, " + CostContext.fmt(vm.memGb) + " GB)", vm.region,
                 vm.hourly, acc.items()).withReservations(vm.reservations);
     }
 
     /** Splits {@code cost} between the loads by their share of the capacity; what is not used is oversubscription. */
-    private static void split(CostAccumulator acc, String object, Slice slice, double cost,
+    private static void split(CostAccumulator acc, CostObject object, Slice slice, double cost,
                               ToDoubleFunction<Load> share) {
         double total = 0;
         for (Load l : slice.loads) {
@@ -134,6 +136,6 @@ final class VmCost implements IAlternativeCost {
         for (Load l : slice.loads) {
             acc.add(object, l.tjob, l.phase, cost * share.applyAsDouble(l) / divisor);
         }
-        acc.add(object, IDLE, OVERSUBSCRIPTION, cost * Math.max(0.0, 1.0 - total));
+        acc.add(object, IDLE, Phase.OVERSUBSCRIPTION, cost * Math.max(0.0, 1.0 - total));
     }
 }

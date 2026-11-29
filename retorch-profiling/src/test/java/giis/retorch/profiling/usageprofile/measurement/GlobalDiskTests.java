@@ -4,6 +4,8 @@
  */
 package giis.retorch.profiling.usageprofile.measurement;
 
+import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
+import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import giis.retorch.profiling.usageprofile.cost.CostCalculator;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
@@ -72,7 +74,7 @@ public class GlobalDiskTests {
         Timeline t = timeline(phases("tjoba", 1000) + phases("tjobb", 1000)
                 + container("tjoba", 1000, "x-a", "app:1", 2 * GIB, 0)
                 + container("tjobb", 1000, "x-b", "app:1", 2 * GIB, 0));
-        assertEquals(2.0, t.peak("disk"), 1e-9);
+        assertEquals(2.0, t.peakDiskGb(), 1e-9);
         assertEquals(4.0, perTJobSum(t), 1e-9);
         for (Load l : t.slices.get(15).loads) {
             assertEquals(2.0, l.diskGb, 1e-9); // each TJob still owns its full image
@@ -86,7 +88,7 @@ public class GlobalDiskTests {
                 + container("tjoba", 1000, "x-a", "app:1", 2 * GIB, GIB / 2)
                 + container("tjobb", 1000, "x-b", "app:1", 2 * GIB, GIB / 4)
                 + container("tjobb", 1000, "y-b", "db:1", GIB, 0));
-        assertEquals(2.0 + 0.5 + 0.25 + 1.0, t.peak("disk"), 1e-9);
+        assertEquals(2.0 + 0.5 + 0.25 + 1.0, t.peakDiskGb(), 1e-9);
     }
 
     @Test
@@ -94,7 +96,7 @@ public class GlobalDiskTests {
         Timeline t = timeline(phases("tjoba", 1000) + phases("tjobb", 1000)
                 + container("tjoba", 1000, "x-a", "app:1", 2 * GIB, 0)
                 + container("tjobb", 1000, "x-b", "app:1", 3 * GIB, 0));
-        assertEquals(3.0, t.peak("disk"), 1e-9);
+        assertEquals(3.0, t.peakDiskGb(), 1e-9);
         assertEquals(5.0, perTJobSum(t), 1e-9);
     }
 
@@ -103,8 +105,8 @@ public class GlobalDiskTests {
         Timeline t = timeline(phases("tjoba", 1000) + phases("tjobb", 2000)
                 + container("tjoba", 1000, "x-a", "app:1", 2 * GIB, 0)
                 + container("tjobb", 2000, "x-b", "app:1", 2 * GIB, 0));
-        assertEquals(2.0, t.peak("disk"), 1e-9);
-        assertEquals(t.peak("disk"), perTJobSum(t), 1e-9);
+        assertEquals(2.0, t.peakDiskGb(), 1e-9);
+        assertEquals(t.peakDiskGb(), perTJobSum(t), 1e-9);
     }
 
     @Test
@@ -114,12 +116,12 @@ public class GlobalDiskTests {
                 + container("tjoba", 1000, "node-a", "sel/chrome:4", GIB, 0)
                 + container("tjoba", 1000, "chrome-1", "sel/chrome:4", GIB, 0)
                 + container("tjobb", 1000, "chrome-1", "sel/chrome:4", GIB, 0));
-        assertEquals(1.0, t.peak("disk"), 1e-9);
+        assertEquals(1.0, t.peakDiskGb(), 1e-9);
         // only the shared browser: each TJob keeps the whole image (its own footprint), the global disk counts it once
         Timeline browser = timeline(phases("tjoba", 1000) + phases("tjobb", 1000)
                 + container("tjoba", 1000, "chrome-1", "sel/chrome:4", GIB, 0)
                 + container("tjobb", 1000, "chrome-1", "sel/chrome:4", GIB, 0));
-        assertEquals(1.0, browser.peak("disk"), 1e-9);
+        assertEquals(1.0, browser.peakDiskGb(), 1e-9);
         assertEquals(2.0, perTJobSum(browser), 1e-9);
     }
 
@@ -130,7 +132,7 @@ public class GlobalDiskTests {
                 + container("tjoba", 1000, "s-a", "shared:1", 4 * GIB, 0) + container("tjoba", 1000, "o-a", "own-a", 2 * GIB, 0)
                 + container("tjobb", 1000, "s-b", "shared:1", 4 * GIB, 0) + container("tjobb", 1000, "o-b", "own-b", 2 * GIB, 0)
                 + container("tjobc", 1000, "s-c", "shared:1", 4 * GIB, 0) + container("tjobc", 1000, "o-c", "own-c", 2 * GIB, 0));
-        assertEquals(10.0, t.peak("disk"), 1e-9);
+        assertEquals(10.0, t.peakDiskGb(), 1e-9);
         assertEquals(18.0, perTJobSum(t), 1e-9);
         // 1 USD per GB and second for the volume (30 days * 86400 per GB-month), nothing for the VM
         PriceCatalog catalog = PriceCatalog.builder().addVm(vm("P", "big", 8, 8, 0))
@@ -141,9 +143,9 @@ public class GlobalDiskTests {
         double oversubscription = 0;
         for (CostItemDTO i : alt.items) {
             all += i.cost;
-            if (CostCalculator.STORAGE.equals(i.object)) {
+            if (i.object == CostObject.STORAGE) {
                 storage += i.cost;
-                if (CostCalculator.OVERSUBSCRIPTION.equals(i.phase)) {
+                if (i.phase == Phase.OVERSUBSCRIPTION) {
                     oversubscription += i.cost;
                 }
             }
@@ -164,7 +166,7 @@ public class GlobalDiskTests {
         double volume = 71560 / (double) GIB;
         double perTJob = rabbit + mssql + web + layers + volume;
         assertEquals(3 * perTJob, perTJobSum(t), 1e-9);
-        assertEquals(rabbit + mssql + 3 * (web + layers + volume), t.peak("disk"), 1e-9);
-        assertTrue(t.peak("disk") < perTJobSum(t) * 0.6);
+        assertEquals(rabbit + mssql + 3 * (web + layers + volume), t.peakDiskGb(), 1e-9);
+        assertTrue(t.peakDiskGb() < perTJobSum(t) * 0.6);
     }
 }

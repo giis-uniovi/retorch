@@ -5,6 +5,7 @@
 package giis.retorch.profiling.usageprofile.measurement;
 
 import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
+import giis.retorch.profiling.usageprofile.measurement.UsageData.CoiWindow;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.ContainerInfo;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.Sample;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.Window;
@@ -35,7 +36,7 @@ import java.util.Map;
 final class UsageCsvReader {
 
     /** TJob name the COI lifecycle phases are exported under. */
-    static final String COI_TJOB = "COI";
+    private static final String COI_TJOB = "COI";
     private static final String COL_START = "start";
     private static final String COL_ITEM = "item";
     private static final String COL_IMAGE = "image";
@@ -49,6 +50,7 @@ final class UsageCsvReader {
     private static final double GB = 1024.0 * 1024 * 1024;
     private static final String KIND_PHASE = "phase";
     private static final String KIND_CONTAINER = "container";
+    private static final String KIND_SAMPLE = "sample";
 
     private final UsageData data = new UsageData();
 
@@ -72,15 +74,18 @@ final class UsageCsvReader {
         return reader.data;
     }
 
-    private void addRecord(CSVRecord rec, Map<String, Map<String, double[]>> phases) {
+    private void addRecord(CSVRecord rec, Map<String, Map<String, double[]>> phases) throws IOException {
         String kind = rec.get("kind");
         if (KIND_PHASE.equals(kind)) {
             phases.computeIfAbsent(rec.get(CsvConstants.TJOB_HEADER), k -> new HashMap<>())
                     .put(rec.get(COL_ITEM), new double[]{seconds(rec.get(COL_START)), seconds(rec.get("end"))});
         } else if (KIND_CONTAINER.equals(kind)) {
             addContainer(rec);
-        } else {
+        } else if (KIND_SAMPLE.equals(kind)) {
             addSample(rec);
+        } else {
+            throw new IOException("Unknown row kind '" + kind + "' in record " + rec.getRecordNumber()
+                    + ": expected " + KIND_PHASE + ", " + KIND_SAMPLE + " or " + KIND_CONTAINER);
         }
     }
 
@@ -128,10 +133,8 @@ final class UsageCsvReader {
         String coiSetup = Phase.COI_SETUP.label();
         String coiTeardown = Phase.COI_TEARDOWN.label();
         if (coi != null && coi.containsKey(coiSetup) && coi.containsKey(coiTeardown)) {
-            data.coiSetupStart = coi.get(coiSetup)[0];
-            data.coiSetupEnd = coi.get(coiSetup)[1];
-            data.coiTeardownStart = coi.get(coiTeardown)[0];
-            data.coiTeardownEnd = coi.get(coiTeardown)[1];
+            data.coi = new CoiWindow(coi.get(coiSetup)[0], coi.get(coiSetup)[1], coi.get(coiTeardown)[0],
+                    coi.get(coiTeardown)[1]);
         }
         for (Map.Entry<String, Map<String, double[]>> e : phases.entrySet()) {
             double[] setup = e.getValue().get(Phase.TJOB_SETUP.label());
@@ -140,7 +143,7 @@ final class UsageCsvReader {
             if (setup == null || exec == null || teardown == null) {
                 throw new IOException("Incomplete lifecycle phases for " + e.getKey() + " in " + source);
             }
-            data.windows.add(new Window(e.getKey(), new double[]{setup[0], exec[0], teardown[0], teardown[1]}));
+            data.windows.add(new Window(e.getKey(), setup[0], exec[0], teardown[0], teardown[1]));
         }
         if (data.windows.isEmpty()) {
             throw new IOException("No TJob lifecycle phases found in " + source);

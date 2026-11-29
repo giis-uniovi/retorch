@@ -165,7 +165,7 @@ Reglas para todas las fases:
 - Todo fichero Java nuevo lleva la cabecera GIIS. Solo Java 8: nada de `var`, `List.of` ni records.
 - Sin cambios de comportamiento salvo los que se indican como tales.
 
-### Fase 0: red de seguridad y specs al día
+### Fase 0: red de seguridad y specs al día (HECHA)
 1. **Ficheros de referencia** (patrón `bmk` de tdrules): un test genera, a partir de los fixtures actuales (`usage.csv`,
    `usage-containers.csv`, `usage-browsers.csv`, `real-run.csv` + `executionplan.json` + un catálogo fijo), el JSON embebido
    (`UsageProfileDTO`) y el `PriceCatalog` resultante de las respuestas enlatadas (Azure, AWS, Oracle, IBM). Los guarda en
@@ -192,7 +192,7 @@ Specs: `measurement.md`, `report.md`, `main.md`, `cost.md`, `plan.md` (rutas de 
 
 Specs: `utils.md` se convierte en `shared.md` (y se cambia la fila del README); `measurement.md` (constantes del CSV).
 
-### Fase 2: tipos del dominio
+### Fase 2: tipos del dominio (HECHA)
 - **`Phase` dentro del dominio**: `Load.phase`, `Slice.coiPhase` y `Window.phaseAt` devuelven `Phase`. Solo se pasa a texto al
   crear `CostItemDTO`, o bien `Phase` lleva `@JsonValue label()` y `CostItemDTO.phase` pasa a ser `Phase`; el JSON queda igual
   y la fase 0 lo comprueba. Se borran `fromLabel`, `order()` e `isCoi()` (no se usan).
@@ -207,8 +207,9 @@ Specs: `utils.md` se convierte en `shared.md` (y se cambia la fila del README); 
   `VmCost` agrupa las ofertas con `LinkedHashMap<String, Map<String, List<VmOffer>>>` en lugar de concatenar y partir;
   `CostAccumulator` usa una clave de tres niveles o una clase `ItemKey` con `equals`/`hashCode`.
 - Quitar las constantes reexportadas de §3.1 (los tests pasan a usar los enums).
-- **Cambio de comportamiento (opcional, con test):** `UsageCsvReader` rechaza un `kind` desconocido con `ProfilingException`
-  en lugar de tratarlo como `sample`.
+- **Cambio de comportamiento (hecho, con test):** `UsageCsvReader` rechaza un `kind` desconocido con `IOException` en lugar de
+  tratarlo como `sample` (pasa a `ProfilingException` en la fase 1).
+- **Pendiente de esta fase, para la 3:** `TJobMetrics.toArray()` se conserva hasta que `GraphNodeDTO` deje de recibir `Double[]`.
 
 Specs: `dto-measurement.md`, `dto-cost.md`, `dto-report.md` (`MetaDTO`), `measurement.md`, `cost.md`.
 
@@ -342,7 +343,13 @@ Specs: la sección *Tests* de cada spec tocada.
 
 ---
 
-## 8. Decisiones que dependen del usuario
+## 8. Decisiones del usuario
+
+Resueltas: se rompe la API Java pública (`UsageProfilerToolBox` pasó a `UsageProfileApi`), se usa el prefijo `I` en las
+interfaces (`IPriceProvider`, `IHttpClient`, `IAlternativeCost`, ya aplicado) y se rechazan los `kind` desconocidos del CSV.
+Los nombres de las secciones anteriores sin `I` son los antiguos.
+
+Original:
 
 1. **¿Se puede romper la API Java pública?** El único consumidor conocido es la CLI (el Jenkinsfile descarga
    `retorch-profiling-cli.jar`). El plan da por hecho que sí, igual que se hizo con `generateUsageProfile`. Si no, las fases 5 y

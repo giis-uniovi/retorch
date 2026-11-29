@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.measurement;
 
+import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import org.junit.Test;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,8 +36,8 @@ public class UsageContractFixtureTests {
     public void testUsageFixtureIsReadWithContainersAndCoiPhases() throws Exception {
         ExecutionMeasurements m = ExecutionMeasurements.read(fixture("usage.csv"));
         Timeline timeline = m.toTimeline();
-        assertEquals(ExecutionMeasurements.COI_SETUP, timeline.slices.get(0).coiPhase);
-        assertEquals(ExecutionMeasurements.COI_TEARDOWN, timeline.slices.get(timeline.slices.size() - 1).coiPhase);
+        assertEquals(Phase.COI_SETUP, timeline.slices.get(0).coiPhase);
+        assertEquals(Phase.COI_TEARDOWN, timeline.slices.get(timeline.slices.size() - 1).coiPhase);
         assertEquals(new HashSet<>(Arrays.asList("tjoba", "tjobb")), m.tjobMetrics(timeline).keySet());
         assertFalse(m.containerUsage().get("tjoba").isEmpty());
     }

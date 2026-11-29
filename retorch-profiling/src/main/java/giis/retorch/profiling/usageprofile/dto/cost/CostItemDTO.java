@@ -4,22 +4,19 @@
  */
 package giis.retorch.profiling.usageprofile.dto.cost;
 
+import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
+
 /** The cost of one (cloud object, TJob, lifecycle phase) combination of an {@link AlternativeDTO}. */
 public final class CostItemDTO {
-    public static final String OBJECT_COMPUTE = "compute";
-    public static final String OBJECT_STORAGE = "storage";
-    /** A browser or device rented by the minute. */
-    public static final String OBJECT_BROWSER = "browser";
-
-    /** The cloud object that is billed: {@link #OBJECT_COMPUTE}, {@link #OBJECT_STORAGE} or {@link #OBJECT_BROWSER}. */
-    public final String object;
+    /** The cloud object that is billed. */
+    public final CostObject object;
     /** The TJob charged, or {@code COI} / {@code (idle)} for the cost that belongs to no TJob. */
     public final String tjob;
     /** The lifecycle phase charged, or {@code oversubscription} for the capacity paid but not used. */
-    public final String phase;
+    public final Phase phase;
     public final double cost;
 
-    public CostItemDTO(String object, String tjob, String phase, double cost) {
+    public CostItemDTO(CostObject object, String tjob, Phase phase, double cost) {
         this.object = object;
         this.tjob = tjob;
         this.phase = phase;

@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.measurement;
 
+import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,11 +14,11 @@ import java.util.List;
  * (GB): layers and volumes of every TJob plus each distinct image once, however many TJobs use it. Immutable.
  */
 public final class Slice {
-    public final String coiPhase;
+    public final Phase coiPhase;
     public final List<Load> loads;
     public final double globalDiskGb;
 
-    Slice(String coiPhase, List<Load> loads, double globalDiskGb) {
+    Slice(Phase coiPhase, List<Load> loads, double globalDiskGb) {
         this.globalDiskGb = globalDiskGb;
         this.coiPhase = coiPhase;
         this.loads = Collections.unmodifiableList(new ArrayList<>(loads));

@@ -4,10 +4,10 @@
  */
 package giis.retorch.profiling.usageprofile.dto.report;
 
-import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
-import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
+import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
+import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
 import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -25,10 +25,16 @@ public final class MetaDTO {
 
     private MetaDTO() {
         this.phases = Phase.labels();
-        this.kinds = Collections.unmodifiableList(Arrays.asList(AlternativeDTO.KIND_VM, AlternativeDTO.KIND_CONTAINER,
-                AlternativeDTO.KIND_BROWSER_SERVICE));
-        this.objects = Collections.unmodifiableList(Arrays.asList(CostItemDTO.OBJECT_COMPUTE, CostItemDTO.OBJECT_STORAGE,
-                CostItemDTO.OBJECT_BROWSER));
+        List<String> kindNames = new ArrayList<>();
+        for (AlternativeKind k : AlternativeKind.values()) {
+            kindNames.add(k.name());
+        }
+        List<String> objectLabels = new ArrayList<>();
+        for (CostObject o : CostObject.values()) {
+            objectLabels.add(o.label());
+        }
+        this.kinds = Collections.unmodifiableList(kindNames);
+        this.objects = Collections.unmodifiableList(objectLabels);
     }
 
     /** The only vocabulary there is. */

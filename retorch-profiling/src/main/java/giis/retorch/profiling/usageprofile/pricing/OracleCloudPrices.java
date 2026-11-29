@@ -42,6 +42,16 @@ public final class OracleCloudPrices extends AbstractPriceProvider {
     /** GB per OCPU of the general purpose and of the memory optimised variants. */
     static final int[] GB_PER_OCPU = {8, 16};
 
+    /** The OCPU-hour and GB-hour prices of a flexible compute family; NaN while one of them is unknown. */
+    private static final class FamilyPrice {
+        double ocpuHour = Double.NaN;
+        double gbHour = Double.NaN;
+
+        boolean isComplete() {
+            return !Double.isNaN(ocpuHour) && !Double.isNaN(gbHour);
+        }
+    }
+
     public OracleCloudPrices(IHttpClient http) {
         super(http, "oracle", PROVIDER, PROVIDER);
     }
@@ -57,7 +67,7 @@ public final class OracleCloudPrices extends AbstractPriceProvider {
     }
 
     void parse(JsonNode root, String region, PriceCatalog.Builder out) throws IOException {
-        Map<String, double[]> families = new LinkedHashMap<>(); // family -> {ocpuPrice, gbPrice}, NaN if unknown
+        Map<String, FamilyPrice> families = new LinkedHashMap<>(); // family -> its OCPU and GB prices, NaN if unknown
         double block = Double.NaN;
         for (JsonNode item : root.path("items")) {
             String name = item.path("displayName").asText("").replaceAll("\\s+", " ").trim();
@@ -77,7 +87,7 @@ public final class OracleCloudPrices extends AbstractPriceProvider {
     }
 
     /** Records the OCPU or memory price of a flexible compute family; any other item is ignored. */
-    private static void addComputeItem(Map<String, double[]> families, JsonNode item, String name, double price) {
+    private static void addComputeItem(Map<String, FamilyPrice> families, JsonNode item, String name, double price) {
         Matcher m = COMPUTE_ITEM.matcher(name);
         if (!m.matches() || !VM_CATEGORY.equals(item.path("serviceCategory").asText()) || Double.isNaN(price)) {
             return;
@@ -86,14 +96,19 @@ public final class OracleCloudPrices extends AbstractPriceProvider {
         boolean ocpu = "OCPU".equals(m.group(2));
         boolean metricMatches = ocpu ? OCPU_METRIC.equals(metric) : MEMORY_METRIC.matcher(metric).matches();
         if (metricMatches) {
-            families.computeIfAbsent(m.group(1), f -> new double[]{Double.NaN, Double.NaN})[ocpu ? 0 : 1] = price;
+            FamilyPrice family = families.computeIfAbsent(m.group(1), f -> new FamilyPrice());
+            if (ocpu) {
+                family.ocpuHour = price;
+            } else {
+                family.gbHour = price;
+            }
         }
     }
 
-    private void addShapes(Map<String, double[]> families, String region, PriceCatalog.Builder out) throws IOException {
-        Map<String, double[]> complete = new LinkedHashMap<>();
-        for (Map.Entry<String, double[]> f : families.entrySet()) {
-            if (!Double.isNaN(f.getValue()[0]) && !Double.isNaN(f.getValue()[1])) {
+    private void addShapes(Map<String, FamilyPrice> families, String region, PriceCatalog.Builder out) throws IOException {
+        Map<String, FamilyPrice> complete = new LinkedHashMap<>();
+        for (Map.Entry<String, FamilyPrice> f : families.entrySet()) {
+            if (f.getValue().isComplete()) {
                 complete.put(f.getKey(), f.getValue());
             }
         }
@@ -105,8 +120,8 @@ public final class OracleCloudPrices extends AbstractPriceProvider {
             for (int ocpus : OCPUS) {
                 String best = null;
                 double bestPrice = Double.MAX_VALUE;
-                for (Map.Entry<String, double[]> f : complete.entrySet()) {
-                    double hourly = ocpus * f.getValue()[0] + ocpus * gbPerOcpu * f.getValue()[1];
+                for (Map.Entry<String, FamilyPrice> f : complete.entrySet()) {
+                    double hourly = ocpus * f.getValue().ocpuHour + ocpus * gbPerOcpu * f.getValue().gbHour;
                     if (hourly < bestPrice) {
                         bestPrice = hourly;
                         best = f.getKey();

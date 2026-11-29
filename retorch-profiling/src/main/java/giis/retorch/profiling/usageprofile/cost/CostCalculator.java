@@ -5,9 +5,7 @@
 package giis.retorch.profiling.usageprofile.cost;
 
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
-import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
-import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 
@@ -38,13 +36,6 @@ import java.util.Set;
  * </ul>
  */
 public class CostCalculator {
-
-    public static final String COMPUTE = CostItemDTO.OBJECT_COMPUTE;
-    public static final String STORAGE = CostItemDTO.OBJECT_STORAGE;
-    public static final String BROWSER = CostItemDTO.OBJECT_BROWSER;
-    public static final String COI = VmCost.COI;
-    public static final String IDLE = VmCost.IDLE;
-    public static final String OVERSUBSCRIPTION = Phase.OVERSUBSCRIPTION.label();
 
     private static final Comparator<AlternativeDTO> BY_TOTAL = Comparator.comparingDouble((AlternativeDTO a) -> a.total);
     private final IAlternativeCost vms = new VmCost();

@@ -28,7 +28,7 @@ import java.util.Map;
 final class TimelineBuilder {
 
     private final UsageData data;
-    private final Map<String, int[]> cursors = new HashMap<>(); // "tjob|container" -> index of the last used sample
+    private final Map<String, Map<String, int[]>> cursors = new HashMap<>(); // tjob -> container -> index of the last used sample
 
     private TimelineBuilder(UsageData data) {
         this.data = data;
@@ -39,9 +39,8 @@ final class TimelineBuilder {
     }
 
     private Timeline build() {
-        double[] range = timeRange();
-        double start = range[0];
-        int n = (int) Math.ceil(range[1] - start) + 1;
+        double start = startSec();
+        int n = (int) Math.ceil(endSec() - start) + 1;
         List<Slice> slices = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             slices.add(sliceAt(start + i));
@@ -49,19 +48,22 @@ final class TimelineBuilder {
         return new Timeline(start, slices);
     }
 
-    /** First and last second covered by the TJob windows and the COI lifecycle. */
-    private double[] timeRange() {
+    /** First second covered by the TJob windows and the COI lifecycle. */
+    private double startSec() {
         double start = Double.POSITIVE_INFINITY;
+        for (Window w : data.windows) {
+            start = Math.min(start, w.setupStart);
+        }
+        return data.coi == null ? start : Math.min(start, data.coi.setupStart);
+    }
+
+    /** Last second covered by the TJob windows and the COI lifecycle. */
+    private double endSec() {
         double end = Double.NEGATIVE_INFINITY;
         for (Window w : data.windows) {
-            start = Math.min(start, w.bounds[0]);
-            end = Math.max(end, w.bounds[3]);
+            end = Math.max(end, w.teardownEnd);
         }
-        if (data.hasCoi()) {
-            start = Math.min(start, data.coiSetupStart);
-            end = Math.max(end, data.coiTeardownEnd);
-        }
-        return new double[]{start, end};
+        return data.coi == null ? end : Math.max(end, data.coi.teardownEnd);
     }
 
     private Slice sliceAt(double t) {
@@ -88,19 +90,12 @@ final class TimelineBuilder {
         for (double gb : images.values()) {
             globalDiskGb += gb;
         }
-        return new Slice(coiPhaseAt(t), loads, globalDiskGb);
-    }
-
-    private String coiPhaseAt(double t) {
-        if (t >= data.coiSetupStart && t < data.coiSetupEnd) {
-            return Phase.COI_SETUP.label();
-        }
-        return t >= data.coiTeardownStart && t <= data.coiTeardownEnd ? Phase.COI_TEARDOWN.label() : null;
+        return new Slice(data.coi == null ? null : data.coi.phaseAt(t), loads, globalDiskGb);
     }
 
     /** The resources used by a TJob at second {@code t}, or null if it is not running or has no samples. */
     private Load loadAt(Window w, double t, Map<String, Double> images, List<ImageUse> uses) {
-        String phase = w.phaseAt(t);
+        Phase phase = w.phaseAt(t);
         Map<String, List<Sample>> byContainer = data.samples.getOrDefault(w.tjob, Collections.emptyMap());
         Map<String, ContainerInfo> infos = data.containerInfo.getOrDefault(w.tjob, Collections.emptyMap());
         if (phase == null || (byContainer.isEmpty() && infos.isEmpty())) {
@@ -110,7 +105,7 @@ final class TimelineBuilder {
         double memGb = 0;
         double diskGb = 0;
         for (Map.Entry<String, List<Sample>> e : byContainer.entrySet()) {
-            Sample s = latestSample(w.tjob + "|" + e.getKey(), e.getValue(), t);
+            Sample s = latestSample(w.tjob, e.getKey(), e.getValue(), t);
             if (s != null) {
                 cpu += s.cpu;
                 memGb += s.memGb;
@@ -152,8 +147,8 @@ final class TimelineBuilder {
         return gb;
     }
 
-    private Sample latestSample(String key, List<Sample> list, double t) {
-        int[] cur = cursors.computeIfAbsent(key, k -> new int[]{-1});
+    private Sample latestSample(String tjob, String container, List<Sample> list, double t) {
+        int[] cur = cursors.computeIfAbsent(tjob, k -> new HashMap<>()).computeIfAbsent(container, k -> new int[]{-1});
         while (cur[0] + 1 < list.size() && list.get(cur[0] + 1).sec <= t) {
             cur[0]++;
         }

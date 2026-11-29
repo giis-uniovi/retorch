@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -34,14 +35,26 @@ public final class AzurePrices extends AbstractPriceProvider {
     private static final String VM_SERVICE = "serviceName eq 'Virtual Machines' and ";
     private static final String HOUR = "1 Hour";
 
-    /** name, vCPU, GB. */
-    private static final Object[][] VM_SIZES = {
-            {"Standard_B2s", 2, 4}, {"Standard_B2ms", 2, 8}, {"Standard_B4ms", 4, 16},
-            {"Standard_D2s_v5", 2, 8}, {"Standard_D4s_v5", 4, 16}, {"Standard_D8s_v5", 8, 32},
-            {"Standard_D16s_v5", 16, 64}, {"Standard_D32s_v5", 32, 128},
-            {"Standard_E2s_v5", 2, 16}, {"Standard_E4s_v5", 4, 32}, {"Standard_E8s_v5", 8, 64},
-            {"Standard_F2s_v2", 2, 4}, {"Standard_F4s_v2", 4, 8}, {"Standard_F8s_v2", 8, 16},
-            {"Standard_F16s_v2", 16, 32}};
+    /** The VM sizes considered (the API gives no vCPU/RAM). */
+    private static final List<VmSize> VM_SIZES = Arrays.asList(
+            new VmSize("Standard_B2s", 2, 4), new VmSize("Standard_B2ms", 2, 8), new VmSize("Standard_B4ms", 4, 16),
+            new VmSize("Standard_D2s_v5", 2, 8), new VmSize("Standard_D4s_v5", 4, 16), new VmSize("Standard_D8s_v5", 8, 32),
+            new VmSize("Standard_D16s_v5", 16, 64), new VmSize("Standard_D32s_v5", 32, 128), new VmSize("Standard_E2s_v5", 2, 16),
+            new VmSize("Standard_E4s_v5", 4, 32), new VmSize("Standard_E8s_v5", 8, 64), new VmSize("Standard_F2s_v2", 2, 4),
+            new VmSize("Standard_F4s_v2", 4, 8), new VmSize("Standard_F8s_v2", 8, 16), new VmSize("Standard_F16s_v2", 16, 32));
+
+    /** A VM size of the fixed list. */
+    private static final class VmSize {
+        final String name;
+        final int vcpu;
+        final int memGb;
+
+        VmSize(String name, int vcpu, int memGb) {
+            this.name = name;
+            this.vcpu = vcpu;
+            this.memGb = memGb;
+        }
+    }
 
     public AzurePrices(IHttpClient http) {
         super(http, "azure", PROVIDER, PROVIDER);
@@ -50,8 +63,8 @@ public final class AzurePrices extends AbstractPriceProvider {
     @Override
     protected void collect(String region, PriceCatalog.Builder catalog) throws IOException {
         List<String> filters = new ArrayList<>();
-        for (Object[] size : VM_SIZES) {
-            filters.add("armSkuName eq '" + size[0] + "'");
+        for (VmSize size : VM_SIZES) {
+            filters.add("armSkuName eq '" + size.name + "'");
         }
         String names = String.join(" or ", filters);
         String regionFilter = "armRegionName eq '" + region + "' and ";
@@ -75,9 +88,9 @@ public final class AzurePrices extends AbstractPriceProvider {
     }
 
     void parseVms(JsonNode[] items, String region, PriceCatalog.Builder out) {
-        Map<String, double[]> sizes = new HashMap<>();
-        for (Object[] s : VM_SIZES) {
-            sizes.put((String) s[0], new double[]{(Integer) s[1], (Integer) s[2]});
+        Map<String, VmSize> sizes = new HashMap<>();
+        for (VmSize size : VM_SIZES) {
+            sizes.put(size.name, size);
         }
         Map<String, Double> bestPrice = new LinkedHashMap<>();
         for (JsonNode item : items) {
@@ -93,8 +106,8 @@ public final class AzurePrices extends AbstractPriceProvider {
             }
         }
         for (Map.Entry<String, Double> e : bestPrice.entrySet()) {
-            double[] size = sizes.get(e.getKey());
-            out.addVm(vm(region, e.getKey(), size[0], size[1], e.getValue()));
+            VmSize size = sizes.get(e.getKey());
+            out.addVm(vm(region, e.getKey(), size.vcpu, size.memGb, e.getValue()));
         }
     }
 

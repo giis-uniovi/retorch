@@ -4,6 +4,9 @@
  */
 package giis.retorch.profiling.usageprofile.cost;
 
+import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
+import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
+import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
@@ -43,13 +46,13 @@ public class CostCalculatorTests {
         double coiCompute = 0;
         double idleCompute = 0;
         for (CostItemDTO i : small.items) {
-            if (CostCalculator.COMPUTE.equals(i.object) && CostCalculator.COI.equals(i.tjob)) coiCompute += i.cost;
-            if (CostCalculator.COMPUTE.equals(i.object) && CostCalculator.OVERSUBSCRIPTION.equals(i.phase)) idleCompute += i.cost;
+            if (i.object == CostObject.COMPUTE && VmCost.COI.equals(i.tjob)) coiCompute += i.cost;
+            if (i.object == CostObject.COMPUTE && i.phase == Phase.OVERSUBSCRIPTION) idleCompute += i.cost;
         }
         assertEquals(21 * 1.8 / 3600.0, coiCompute, 1e-9); // 10 s of COI set-up and 11 s of COI tear-down
         assertTrue(idleCompute > 0);
-        assertTrue(hasItem(small, "compute", "tjoba", "tjob-testexec"));
-        assertTrue(hasItem(small, "storage", "tjoba", "tjob-testexec"));
+        assertTrue(hasItem(small, CostObject.COMPUTE, "tjoba", Phase.TJOB_TESTEXEC));
+        assertTrue(hasItem(small, CostObject.STORAGE, "tjoba", Phase.TJOB_TESTEXEC));
     }
 
     @Test
@@ -68,8 +71,8 @@ public class CostCalculatorTests {
         }
         assertEquals(cpuSeconds, alt.total, 1e-6);
         for (CostItemDTO i : alt.items) {
-            assertFalse(CostCalculator.OVERSUBSCRIPTION.equals(i.phase));
-            assertFalse(CostCalculator.COI.equals(i.tjob));
+            assertFalse(i.phase == Phase.OVERSUBSCRIPTION);
+            assertFalse(VmCost.COI.equals(i.tjob));
         }
     }
 
@@ -91,7 +94,7 @@ public class CostCalculatorTests {
         CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, set("TJOBA"));
         AlternativeDTO service = null;
         for (AlternativeDTO a : report.alternatives) {
-            if (AlternativeDTO.KIND_BROWSER_SERVICE.equals(a.kind)) {
+            if (a.kind == AlternativeKind.BROWSER_SERVICE) {
                 service = a;
             }
         }
@@ -100,9 +103,9 @@ public class CostCalculatorTests {
         assertTrue(service.label.startsWith("Chrome + "));
         double browser = 0;
         for (CostItemDTO item : service.items) {
-            if ("browser".equals(item.object)) {
+            if (item.object == CostObject.BROWSER) {
                 assertEquals("tjoba", item.tjob);
-                assertEquals("tjob-testexec", item.phase);
+                assertEquals(Phase.TJOB_TESTEXEC, item.phase);
                 browser += item.cost;
             }
         }

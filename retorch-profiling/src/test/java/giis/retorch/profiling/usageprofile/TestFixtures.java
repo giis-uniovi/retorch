@@ -4,6 +4,8 @@
  */
 package giis.retorch.profiling.usageprofile;
 
+import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
+import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -67,9 +69,9 @@ public final class TestFixtures {
                 .addStorage(new PriceCatalog.StorageRate("P", "r1", "ssd", 0.1));
     }
 
-    public static boolean hasItem(AlternativeDTO alt, String object, String tjob, String phase) {
+    public static boolean hasItem(AlternativeDTO alt, CostObject object, String tjob, Phase phase) {
         for (CostItemDTO i : alt.items) {
-            if (object.equals(i.object) && tjob.equals(i.tjob) && phase.equals(i.phase)) return true;
+            if (object == i.object && tjob.equals(i.tjob) && phase == i.phase) return true;
         }
         return false;
     }

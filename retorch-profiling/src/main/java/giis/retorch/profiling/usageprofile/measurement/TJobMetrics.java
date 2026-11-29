@@ -14,11 +14,11 @@ public final class TJobMetrics {
     public final Double peakCpu;
     public final Double peakMemGb;
 
-    TJobMetrics(double[] bounds, double timelineStart, Double peakCpu, Double peakMemGb) {
-        this.startSec = bounds[0] - timelineStart;
-        this.setupSec = bounds[1] - bounds[0];
-        this.execSec = bounds[2] - bounds[1];
-        this.teardownSec = bounds[3] - bounds[2];
+    TJobMetrics(double startSec, double setupSec, double execSec, double teardownSec, Double peakCpu, Double peakMemGb) {
+        this.startSec = startSec;
+        this.setupSec = setupSec;
+        this.execSec = execSec;
+        this.teardownSec = teardownSec;
         this.peakCpu = peakCpu;
         this.peakMemGb = peakMemGb;
     }

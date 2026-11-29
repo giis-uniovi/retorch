@@ -23,14 +23,14 @@ public final class ContainerUsageDTO {
     /** {@code layerGb + imageGb + volumeGb}. */
     public final double storageGb;
 
-    /** @param cpuMem values in the order peak CPU, average CPU, peak memory, average memory */
-    public ContainerUsageDTO(String name, String image, double[] cpuMem, double layerGb, double imageGb, double volumeGb) {
+    public ContainerUsageDTO(String name, String image, double peakCpu, double avgCpu, double peakMemGb, double avgMemGb,
+                             double layerGb, double imageGb, double volumeGb) {
         this.name = name;
         this.image = image;
-        this.peakCpu = cpuMem[0];
-        this.avgCpu = cpuMem[1];
-        this.peakMemGb = cpuMem[2];
-        this.avgMemGb = cpuMem[3];
+        this.peakCpu = peakCpu;
+        this.avgCpu = avgCpu;
+        this.peakMemGb = peakMemGb;
+        this.avgMemGb = avgMemGb;
         this.layerGb = layerGb;
         this.imageGb = imageGb;
         this.volumeGb = volumeGb;

@@ -27,9 +27,9 @@ final class CostContext {
         this.timeline = timeline;
         this.catalog = catalog;
         this.browserTjobs = browserTjobs;
-        this.peakCpu = timeline.peak("cpu");
-        this.peakMemGb = timeline.peak("mem");
-        this.peakDiskGb = timeline.peak("disk");
+        this.peakCpu = timeline.peakCpu();
+        this.peakMemGb = timeline.peakMemGb();
+        this.peakDiskGb = timeline.peakDiskGb();
         this.warnings = new ArrayList<>(catalog.warnings);
     }
 

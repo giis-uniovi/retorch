@@ -6,7 +6,6 @@ package giis.retorch.profiling.usageprofile.measurement;
 
 
 import giis.retorch.profiling.usageprofile.dto.measurement.ContainerUsageDTO;
-import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -19,11 +18,6 @@ import java.util.Map;
  * {@link Timeline}, {@link Slice}, {@link Load} and {@link TJobMetrics}.
  */
 public final class ExecutionMeasurements {
-
-    public static final String COI_SETUP = Phase.COI_SETUP.label();
-    public static final String COI_TEARDOWN = Phase.COI_TEARDOWN.label();
-    /** TJob name the COI lifecycle phases are exported under. */
-    public static final String COI_TJOB = UsageCsvReader.COI_TJOB;
 
     private final UsageData data;
 

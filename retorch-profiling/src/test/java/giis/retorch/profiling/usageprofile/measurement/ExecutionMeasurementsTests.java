@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.measurement;
 
+import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import giis.retorch.profiling.usageprofile.dto.measurement.ContainerUsageDTO;
 import org.junit.Rule;
 import org.junit.Test;
@@ -32,15 +33,15 @@ public class ExecutionMeasurementsTests {
     public void testTimelineJoinsPhasesAndResources() throws IOException {
         Timeline t = timeline();
         assertEquals(81, t.slices.size());
-        assertEquals(ExecutionMeasurements.COI_SETUP, t.slices.get(0).coiPhase);
+        assertEquals(Phase.COI_SETUP, t.slices.get(0).coiPhase);
         assertEquals(null, t.slices.get(30).coiPhase);
-        assertEquals(ExecutionMeasurements.COI_TEARDOWN, t.slices.get(75).coiPhase);
-        assertEquals(1.5, t.peak("cpu"), 1e-9);
-        assertEquals(1.5, t.peak("mem"), 1e-9);
-        assertEquals(1.0, t.peak("disk"), 1e-9);
+        assertEquals(Phase.COI_TEARDOWN, t.slices.get(75).coiPhase);
+        assertEquals(1.5, t.peakCpu(), 1e-9);
+        assertEquals(1.5, t.peakMemGb(), 1e-9);
+        assertEquals(1.0, t.peakDiskGb(), 1e-9);
         // at second 25 both TJobs run their test execution
         assertEquals(2, t.slices.get(25).loads.size());
-        assertEquals("tjob-testexec", t.slices.get(25).loads.get(0).phase);
+        assertEquals(Phase.TJOB_TESTEXEC, t.slices.get(25).loads.get(0).phase);
     }
 
     @Test
@@ -48,8 +49,8 @@ public class ExecutionMeasurementsTests {
         Timeline t = ExecutionMeasurements.read(Paths.get(DATA + "real-run.csv")).toTimeline();
         // 10 TJobs measured by the pipeline; the execution lasts from the COI set-up to the COI tear-down (316 s)
         assertEquals(317, t.slices.size());
-        assertTrue(t.peak("cpu") > 1.0);
-        assertTrue(t.peak("mem") > 0.1);
+        assertTrue(t.peakCpu() > 1.0);
+        assertTrue(t.peakMemGb() > 0.1);
         java.util.Set<String> tjobs = new java.util.HashSet<>();
         for (Slice s : t.slices) {
             for (Load l : s.loads) tjobs.add(l.tjob);
@@ -63,6 +64,20 @@ public class ExecutionMeasurementsTests {
         Files.write(file, ("kind;tjobname;stage;item;start;end;cpu_percent;mem_bytes;disk_bytes\n"
                 + "phase;tjoba;0;tjob-setup;1700000010;1700000020;;;\n").getBytes(StandardCharsets.UTF_8));
         ExecutionMeasurements.read(file);
+    }
+
+    @Test
+    public void testUnknownRowKindIsRejected() throws IOException {
+        Path file = tmp.newFile("unknown-kind.csv").toPath();
+        Files.write(file, ("kind;tjobname;stage;item;start;end;cpu_percent;mem_bytes;disk_bytes\n"
+                + "phase;tjoba;0;tjob-setup;1700000010;1700000020;;;\n"
+                + "sampel;tjoba;0;web-1;1700000015;;50;1024;1024\n").getBytes(StandardCharsets.UTF_8));
+        try {
+            ExecutionMeasurements.read(file);
+            org.junit.Assert.fail("An unknown row kind must be rejected");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("Unknown row kind 'sampel'"));
+        }
     }
 
     @Test
@@ -89,9 +104,9 @@ public class ExecutionMeasurementsTests {
         // second 12: tjoba = web layer 0.25 + app:1 image 1; tjobb = redis:7 image 2
         assertEquals(3.25, t.slices.get(12).loads.get(0).diskGb + t.slices.get(12).loads.get(1).diskGb, 1e-9);
         // second 22: db-1 appears (shares app:1, adds a 0.5 GB volume); web layer 0.5 -> tjoba = 0.5 + 0.5 + 1; tjobb = 2
-        assertEquals(4.0, t.peak("disk"), 1e-9);
-        assertEquals(4.0, t.peak("cpu"), 1e-9); // second 32: tjoba 2 + 1.5, tjobb 0.5 (not affected by storage)
-        assertEquals(1.0, ExecutionMeasurements.read(Paths.get(DATA + "usage.csv")).toTimeline().peak("disk"), 1e-9);
+        assertEquals(4.0, t.peakDiskGb(), 1e-9);
+        assertEquals(4.0, t.peakCpu(), 1e-9); // second 32: tjoba 2 + 1.5, tjobb 0.5 (not affected by storage)
+        assertEquals(1.0, ExecutionMeasurements.read(Paths.get(DATA + "usage.csv")).toTimeline().peakDiskGb(), 1e-9);
     }
 
     @Test
@@ -143,7 +158,7 @@ public class ExecutionMeasurementsTests {
             }
         }
         // global peak disk: layers 0.25 + 2 x 0.09765625, plus the distinct images once: app 1 + node-chrome 1 + video 0.5
-        assertEquals(2.9453125, m.toTimeline().peak("disk"), 1e-9);
+        assertEquals(2.9453125, m.toTimeline().peakDiskGb(), 1e-9);
     }
 
     private static java.util.Set<String> names(List<ContainerUsageDTO> list) {

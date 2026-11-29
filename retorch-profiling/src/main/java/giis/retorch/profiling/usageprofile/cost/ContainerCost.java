@@ -5,7 +5,8 @@
 package giis.retorch.profiling.usageprofile.cost;
 
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
-import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
+import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
+import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
 import giis.retorch.profiling.usageprofile.measurement.Load;
 import giis.retorch.profiling.usageprofile.measurement.Slice;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
@@ -33,11 +34,11 @@ final class ContainerCost implements IAlternativeCost {
         CostAccumulator acc = new CostAccumulator();
         for (Slice s : timeline.slices) {
             for (Load l : s.loads) {
-                acc.add(CostItemDTO.OBJECT_COMPUTE, l.tjob, l.phase,
+                acc.add(CostObject.COMPUTE, l.tjob, l.phase,
                         (l.cpu * rate.vcpuHour + l.memGb * rate.gbHour) / 3600.0);
             }
         }
         return new AlternativeDTO(rate.provider + "/" + rate.region + "/" + rate.service, rate.provider,
-                AlternativeDTO.KIND_CONTAINER, rate.service, rate.region, 0, acc.items());
+                AlternativeKind.CONTAINER, rate.service, rate.region, 0, acc.items());
     }
 }

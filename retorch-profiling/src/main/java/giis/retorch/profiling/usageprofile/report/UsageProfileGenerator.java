@@ -138,7 +138,7 @@ public class UsageProfileGenerator {
     private static Set<String> valuesOf(CostReportDTO report, boolean kinds) {
         Set<String> values = new TreeSet<>();
         for (AlternativeDTO alternative : report.alternatives) {
-            values.add(kinds ? alternative.kind : alternative.provider);
+            values.add(kinds ? alternative.kind.name() : alternative.provider);
         }
         return values;
     }

@@ -10,15 +10,10 @@ import java.util.List;
 
 /** One deployment alternative (a VM or a managed container service) and how its cost splits. Immutable. */
 public final class AlternativeDTO {
-    public static final String KIND_VM = "VM";
-    public static final String KIND_CONTAINER = "CONTAINER";
-    /** The SUT runs on the cheapest compute alternative and the browsers are rented by the minute. */
-    public static final String KIND_BROWSER_SERVICE = "BROWSER_SERVICE";
 
     public final String id;
     public final String provider;
-    /** {@link #KIND_VM}, {@link #KIND_CONTAINER} or {@link #KIND_BROWSER_SERVICE}. */
-    public final String kind;
+    public final AlternativeKind kind;
     public final String label;
     public final String region;
     /** Price per hour of a VM; 0 for pay-per-use services. */
@@ -29,7 +24,7 @@ public final class AlternativeDTO {
     /** Reservations of the VM (1 and 3 years); empty for container services and VMs without data. */
     public final List<ReservationOptionDTO> reservations;
 
-    public AlternativeDTO(String id, String provider, String kind, String label, String region, double hourlyPrice,
+    public AlternativeDTO(String id, String provider, AlternativeKind kind, String label, String region, double hourlyPrice,
                        List<CostItemDTO> items) {
         this.id = id;
         this.provider = provider;
