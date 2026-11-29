@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
+import static giis.retorch.profiling.Base.MAPPER;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import giis.retorch.profiling.usageprofile.dto.plan.ExecutionGraphDTO;
@@ -12,13 +13,11 @@ import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.cost.CostCalculator;
 import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
-import giis.retorch.profiling.usageprofile.plan.PlanNode;
 import giis.retorch.profiling.usageprofile.report.UsageProfileGenerator;
 import org.junit.Test;
 
@@ -114,7 +113,6 @@ public class UsageProfilePageTests {
     // ---- translations: one JSON per language, the same keys as English ----
 
     private static final String I18N_DIR = "src/main/resources/usageprofile/i18n/";
-    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static JsonNode translations(String language) throws IOException {
         return MAPPER.readTree(Files.readAllBytes(Paths.get(I18N_DIR + language + ".json")));

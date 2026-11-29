@@ -33,7 +33,7 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 
-import static giis.retorch.profiling.usageprofile.TestFixtures.*;
+import static giis.retorch.profiling.Base.*;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -149,9 +149,9 @@ public class UsageProfileGeneratorTests {
 
     @Test
     public void testJsonGraphIsPresentAsNullOrAsNodes() throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage.csv"));
+        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv"));
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(
-                ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
+                ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
         JsonNode withGraph = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())));
@@ -167,7 +167,7 @@ public class UsageProfileGeneratorTests {
     @Test
     public void testJsonGraphNodeCarriesTheContainers() throws IOException {
         ExecutionMeasurements m = containers();
-        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")),
+        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")),
                 m.tjobMetrics(m.toTimeline()), m.containerUsage());
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
@@ -186,9 +186,9 @@ public class UsageProfileGeneratorTests {
     @Test
     public void testAssembledPageHasNoPlaceholdersAndInlinesEverything() throws IOException {
         String out = new File(tmp.getRoot(), "page/usageprofile.html").getPath();
-        new UsageProfileApi("MyPlan", DATA + "usage.csv").setPrices(smallCatalog()).setExecutionPlan(DATA + "executionplan.json").generate(out);
+        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setExecutionPlan(TEST_PATH_INPUT + "executionplan.json").generate(out);
         String content = html(Paths.get(out));
-        for (String placeholder : new String[]{"/*CSS*/", "/*DATA*/", "/*ECHARTS*/", "/*APP*/", "/*I18N*/", "/*ICONS*/", "<!--HEADER_LOGO_SVG-->",
+        for (String placeholder : new String[]{"/*CSS*/", "/*TEST_PATH_INPUT*/", "/*ECHARTS*/", "/*APP*/", "/*I18N*/", "/*ICONS*/", "<!--HEADER_LOGO_SVG-->",
                 "<!--FOOTER_SVG-->"}) {
             assertFalse(placeholder, content.contains(placeholder));
         }
@@ -214,7 +214,7 @@ public class UsageProfileGeneratorTests {
     @Test
     public void testMissingPlanFileMeansNoGraph() throws IOException {
         String out = new File(tmp.getRoot(), "nograph/usageprofile.html").getPath();
-        new UsageProfileApi("MyPlan", DATA + "usage.csv").setPrices(smallCatalog()).setExecutionPlan("no-such-file.json").generate(out);
+        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setExecutionPlan("no-such-file.json").generate(out);
         assertTrue(embeddedJson(html(Paths.get(out))).get("graph").isNull());
     }
 
@@ -223,13 +223,13 @@ public class UsageProfileGeneratorTests {
         PriceCatalog catalog = PriceCatalog.builder().fetchedAt(1700000000000L).addVm(vm("P", "big", 4, 8, 3.6)).build();
         String out = new File(tmp.getRoot(), "out/usageprofile.html").getPath();
 
-        new UsageProfileApi("MyPlan", DATA + "usage.csv").setPrices(catalog).generate(out);
+        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(catalog).generate(out);
 
         Path html = Paths.get(out);
         assertTrue(Files.exists(html));
         String content = new String(Files.readAllBytes(html), StandardCharsets.UTF_8);
         assertNotNull(content);
-        assertFalse(content.contains("/*DATA*/"));
+        assertFalse(content.contains("/*TEST_PATH_INPUT*/"));
         assertFalse(content.contains("/*ECHARTS*/"));
         assertTrue(content.contains("\"plan\":\"MyPlan\""));
         assertTrue(content.contains("Licensed to the Apache Software Foundation"));
@@ -246,7 +246,7 @@ public class UsageProfileGeneratorTests {
         File outDir = new File(tmp.getRoot(), "single");
         String out = new File(outDir, "usageprofile.html").getPath();
 
-        new UsageProfileApi("MyPlan", DATA + "usage.csv").setPrices(catalog).setExecutionPlan(DATA + "executionplan.json").generate(out);
+        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(catalog).setExecutionPlan(TEST_PATH_INPUT + "executionplan.json").generate(out);
 
         assertEquals("only the HTML file is written", 1, outDir.list().length);
         String page = new String(Files.readAllBytes(Paths.get(out)), StandardCharsets.UTF_8);

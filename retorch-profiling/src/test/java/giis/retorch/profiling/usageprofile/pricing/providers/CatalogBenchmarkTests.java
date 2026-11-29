@@ -4,12 +4,12 @@
  */
 package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import static giis.retorch.profiling.Base.MAPPER;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
-import giis.retorch.profiling.usageprofile.TestFixtures;
+import giis.retorch.profiling.Base;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import giis.retorch.profiling.Base;
 import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
@@ -34,7 +34,6 @@ import java.util.Map;
  */
 public class CatalogBenchmarkTests extends Base {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final long FETCHED_AT = 1_700_000_000_000L;
     private static final IHttpClient NO_HTTP = url -> {
         throw new IOException("no network in tests");
@@ -166,10 +165,10 @@ public class CatalogBenchmarkTests extends Base {
     public void testRegionsKeys() throws IOException {
         PriceProviderRegistry registry = PriceProviderFactory.standard(NO_HTTP);
         Map<String, String> keys = new LinkedHashMap<>();
-        keys.put("azure/aws only", registry.regionsKey(TestFixtures.azureAws("westeurope,northeurope", "eu-west-1")));
-        keys.put("with oracle", registry.regionsKey(TestFixtures.azureAws("westeurope", "eu-west-1").with("oracle", "global")));
+        keys.put("azure/aws only", registry.regionsKey(Base.azureAws("westeurope,northeurope", "eu-west-1")));
+        keys.put("with oracle", registry.regionsKey(Base.azureAws("westeurope", "eu-west-1").with("oracle", "global")));
         keys.put("with oracle and ibm", registry.regionsKey(
-                TestFixtures.azureAws("westeurope", "eu-west-1").with("oracle", "global").with("ibm", "us-south, eu-de")));
+                Base.azureAws("westeurope", "eu-west-1").with("oracle", "global").with("ibm", "us-south, eu-de")));
         List<String> lines = new ArrayList<>();
         for (Map.Entry<String, String> e : keys.entrySet()) {
             lines.add(e.getKey() + ": " + e.getValue());

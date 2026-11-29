@@ -6,7 +6,6 @@ package giis.retorch.profiling.usageprofile;
 
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
-import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
 import giis.retorch.profiling.usageprofile.plan.PlanNode;
 
 import org.junit.Test;
@@ -16,7 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import static giis.retorch.profiling.usageprofile.TestFixtures.*;
+import static giis.retorch.profiling.Base.*;
 import static org.junit.Assert.assertTrue;
 
 /**

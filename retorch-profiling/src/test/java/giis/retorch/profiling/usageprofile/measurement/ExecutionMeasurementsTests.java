@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static giis.retorch.profiling.usageprofile.TestFixtures.*;
+import static giis.retorch.profiling.Base.*;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -46,7 +46,7 @@ public class ExecutionMeasurementsTests {
 
     @Test
     public void testRealJenkinsRunIsReadFromASingleFile() throws IOException {
-        Timeline t = ExecutionMeasurements.read(Paths.get(DATA + "real-run.csv")).toTimeline();
+        Timeline t = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "real-run.csv")).toTimeline();
         // 10 TJobs measured by the pipeline; the execution lasts from the COI set-up to the COI tear-down (316 s)
         assertEquals(317, t.slices.size());
         assertTrue(t.peakCpu() > 1.0);
@@ -82,7 +82,7 @@ public class ExecutionMeasurementsTests {
 
     @Test
     public void testTJobMetricsComeFromPhasesAndTimeline() throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage.csv"));
+        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv"));
         Map<String, TJobMetrics> metrics = m.tjobMetrics(m.toTimeline());
         assertEquals(2, metrics.size());
         TJobMetrics a =metrics.get("tjoba");
@@ -106,7 +106,7 @@ public class ExecutionMeasurementsTests {
         // second 22: db-1 appears (shares app:1, adds a 0.5 GB volume); web layer 0.5 -> tjoba = 0.5 + 0.5 + 1; tjobb = 2
         assertEquals(4.0, t.peakDiskGb(), 1e-9);
         assertEquals(4.0, t.peakCpu(), 1e-9); // second 32: tjoba 2 + 1.5, tjobb 0.5 (not affected by storage)
-        assertEquals(1.0, ExecutionMeasurements.read(Paths.get(DATA + "usage.csv")).toTimeline().peakDiskGb(), 1e-9);
+        assertEquals(1.0, ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv")).toTimeline().peakDiskGb(), 1e-9);
     }
 
     @Test
@@ -145,7 +145,7 @@ public class ExecutionMeasurementsTests {
      */
     @Test
     public void testBrowserContainersAreContainersOfTheTJobsThatUsedThem() throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage-browsers.csv"));
+        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage-browsers.csv"));
         Map<String, List<ContainerUsageDTO>> usage = m.containerUsage();
         assertEquals(set("selenium-node-chrome-1", "selenium-video-1", "web-1"), names(usage.get("tjoba")));
         assertEquals(set("selenium-node-chrome-1"), names(usage.get("tjobb")));

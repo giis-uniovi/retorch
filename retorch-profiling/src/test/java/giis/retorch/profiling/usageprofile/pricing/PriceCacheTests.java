@@ -17,7 +17,7 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Properties;
 
-import static giis.retorch.profiling.usageprofile.TestFixtures.vm;
+import static giis.retorch.profiling.Base.vm;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;

@@ -4,15 +4,15 @@
  */
 package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import static giis.retorch.profiling.Base.MAPPER;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
 import giis.retorch.profiling.usageprofile.pricing.PriceSource;
 import giis.retorch.profiling.usageprofile.pricing.PricingFetcher;
 import giis.retorch.profiling.usageprofile.pricing.ProviderRegions;
-import giis.retorch.profiling.usageprofile.TestFixtures;
+import giis.retorch.profiling.Base;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -39,7 +39,6 @@ import static org.junit.Assert.assertTrue;
 public class OptInProvidersTests {
 
     private static final double EPS = 1e-9;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String RES = "/pricing/";
 
     @Rule
@@ -278,7 +277,7 @@ public class OptInProvidersTests {
         assertTrue(registry.providers().toString(), registry.providers().stream().anyMatch(p -> "oracle".equals(p.id())));
         assertTrue(registry.providers().stream().anyMatch(p -> "ibm".equals(p.id())));
         try {
-            new PricingFetcher(registry).fetchOrLoad(TestFixtures.azureAws("", ""), new File(tmp.getRoot(), "x.json"), 1_000L);
+            new PricingFetcher(registry).fetchOrLoad(Base.azureAws("", ""), new File(tmp.getRoot(), "x.json"), 1_000L);
         } catch (IOException expected) {
             assertTrue(expected.getMessage(), expected.getMessage().contains("[]")); // no provider asked, so no warnings
         }
@@ -288,9 +287,9 @@ public class OptInProvidersTests {
     @Test
     public void testNothingEnabledLeavesTheCacheKeyAsBefore() {
         PriceProviderRegistry registry = PriceProviderFactory.standard(DOWN);
-        assertEquals("azure=a;aws=", registry.regionsKey(TestFixtures.azureAws("a", null)));
+        assertEquals("azure=a;aws=", registry.regionsKey(Base.azureAws("a", null)));
         assertEquals("azure=a;aws=;oracle=global;ibm=us-south,eu-de",
-                registry.regionsKey(TestFixtures.azureAws("a", "").with("oracle", "global").with("ibm", "us-south, eu-de")));
+                registry.regionsKey(Base.azureAws("a", "").with("oracle", "global").with("ibm", "us-south, eu-de")));
         assertEquals("azure=;aws=;ibm=eu-de", registry.regionsKey(ProviderRegions.none().with("ibm", "eu-de")));
     }
 

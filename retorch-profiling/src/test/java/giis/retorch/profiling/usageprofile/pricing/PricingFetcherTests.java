@@ -13,7 +13,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import static giis.retorch.profiling.usageprofile.TestFixtures.azureAws;
+import static giis.retorch.profiling.Base.azureAws;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;

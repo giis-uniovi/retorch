@@ -19,13 +19,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
-import static giis.retorch.profiling.usageprofile.TestFixtures.*;
+import static giis.retorch.profiling.Base.*;
 
 public class ExecutionPlanTests {
 
     @Test
     public void testExecutionPlanIsRead() throws IOException {
-        ExecutionPlan executionPlan = ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json"));
+        ExecutionPlan executionPlan = ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json"));
         assertTrue(executionPlan.isPresent());
         List<PlanNode> plan = executionPlan.nodes();
         assertEquals(3, plan.size());
@@ -40,7 +40,7 @@ public class ExecutionPlanTests {
     @Test
     public void testMissingFileOrNoPathIsNoPlanButAnEmptyPlanIsPresent() throws IOException {
         assertFalse(ExecutionPlanReader.read(null).isPresent());
-        assertFalse(ExecutionPlanReader.read(Paths.get(DATA + "does-not-exist.json")).isPresent());
+        assertFalse(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "does-not-exist.json")).isPresent());
         assertFalse(ExecutionPlan.none().isPresent());
         assertTrue(ExecutionPlan.none().nodes().isEmpty());
         assertTrue(ExecutionPlan.of(new ArrayList<PlanNode>()).isPresent());
@@ -73,9 +73,9 @@ public class ExecutionPlanTests {
 
     @Test
     public void testGraphMergesPlanAndMeasurementsAndKeepsNullsForUnmeasuredTJobs() throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage.csv"));
+        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv"));
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(
-                ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
+                ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
         assertEquals(3, graph.nodes.size());
         GraphNodeDTO b = graph.nodes.get(1);
         assertEquals("tjobb", b.id);
@@ -90,9 +90,9 @@ public class ExecutionPlanTests {
 
     @Test
     public void testOldFileWithoutContainerRowsHasNoContainers() throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage.csv"));
+        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv"));
         assertTrue(m.containerUsage().isEmpty());
-        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")),
+        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")),
                 m.tjobMetrics(m.toTimeline()), m.containerUsage());
         for (GraphNodeDTO n : graph.nodes) {
             assertTrue(n.containers.isEmpty());

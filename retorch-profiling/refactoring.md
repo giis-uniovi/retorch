@@ -303,7 +303,7 @@ Specs: `main.md` (se reescribe), `report.md` y `cost.md` (referencias a `UsagePr
 
 Notas de la fase 7 (desviaciones): las constantes `BROWSER_RESOURCES_PROPERTY`, `DEFAULT_BROWSER_RESOURCES` y `APP_ICON_PROPERTY` viven en `UsageProfileApi`; `AppIcon.detectAndRead()` y `SutDetector.detect()` (sin argumentos) se eliminaron y `SutDetector.detect(env)` es la nueva sobrecarga; el entorno por defecto de la fachada es un mapa vacío (el workspace es entonces el directorio actual); `UsageProfileMainTests` usa una caché de precios recién escrita con `JsonUtil.writePretty` (sin red) y `UsageProfileApiTests` sustituye a `UsageProfileRequestTests`; los tests de `AppIconTests` y `UsageProfileGeneratorTests` pasaron a la API fluida (131 tests); los ficheros `bmk` no cambiaron.
 
-### Fase 8: tests
+### Fase 8: tests (HECHA)
 - `Base` (en `giis.retorch.profiling`) sustituye a `TestFixtures`: rutas `INP`, `BMK` y `OUT = target`, `assertBenchmark(name,
   actual)` (escribe en `target/` y compara sin `\r`), `timeline()`, `smallCatalog()`, `embeddedJson(html)`… Los tests heredan de
   ella.
@@ -312,6 +312,8 @@ Notas de la fase 7 (desviaciones): las constantes `BROWSER_RESOURCES_PROPERTY`, 
 - Tests nuevos: `ProfilingUtilTests`, `SutDetectorTests` (el actual `SutInfoTests`), `TimelineSamplerTests`,
   `ExecutionPlanTests.browserTjobs`, y `UsageCsvReader` con `kind` desconocido si se adopta el cambio de la fase 2.
 - Pasar el perfil `-Pjs-tests` (smoke de la página) al final, para confirmar que el HTML sigue funcionando.
+
+> Desviaciones: `TestFixtures` se absorbió en `Base` (sus ayudas y `DATA` -> `TEST_PATH_INPUT`, todo `public static`); los tests la importan de forma estática en vez de heredar (viven en paquetes distintos y algunos ya usan reglas propias). Se quitó el `ObjectMapper` duplicado de tres tests (usan `Base.MAPPER`) y dos imports sin uso. Los tests nuevos de la lista ya existían (`ProfilingUtilTests`, `SutDetectorTests`, `TimelineSamplerTests`, `ExecutionPlanTests.browserTjobs`, `kind` desconocido en `ExecutionMeasurementsTests`). Total 131 tests; `-Pjs-tests` pasa; los `bmk/` no se regeneraron.
 
 Specs: la sección *Tests* de cada spec tocada.
 

@@ -15,7 +15,7 @@ import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static giis.retorch.profiling.usageprofile.TestFixtures.*;
+import static giis.retorch.profiling.Base.*;
 
 public class UsageContractFixtureTests {
 

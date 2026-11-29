@@ -4,14 +4,14 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
-import static giis.retorch.profiling.usageprofile.TestFixtures.DATA;
-import static giis.retorch.profiling.usageprofile.TestFixtures.MAPPER;
-import static giis.retorch.profiling.usageprofile.TestFixtures.NO_BROWSERS;
-import static giis.retorch.profiling.usageprofile.TestFixtures.embeddedJson;
-import static giis.retorch.profiling.usageprofile.TestFixtures.html;
-import static giis.retorch.profiling.usageprofile.TestFixtures.set;
-import static giis.retorch.profiling.usageprofile.TestFixtures.smallCatalogBuilder;
-import static giis.retorch.profiling.usageprofile.TestFixtures.vm;
+import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
+import static giis.retorch.profiling.Base.MAPPER;
+import static giis.retorch.profiling.Base.NO_BROWSERS;
+import static giis.retorch.profiling.Base.embeddedJson;
+import static giis.retorch.profiling.Base.html;
+import static giis.retorch.profiling.Base.set;
+import static giis.retorch.profiling.Base.smallCatalogBuilder;
+import static giis.retorch.profiling.Base.vm;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -56,16 +56,16 @@ public class PageJsonBenchmarkTests extends Base {
 
     private void check(String name, String usage, boolean withPlan, boolean withContainers, Set<String> browserTjobs)
             throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + usage));
+        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + usage));
         PriceCatalog catalog = catalog();
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), catalog,
                 browserTjobs == null ? NO_BROWSERS : browserTjobs);
         ExecutionGraphDTO graph = null;
         if (withPlan) {
             graph = withContainers
-                    ? ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")),
+                    ? ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")),
                             m.tjobMetrics(m.toTimeline()), m.containerUsage())
-                    : ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")),
+                    : ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")),
                             m.tjobMetrics(m.toTimeline()), java.util.Collections.<String, java.util.List<giis.retorch.profiling.usageprofile.dto.measurement.ContainerUsageDTO>>emptyMap());
         }
         Path out = tmp.getRoot().toPath().resolve(name + ".html");

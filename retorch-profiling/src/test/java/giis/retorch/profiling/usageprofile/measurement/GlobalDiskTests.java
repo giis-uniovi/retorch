@@ -20,9 +20,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import static giis.retorch.profiling.usageprofile.TestFixtures.NO_BROWSERS;
-import static giis.retorch.profiling.usageprofile.TestFixtures.DATA;
-import static giis.retorch.profiling.usageprofile.TestFixtures.vm;
+import static giis.retorch.profiling.Base.NO_BROWSERS;
+import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
+import static giis.retorch.profiling.Base.vm;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -159,7 +159,7 @@ public class GlobalDiskTests {
 
     @Test
     public void testTrimmedEshopFixtureSharesTheCommonImages() throws IOException {
-        Timeline t = ExecutionMeasurements.read(Paths.get(DATA + "usage-eshop-trimmed.csv")).toTimeline();
+        Timeline t = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage-eshop-trimmed.csv")).toTimeline();
         double rabbit = 176471237 / (double) GIB;
         double mssql = 1469573634 / (double) GIB;
         double web = 150553010 / (double) GIB;

@@ -11,7 +11,7 @@ import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
 import giis.retorch.profiling.usageprofile.pricing.PriceSource;
 import giis.retorch.profiling.usageprofile.pricing.PricingFetcher;
 import giis.retorch.profiling.usageprofile.pricing.ProviderRegions;
-import giis.retorch.profiling.usageprofile.TestFixtures;
+import giis.retorch.profiling.Base;
 import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -84,7 +84,7 @@ public class PriceProviderExtensibilityTests {
     public void testNewProviderContributesToTheCatalogAndTheOthersFailIndependently() throws IOException {
         FakeCloudPrices fake = new FakeCloudPrices(fakeCloudHttp());
         PriceProviderRegistry registry = PriceProviderFactory.standard(DOWN).register(fake);
-        ProviderRegions regions = TestFixtures.azureAws("westeurope", "eu-west-1").with("fakecloud", "r1,bad,r2");
+        ProviderRegions regions = Base.azureAws("westeurope", "eu-west-1").with("fakecloud", "r1,bad,r2");
         PriceCatalog catalog = new PricingFetcher(registry).fetchOrLoad(regions, new File(tmp.getRoot(), "p.json"), 1_000L);
 
         assertEquals(Arrays.asList("r1", "bad", "r2"), fake.calls);
@@ -104,9 +104,9 @@ public class PriceProviderExtensibilityTests {
     public void testNewProviderIsPartOfTheCacheKey() {
         PriceProviderRegistry registry = PriceProviderFactory.standard(DOWN).register(new FakeCloudPrices(DOWN));
         assertEquals("azure=a,b;aws=c;fakecloud=x",
-                registry.regionsKey(TestFixtures.azureAws("a, b", "c").with("fakecloud", "x")));
-        assertEquals("azure=a;aws=;fakecloud=", registry.regionsKey(TestFixtures.azureAws("a", "")));
-        assertEquals("azure=a;aws=", PriceProviderFactory.standard(DOWN).regionsKey(TestFixtures.azureAws("a", null)));
+                registry.regionsKey(Base.azureAws("a, b", "c").with("fakecloud", "x")));
+        assertEquals("azure=a;aws=;fakecloud=", registry.regionsKey(Base.azureAws("a", "")));
+        assertEquals("azure=a;aws=", PriceProviderFactory.standard(DOWN).regionsKey(Base.azureAws("a", null)));
     }
 
     @Test
@@ -168,8 +168,8 @@ public class PriceProviderExtensibilityTests {
     @Test
     public void testDeviceFarmFollowsTheAwsRegions() {
         DeviceFarmPrices df = new DeviceFarmPrices(DOWN);
-        assertEquals(Arrays.asList("global"), df.regionsFor(TestFixtures.azureAws("", "eu-west-1,us-east-1")));
-        assertTrue(df.regionsFor(TestFixtures.azureAws("westeurope", "")).isEmpty());
+        assertEquals(Arrays.asList("global"), df.regionsFor(Base.azureAws("", "eu-west-1,us-east-1")));
+        assertTrue(df.regionsFor(Base.azureAws("westeurope", "")).isEmpty());
         assertEquals("aws", df.configId());
     }
 
