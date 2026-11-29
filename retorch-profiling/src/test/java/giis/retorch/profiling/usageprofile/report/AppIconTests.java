@@ -99,16 +99,16 @@ public class AppIconTests {
         assertEquals(SVG, AppIcon.read(AppIcon.detect(env)));
         assertEquals("without WORKSPACE it is the current directory", Paths.get(".").resolve(".retorch/app-icon.svg"),
                 AppIcon.detect(Collections.<String, String>emptyMap()));
-        assertEquals(SutInfoDTO.workspace(env).resolve(AppIcon.RELATIVE_PATH), AppIcon.detect(env));
+        assertEquals(giis.retorch.profiling.shared.ProfilingUtil.workspace(env).resolve(AppIcon.RELATIVE_PATH), AppIcon.detect(env));
     }
 
     @Test
     public void testTheGeneratorEmbedsTheAppKeyOnlyWhenThereIsAnIcon() throws IOException {
-        JsonNode with = MAPPER.readTree(UsageProfileGenerator.icons(new TreeSet<String>(), new TreeSet<String>(), SVG));
+        JsonNode with = MAPPER.readTree(PageResources.icons(new TreeSet<String>(), new TreeSet<String>(), SVG));
         assertEquals(SVG, with.get("app").asText());
         assertEquals(set("providers", "kinds", "app"), names(with));
         for (String none : new String[]{null, "", "  "}) {
-            assertEquals("{\"providers\":{},\"kinds\":{}}", UsageProfileGenerator.icons(new TreeSet<String>(), new TreeSet<String>(), none));
+            assertEquals("{\"providers\":{},\"kinds\":{}}", PageResources.icons(new TreeSet<String>(), new TreeSet<String>(), none));
         }
     }
 
@@ -116,8 +116,8 @@ public class AppIconTests {
     public void testThePageCarriesTheIconInTheIconsBlockAndNotInTheData() throws IOException {
         String out = new File(tmp.getRoot(), "page/with.html").getPath();
         String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>a</title><script>x</script></svg>";
-        new UsageProfileGenerator().generate("P", timeline(), new giis.retorch.profiling.usageprofile.cost.CostCalculator()
-                .calculate(timeline(), smallCatalog(), NO_BROWSERS), smallCatalog(), null, SutInfoDTO.none(), svg, Paths.get(out));
+        new UsageProfileGenerator().generate(UsageProfileGenerator.data("P", timeline(), new giis.retorch.profiling.usageprofile.cost.CostCalculator()
+                .calculate(timeline(), smallCatalog(), NO_BROWSERS), smallCatalog(), null, SutInfoDTO.none()), svg, Paths.get(out));
         String page = html(Paths.get(out));
         assertFalse(page.contains("/*ICONS*/"));
         assertTrue("escaped like the rest of the page", page.contains("<title>a<\\/title><script>x<\\/script><\\/svg>"));

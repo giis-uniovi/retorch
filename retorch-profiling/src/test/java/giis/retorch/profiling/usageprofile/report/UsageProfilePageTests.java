@@ -92,8 +92,8 @@ public class UsageProfilePageTests {
         PriceCatalog catalog = richCatalog();
         CostReportDTO report = new CostCalculator().calculate(timeline, catalog, new HashSet<>(Arrays.asList("TJOBB")));
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage());
-        new UsageProfileGenerator().generate("FixturePlan", timeline, report, catalog, graph,
-                new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main"), appIconSvg, output);
+        new UsageProfileGenerator().generate(UsageProfileGenerator.data("FixturePlan", timeline, report, catalog, graph,
+                new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main")), appIconSvg, output);
         return output;
     }
 
@@ -157,7 +157,7 @@ public class UsageProfilePageTests {
     public void testEveryLanguageHasExactlyTheKeysOfEnglish() throws IOException {
         JsonNode english = translations("en");
         assertTrue(english.size() > 100);
-        for (String language : UsageProfileGenerator.LANGUAGES) {
+        for (String language : PageResources.LANGUAGES) {
             assertSameKeysAsEnglish(language, english, translations(language));
         }
     }
@@ -168,7 +168,7 @@ public class UsageProfilePageTests {
         for (String name : new java.io.File(I18N_DIR).list()) {
             files.add(name.replace(".json", ""));
         }
-        assertEquals(new TreeSet<>(UsageProfileGenerator.LANGUAGES), files);
+        assertEquals(new TreeSet<>(PageResources.LANGUAGES), files);
     }
 
     @Test
@@ -178,8 +178,8 @@ public class UsageProfilePageTests {
         String open = "<script type=\"application/json\" id=\"i18n\">";
         int start = html.indexOf(open) + open.length();
         JsonNode inlined = MAPPER.readTree(html.substring(start, html.indexOf("</script>", start)).replace("<\\/", "</"));
-        assertEquals(new TreeSet<>(UsageProfileGenerator.LANGUAGES), keys(inlined));
-        for (String language : UsageProfileGenerator.LANGUAGES) {
+        assertEquals(new TreeSet<>(PageResources.LANGUAGES), keys(inlined));
+        for (String language : PageResources.LANGUAGES) {
             assertEquals(translations(language), inlined.get(language));
         }
     }
@@ -224,14 +224,14 @@ public class UsageProfilePageTests {
 
     @Test
     public void testTheIconMappingsOnlyReferenceExistingWellFormedSvgFiles() throws Exception {
-        java.util.Map<String, String> files = UsageProfileGenerator.iconFiles(UsageProfileGenerator.PROVIDER_ICONS);
+        java.util.Map<String, String> files = PageResources.iconFiles(PageResources.PROVIDER_ICONS);
         assertEquals("aws.svg", files.get("AWS"));
         assertEquals("aws.svg", files.get("AWS Device Farm"));
         assertEquals("azure.svg", files.get("Azure"));
         assertEquals("gcp.svg", files.get("GCP"));
         assertEquals("oracle.svg", files.get("Oracle Cloud"));
         assertEquals("ibm.svg", files.get("IBM Cloud"));
-        java.util.Map<String, String> kinds = UsageProfileGenerator.iconFiles(UsageProfileGenerator.KIND_ICONS);
+        java.util.Map<String, String> kinds = PageResources.iconFiles(PageResources.KIND_ICONS);
         assertEquals("vm.svg", kinds.get("VM"));
         assertEquals("container.svg", kinds.get("CONTAINER"));
         assertFalse(kinds.containsKey("BROWSER_SERVICE"));
@@ -256,11 +256,11 @@ public class UsageProfilePageTests {
 
     @Test
     public void testOnlyTheRequestedNamesGetAnIconAndUnknownOnesNone() throws IOException {
-        JsonNode icons = MAPPER.readTree(UsageProfileGenerator.icons(new TreeSet<>(Arrays.asList("GCP", "Nobody")),
-                new TreeSet<>(Arrays.asList("CONTAINER", "BROWSER_SERVICE"))));
+        JsonNode icons = MAPPER.readTree(PageResources.icons(new TreeSet<>(Arrays.asList("GCP", "Nobody")),
+                new TreeSet<>(Arrays.asList("CONTAINER", "BROWSER_SERVICE")), null));
         assertEquals(new TreeSet<>(Arrays.asList("GCP")), keys(icons.get("providers")));
         assertEquals(new TreeSet<>(Arrays.asList("CONTAINER")), keys(icons.get("kinds")));
-        assertEquals("{\"providers\":{},\"kinds\":{}}", UsageProfileGenerator.icons(new TreeSet<String>(), new TreeSet<String>()));
+        assertEquals("{\"providers\":{},\"kinds\":{}}", PageResources.icons(new TreeSet<String>(), new TreeSet<String>(), null));
     }
 
     // ---- the list of scripts ----
@@ -279,7 +279,7 @@ public class UsageProfilePageTests {
     public void testEveryScriptFileIsListedExactlyOnceAndEveryListedScriptExists() throws IOException {
         String root = "src/main/resources/usageprofile/js/";
         List<String> listed = new java.util.ArrayList<>();
-        for (String resource : UsageProfileGenerator.appScripts()) {
+        for (String resource : PageResources.appScripts()) {
             listed.add(resource.substring("usageprofile/js/".length()));
         }
         Set<String> files = new TreeSet<>();

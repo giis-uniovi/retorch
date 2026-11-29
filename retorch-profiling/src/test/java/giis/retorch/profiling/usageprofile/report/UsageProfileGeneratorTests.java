@@ -54,7 +54,7 @@ public class UsageProfileGeneratorTests {
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0, 1), Arrays.asList(0.5, 1.5),
                 Arrays.asList(0.1, 0.2), Arrays.asList(0.0, 1.0));
         JsonNode json = MAPPER.readTree(UsageProfileGenerator.toJson(
-                new UsageProfileDTO("MyPlan", catalog.fetchedAtEpochMs, report, series, null)));
+                new UsageProfileDTO("MyPlan", catalog.fetchedAtEpochMs, report, series, null, SutInfoDTO.none())));
 
         assertEquals(set("plan", "pricesFetchedAt", "durationSec", "peakCpu", "peakMemGb", "peakDiskGb", "warnings",
                 "alternatives", "timeline", "graph", "sut", "meta"), names(json));
@@ -104,7 +104,7 @@ public class UsageProfileGeneratorTests {
         PriceCatalog catalog = smallCatalog();
         CostReportDTO report = new CostCalculator().calculate(t, catalog, NO_BROWSERS);
         Path out = new File(tmp.getRoot(), "long/usageprofile.html").toPath();
-        new UsageProfileGenerator().generate("Long", t, report, catalog, null, out);
+        new UsageProfileGenerator().generate(UsageProfileGenerator.data("Long", t, report, catalog, null, SutInfoDTO.none()), null, out);
 
         JsonNode timeline = embeddedJson(new String(Files.readAllBytes(out), StandardCharsets.UTF_8)).get("timeline");
         int n = timeline.get("t").size();
@@ -124,7 +124,7 @@ public class UsageProfileGeneratorTests {
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1),
                 Arrays.asList(0.0));
         JsonNode json = MAPPER.readTree(UsageProfileGenerator.toJson(
-                new UsageProfileDTO("P", catalog.fetchedAtEpochMs, report, series, null)));
+                new UsageProfileDTO("P", catalog.fetchedAtEpochMs, report, series, null, SutInfoDTO.none())));
         int vms = 0;
         int containers = 0;
         for (JsonNode alt : json.get("alternatives")) {
@@ -155,12 +155,12 @@ public class UsageProfileGeneratorTests {
                 ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
-        JsonNode withGraph = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph)));
+        JsonNode withGraph = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())));
         JsonNode node = withGraph.get("graph").get("nodes").get(0);
         assertEquals(set("id", "stage", "resources", "tests", "predecessors", "startSec", "setupSec", "execSec", "teardownSec",
                 "peakCpu", "peakMemGb", "containers"), names(node));
         assertTrue(withGraph.get("graph").get("nodes").get(2).get("setupSec").isNull());
-        JsonNode without = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, null)));
+        JsonNode without = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, null, SutInfoDTO.none())));
         assertTrue(without.has("graph"));
         assertTrue(without.get("graph").isNull());
     }
@@ -172,7 +172,7 @@ public class UsageProfileGeneratorTests {
                 m.tjobMetrics(m.toTimeline()), m.containerUsage());
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
-        JsonNode nodes = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph)))
+        JsonNode nodes = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())))
                 .get("graph").get("nodes");
         JsonNode list = nodes.get(0).get("containers");
         assertEquals(2, list.size());
@@ -200,14 +200,14 @@ public class UsageProfileGeneratorTests {
         assertFalse(content.contains("src=\"http"));
         assertTrue(embeddedJson(content).get("graph").get("nodes").size() == 3);
         int previous = -1;
-        for (String script : UsageProfileGenerator.appScripts()) {
+        for (String script : PageResources.appScripts()) {
             String source = new String(Files.readAllBytes(Paths.get("src/main/resources/" + script)),
                     StandardCharsets.UTF_8).trim().replace("</script", "<\\/script");
             int at = content.indexOf(source);
             assertTrue(script + " is not inlined", at > previous);
             previous = at;
         }
-        List<String> scripts = UsageProfileGenerator.appScripts();
+        List<String> scripts = PageResources.appScripts();
         assertTrue(scripts.get(0).endsWith("js/i18n.js"));
         assertTrue(scripts.get(scripts.size() - 1).endsWith("js/app.js"));
         assertTrue(scripts.contains("usageprofile/js/views/simulator.js"));
@@ -289,8 +289,8 @@ public class UsageProfileGeneratorTests {
         PriceCatalog catalog = smallCatalog();
         CostReportDTO report = new CostCalculator().calculate(t, catalog, NO_BROWSERS);
         Path out = new File(tmp.getRoot(), "sut/usageprofile.html").toPath();
-        new UsageProfileGenerator().generate("P", t, report, catalog, null,
-                new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main"), out);
+        new UsageProfileGenerator().generate(UsageProfileGenerator.data("P", t, report, catalog, null,
+                new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main")), null, out);
         JsonNode sut = embeddedJson(new String(Files.readAllBytes(out), StandardCharsets.UTF_8)).get("sut");
         assertEquals("petclinic", sut.get("name").asText());
         assertEquals("https://github.com/giis-uniovi/petclinic", sut.get("url").asText());

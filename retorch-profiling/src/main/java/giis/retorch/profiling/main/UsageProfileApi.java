@@ -7,7 +7,7 @@ package giis.retorch.profiling.main;
 import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
 import giis.retorch.profiling.usageprofile.dto.plan.ExecutionGraphDTO;
-import giis.retorch.profiling.usageprofile.dto.report.SutInfoDTO;
+import giis.retorch.profiling.usageprofile.dto.report.UsageProfileDTO;
 import giis.retorch.profiling.usageprofile.cost.CostCalculator;
 import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
@@ -16,6 +16,7 @@ import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
 import giis.retorch.profiling.usageprofile.report.AppIcon;
+import giis.retorch.profiling.usageprofile.report.SutDetector;
 import giis.retorch.profiling.usageprofile.report.UsageProfileGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +49,8 @@ public class UsageProfileApi {
         ExecutionGraphDTO graph = plan.isPresent()
                 ? ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage())
                 : null;
-        new UsageProfileGenerator().generate(request.planName(), timeline, report, catalog, graph, SutInfoDTO.detect(),
+        UsageProfileDTO data = UsageProfileGenerator.data(request.planName(), timeline, report, catalog, graph, SutDetector.detect());
+        new UsageProfileGenerator().generate(data,
                 request.appIcon() != null ? AppIcon.read(request.appIcon()) : AppIcon.detectAndRead(), out);
         log.info("Usage profile written to {}", out);
     }

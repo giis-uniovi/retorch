@@ -267,7 +267,7 @@ Specs: `cost.md`.
 Specs: `pricing.md` (se reescriben las secciones de diseño, la receta para añadir un proveedor y la API pública); nuevo
 `pricing-providers.md` + fila en el README; `main.md`.
 
-### Fase 6: informe
+### Fase 6: informe (HECHA)
 - **`SutInfoDTO` queda como DTO puro** (`name`, `url`, `branch`, `none()`). La detección y la normalización van a
   `report.SutDetector` (`detect(Map env, Path workspace)`). `AppIcon.detect` usa `ProfilingUtil.workspace(env)`.
 - **Repartir `UsageProfileGenerator`**:
@@ -281,6 +281,8 @@ Specs: `pricing.md` (se reescriben las secciones de diseño, la receta para aña
 - `UsageProfileDTO`: un solo constructor (`sut` obligatorio, `SutInfoDTO.none()` si no se conoce).
 
 Specs: `report.md` (API pública: `UsageProfileGenerator`, `AppIcon`, `SutDetector`), `dto-report.md`.
+
+Notas de la fase 6 (desviaciones): se eligió `UsageProfileGenerator.data(...)` estático (no la fachada) para construir el DTO; `PageResources` incluye además `appScript()` e `inlineScript`; `PageResources.icons` solo tiene la firma de 3 argumentos; `SvgText.clean` quita BOM, prólogo, DOCTYPE y comentarios iniciales y deja una línea, y `AppIcon.clean` solo añade la comprobación de raíz `svg`; los tests de `SutInfoDTO` pasaron a `report.SutDetectorTests` y se añadió `TimelineSamplerTests` (124 tests); los JSON de referencia no cambiaron.
 
 ### Fase 7: fachada y CLI
 - `UsageProfileApi` (fluida, al estilo de `OaSchemaApi` y `SeleManager`) sustituye a `UsageProfilerToolBox` y

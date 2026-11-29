@@ -13,7 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -29,10 +28,6 @@ public final class AppIcon {
     public static final long MAX_BYTES = 200L * 1024;
 
     private static final Logger log = LoggerFactory.getLogger(AppIcon.class);
-    private static final Pattern PROLOG = Pattern.compile("^<\\?xml.*?\\?>", Pattern.DOTALL);
-    private static final Pattern COMMENT = Pattern.compile("^<!--.*?-->", Pattern.DOTALL);
-    /** The DOCTYPE, with its optional internal subset in brackets (which may contain {@code >}). */
-    private static final Pattern DOCTYPE = Pattern.compile("^<!DOCTYPE[^\\[>]*(\\[.*?\\]\\s*)?>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
     private static final Pattern ROOT = Pattern.compile("^<svg[\\s>/]");
 
     private AppIcon() {
@@ -75,19 +70,7 @@ public final class AppIcon {
 
     /** The text from the root {@code <svg>} element on, in one line, or null if the root element is not {@code svg}. */
     static String clean(String text) {
-        String rest = text.startsWith("﻿") ? text.substring(1) : text;
-        boolean stripped = true;
-        while (stripped) {
-            rest = rest.trim();
-            stripped = false;
-            for (Pattern leading : new Pattern[]{PROLOG, COMMENT, DOCTYPE}) {
-                Matcher m = leading.matcher(rest);
-                if (m.find()) {
-                    rest = rest.substring(m.end());
-                    stripped = true;
-                }
-            }
-        }
-        return ROOT.matcher(rest).find() ? SvgText.oneLine(rest) : null;
+        String svg = SvgText.clean(text);
+        return ROOT.matcher(svg).find() ? svg : null;
     }
 }

@@ -4,10 +4,39 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /** Text helpers for the SVG icons embedded in the page. */
 final class SvgText {
 
+    private static final Pattern PROLOG = Pattern.compile("^<\\?xml.*?\\?>", Pattern.DOTALL);
+    private static final Pattern COMMENT = Pattern.compile("^<!--.*?-->", Pattern.DOTALL);
+    /** The DOCTYPE, with its optional internal subset in brackets (which may contain {@code >}). */
+    private static final Pattern DOCTYPE = Pattern.compile("^<!DOCTYPE[^\\[>]*(\\[.*?\\]\\s*)?>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+
     private SvgText() {
+    }
+
+    /**
+     * The text from the root element on, in one line: without BOM, XML prolog, DOCTYPE and leading comments. It is the only
+     * cleaning of SVG text, used by the application logo and by the icons of the page.
+     */
+    static String clean(String text) {
+        String rest = text.startsWith("﻿") ? text.substring(1) : text;
+        boolean stripped = true;
+        while (stripped) {
+            rest = rest.trim();
+            stripped = false;
+            for (Pattern leading : new Pattern[]{PROLOG, COMMENT, DOCTYPE}) {
+                Matcher m = leading.matcher(rest);
+                if (m.find()) {
+                    rest = rest.substring(m.end());
+                    stripped = true;
+                }
+            }
+        }
+        return oneLine(rest);
     }
 
     /**

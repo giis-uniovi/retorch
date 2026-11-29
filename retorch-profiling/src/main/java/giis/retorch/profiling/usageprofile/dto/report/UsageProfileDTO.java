@@ -32,12 +32,6 @@ public final class UsageProfileDTO {
     /** The vocabulary of phases, kinds and objects, so the page does not repeat it. */
     public final MetaDTO meta;
 
-    /** Without SUT information. */
-    public UsageProfileDTO(String plan, long pricesFetchedAt, CostReportDTO report, TimelineSeriesDTO timeline,
-                         ExecutionGraphDTO graph) {
-        this(plan, pricesFetchedAt, report, timeline, graph, SutInfoDTO.none());
-    }
-
     public UsageProfileDTO(String plan, long pricesFetchedAt, CostReportDTO report, TimelineSeriesDTO timeline,
                          ExecutionGraphDTO graph, SutInfoDTO sut) {
         this.plan = plan;

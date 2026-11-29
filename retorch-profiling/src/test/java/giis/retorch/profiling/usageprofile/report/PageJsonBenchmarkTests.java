@@ -69,8 +69,8 @@ public class PageJsonBenchmarkTests extends Base {
                             m.tjobMetrics(m.toTimeline()), java.util.Collections.<String, java.util.List<giis.retorch.profiling.usageprofile.dto.measurement.ContainerUsageDTO>>emptyMap());
         }
         Path out = tmp.getRoot().toPath().resolve(name + ".html");
-        new UsageProfileGenerator().generate("Plan", m.toTimeline(), report, catalog, graph,
-                new SutInfoDTO("sut", "https://github.com/o/sut", "main"), null, out);
+        new UsageProfileGenerator().generate(UsageProfileGenerator.data("Plan", m.toTimeline(), report, catalog, graph,
+                new SutInfoDTO("sut", "https://github.com/o/sut", "main")), null, out);
         String json = MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(embeddedJson(html(out)));
         assertBenchmark("page-" + name + ".json", json + "\n");
     }
