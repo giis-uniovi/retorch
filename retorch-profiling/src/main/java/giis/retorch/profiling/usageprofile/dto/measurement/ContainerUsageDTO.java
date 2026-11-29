@@ -23,7 +23,7 @@ public final class ContainerUsageDTO {
     /** {@code layerGb + imageGb + volumeGb}. */
     public final double storageGb;
 
-    public ContainerUsageDTO(String name, String image, double peakCpu, double avgCpu, double peakMemGb, double avgMemGb,
+    public ContainerUsageDTO(String name, String image, double peakCpu, double avgCpu, double peakMemGb, double avgMemGb, // NOSONAR: one value per field of the JSON contract
                              double layerGb, double imageGb, double volumeGb) {
         this.name = name;
         this.image = image;

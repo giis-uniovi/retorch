@@ -9,7 +9,6 @@ import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.shared.ResourceUtil;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,7 +44,7 @@ final class PageResources {
     }
 
     /** The page scripts listed in {@code js/scripts.txt}, as classpath resource names, in order (one script, one global scope). */
-    static List<String> appScripts() throws IOException {
+    static List<String> appScripts() {
         List<String> names = new ArrayList<>();
         for (String line : ResourceUtil.read(SCRIPT_LIST).split("\\R")) {
             String name = line.trim();
@@ -57,7 +56,7 @@ final class PageResources {
     }
 
     /** All the page scripts concatenated. */
-    static String appScript() throws IOException {
+    static String appScript() {
         StringBuilder all = new StringBuilder();
         for (String name : appScripts()) {
             all.append(ResourceUtil.read(name)).append('\n');
@@ -66,7 +65,7 @@ final class PageResources {
     }
 
     /** The translations of every language in one JSON object {@code {"es":{...},"en":{...},...}}, read by the page from #i18n. */
-    static String translations() throws IOException {
+    static String translations() {
         StringBuilder json = new StringBuilder("{");
         for (String language : LANGUAGES) {
             if (json.length() > 1) {
@@ -84,7 +83,7 @@ final class PageResources {
      * no icon; every SVG is cleaned by {@link SvgText#clean}. Only the given providers and kinds are included, so unused icons
      * cost nothing.
      */
-    static String icons(Set<String> providers, Set<String> kinds, String appSvg) throws IOException {
+    static String icons(Set<String> providers, Set<String> kinds, String appSvg) {
         ObjectNode json = JsonUtil.mapper().createObjectNode();
         json.set("providers", iconSet(providers, PROVIDER_ICONS));
         json.set("kinds", iconSet(kinds, KIND_ICONS));
@@ -94,7 +93,7 @@ final class PageResources {
         return json.toString();
     }
 
-    private static ObjectNode iconSet(Set<String> names, String list) throws IOException {
+    private static ObjectNode iconSet(Set<String> names, String list) {
         ObjectNode set = JsonUtil.mapper().createObjectNode();
         Map<String, String> files = iconFiles(list);
         for (String name : names) {
@@ -106,7 +105,7 @@ final class PageResources {
     }
 
     /** The name -> icon file mapping of an icon list such as {@link #PROVIDER_ICONS} (blank lines and # comments ignored). */
-    static Map<String, String> iconFiles(String list) throws IOException {
+    static Map<String, String> iconFiles(String list) {
         Map<String, String> files = new LinkedHashMap<>();
         for (String line : ResourceUtil.read(DIR + list).split("\\R")) {
             String entry = line.trim();
@@ -119,7 +118,7 @@ final class PageResources {
     }
 
     /** The GIIS logo as the page icon: Base64 of the SVG, embedded in a data URI so the page needs no other file. */
-    static String favicon() throws IOException {
+    static String favicon() {
         return Base64.getEncoder().encodeToString(ResourceUtil.read(DIR + "giis-logo.svg").getBytes(StandardCharsets.UTF_8));
     }
 }

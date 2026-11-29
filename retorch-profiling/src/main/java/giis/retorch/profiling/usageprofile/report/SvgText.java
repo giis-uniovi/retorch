@@ -23,7 +23,7 @@ final class SvgText {
      * cleaning of SVG text, used by the application logo and by the icons of the page.
      */
     static String clean(String text) {
-        String rest = text.startsWith("﻿") ? text.substring(1) : text;
+        String rest = text.startsWith("\uFEFF") ? text.substring(1) : text;
         boolean stripped = true;
         while (stripped) {
             rest = rest.trim();

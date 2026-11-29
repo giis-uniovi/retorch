@@ -33,7 +33,7 @@ public final class GraphNodeDTO {
     public final List<ContainerUsageDTO> containers;
 
     /** Plan data of a node plus its (nullable) measured values and its containers ({@code null} means none). */
-    public GraphNodeDTO(String id, int stage, List<String> resources, List<String> tests, List<String> predecessors,
+    public GraphNodeDTO(String id, int stage, List<String> resources, List<String> tests, List<String> predecessors, // NOSONAR: one value per field of the JSON contract
                         Double startSec, Double setupSec, Double execSec, Double teardownSec, Double peakCpu,
                         Double peakMemGb, List<ContainerUsageDTO> containers) {
         this.id = id;

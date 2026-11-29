@@ -34,7 +34,7 @@ public final class AlternativeDTO {
         this.hourlyPrice = hourlyPrice;
         this.items = ProfilingUtil.immutableCopy(items);
         double sum = 0;
-        for (CostItemDTO item : items) {
+        for (CostItemDTO item : this.items) {
             sum += item.cost;
         }
         this.total = sum;

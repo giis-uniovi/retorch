@@ -55,12 +55,12 @@ public class RetorchConfig {
      * measures; it replaces the default of {@code resourcemonitor.sh}.
      */
     public static final String BROWSER_CONTAINER_IMAGES_PROPERTY = "browser-container-images";
-    /** Regex characters accepted: the value ends up between single quotes of a shell script. */
     /** Optional property with the case-insensitive regex over the resource ids that mark a TJob as a user of the browsers. */
     public static final String BROWSER_RESOURCE_PATTERN_PROPERTY = "browser-resource-pattern";
     /** Default of {@link #BROWSER_RESOURCE_PATTERN_PROPERTY}. */
     public static final String DEFAULT_BROWSER_RESOURCE_PATTERN = "browser";
 
+    /** Regex characters accepted: the value ends up between single quotes of a shell script. */
     private static final Pattern BROWSER_IMAGES_REGEX = Pattern.compile("[A-Za-z0-9_./:|()?*+^\\[\\]{},-]+");
 
     private static final String TJOB_NAME_TOKEN = "$TJOB_NAME";

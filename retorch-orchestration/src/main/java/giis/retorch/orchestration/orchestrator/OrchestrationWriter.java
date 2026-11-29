@@ -55,21 +55,13 @@ public class OrchestrationWriter {
         String firstTJobName = null;
         java.util.List<String> browserTJobs = new java.util.ArrayList<>();
         java.util.regex.Pattern browserResource = config.browserResourcePattern();
-        for (LinkedList<Activity> stage : new TreeMap<>(activities).values()) {
-            for (Activity activity : stage) {
-                TJob tJob = activity.getTJob();
-                if (!JenkinsfileRenderer.isGateway(tJob)) {
-                    envFileWriter.write(JenkinsfileRenderer.environmentOf(tJob, config), tJob);
-                    for (giis.retorch.orchestration.model.Resource resource : tJob.getListResourceClasses()) {
-                        if (browserResource.matcher(resource.getResourceID()).find()) {
-                            browserTJobs.add(JenkinsfileRenderer.idOf(tJob));
-                            break;
-                        }
-                    }
-                    if (firstTJobName == null) {
-                        firstTJobName = JenkinsfileRenderer.idOf(tJob);
-                    }
-                }
+        for (TJob tJob : tJobsWithTests(activities)) {
+            envFileWriter.write(JenkinsfileRenderer.environmentOf(tJob, config), tJob);
+            if (usesBrowser(tJob, browserResource)) {
+                browserTJobs.add(JenkinsfileRenderer.idOf(tJob));
+            }
+            if (firstTJobName == null) {
+                firstTJobName = JenkinsfileRenderer.idOf(tJob);
             }
         }
         if (firstTJobName == null) {
@@ -82,6 +74,29 @@ public class OrchestrationWriter {
             new ExecutionPlanWriter(paths).write(activities);
         }
         return pipeline;
+    }
+
+    /** The TJobs of the plan that run test cases (not the gateways), in stage order. */
+    private static java.util.List<TJob> tJobsWithTests(Map<Integer, LinkedList<Activity>> activities) {
+        java.util.List<TJob> tJobs = new java.util.ArrayList<>();
+        for (LinkedList<Activity> stage : new TreeMap<>(activities).values()) {
+            for (Activity activity : stage) {
+                if (!JenkinsfileRenderer.isGateway(activity.getTJob())) {
+                    tJobs.add(activity.getTJob());
+                }
+            }
+        }
+        return tJobs;
+    }
+
+    /** True if any resource of the TJob matches the pattern that marks the browsers. */
+    private static boolean usesBrowser(TJob tJob, java.util.regex.Pattern browserResource) {
+        for (giis.retorch.orchestration.model.Resource resource : tJob.getListResourceClasses()) {
+            if (browserResource.matcher(resource.getResourceID()).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

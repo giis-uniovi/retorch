@@ -7,7 +7,6 @@ package giis.retorch.profiling.usageprofile.cost;
 import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
-import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
 import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
 import giis.retorch.profiling.usageprofile.measurement.Load;

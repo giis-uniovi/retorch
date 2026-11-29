@@ -10,7 +10,6 @@ import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
 import giis.retorch.profiling.Base;
 import com.fasterxml.jackson.databind.JsonNode;
-import giis.retorch.profiling.Base;
 import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import org.junit.Rule;
