@@ -152,7 +152,7 @@ public class UsageProfileGeneratorTests {
     public void testJsonGraphIsPresentAsNullOrAsNodes() throws IOException {
         ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage.csv"));
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(
-                ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")), m.tjobMetrics(m.toTimeline()));
+                ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog());
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
         JsonNode withGraph = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph)));

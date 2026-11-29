@@ -22,9 +22,4 @@ public final class TJobMetrics {
         this.peakCpu = peakCpu;
         this.peakMemGb = peakMemGb;
     }
-
-    /** Values in the order start, setup, exec, teardown, peak CPU, peak memory. */
-    public Double[] toArray() {
-        return new Double[]{startSec, setupSec, execSec, teardownSec, peakCpu, peakMemGb};
-    }
 }

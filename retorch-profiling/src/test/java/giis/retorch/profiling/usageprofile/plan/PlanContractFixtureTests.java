@@ -36,7 +36,7 @@ public class PlanContractFixtureTests {
             }
             assertEquals(new HashSet<>(ExecutionPlanReader.NODE_FIELDS), fields);
         }
-        List<ExecutionPlanReader.PlanNode> nodes = ExecutionPlanReader.read(fixture("executionplan.json"));
+        List<PlanNode> nodes = ExecutionPlanReader.read(fixture("executionplan.json")).nodes();
         assertEquals(plan.get("tjobs").size(), nodes.size());
         assertEquals("tjoba", nodes.get(0).id);
         assertEquals(Arrays.asList("tjoba"), nodes.get(1).predecessors);

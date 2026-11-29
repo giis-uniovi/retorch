@@ -6,6 +6,8 @@ package giis.retorch.profiling.usageprofile;
 
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
+import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
+import giis.retorch.profiling.usageprofile.plan.PlanNode;
 
 import org.junit.Test;
 
@@ -28,7 +30,7 @@ public class ContractFixturesTests {
     @Test
     public void testThePlanFixtureAndTheUsageFixtureDescribeTheSameTJobs() throws Exception {
         Set<String> inPlan = new HashSet<>();
-        for (ExecutionPlanReader.PlanNode n : ExecutionPlanReader.read(fixture("executionplan.json"))) {
+        for (PlanNode n : ExecutionPlanReader.read(fixture("executionplan.json")).nodes()) {
             inPlan.add(n.id);
         }
         List<String> measured = new ArrayList<>(ExecutionMeasurements.read(fixture("usage.csv"))

@@ -4,7 +4,6 @@
  */
 package giis.retorch.profiling.main;
 
-import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import org.junit.Rule;
 import org.junit.Test;
@@ -15,9 +14,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -36,13 +32,6 @@ public class UsageProfileRequestTests {
     private static PriceCatalog catalog() {
         return PriceCatalog.builder().fetchedAt(1700000000000L)
                 .addVm(new PriceCatalog.VmOffer("P", "r1", "big", 4, 8, 3.6)).build();
-    }
-
-    private static ExecutionPlanReader.PlanNode node(String id, String... resources) {
-        ExecutionPlanReader.PlanNode n = new ExecutionPlanReader.PlanNode();
-        n.id = id;
-        n.resources = new ArrayList<>(Arrays.asList(resources));
-        return n;
     }
 
     @Test
@@ -74,16 +63,6 @@ public class UsageProfileRequestTests {
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("prices"));
         }
-    }
-
-    @Test
-    public void testBrowserTjobsUseThePatternCaseInsensitively() {
-        List<ExecutionPlanReader.PlanNode> plan = Arrays.asList(node("a", "executor"), node("b", "executor", "Browser-Chrome"),
-                node("c", "Selenium-Hub"));
-        assertEquals(1, UsageProfileApi.browserTjobs(plan, "browser").size());
-        assertTrue(UsageProfileApi.browserTjobs(plan, "browser").contains("b"));
-        assertTrue(UsageProfileApi.browserTjobs(plan, "SELENIUM").contains("c"));
-        assertTrue(UsageProfileApi.browserTjobs(new ArrayList<ExecutionPlanReader.PlanNode>(), "browser").isEmpty());
     }
 
     @Test

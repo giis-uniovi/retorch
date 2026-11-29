@@ -10,9 +10,9 @@ import giis.retorch.profiling.usageprofile.dto.report.SutInfoDTO;
 import giis.retorch.profiling.usageprofile.cost.CostCalculator;
 import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
+import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
-import giis.retorch.profiling.usageprofile.pricing.PriceSource;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
 import giis.retorch.profiling.usageprofile.report.AppIcon;
 import giis.retorch.profiling.usageprofile.report.UsageProfileGenerator;
@@ -20,14 +20,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
 /**
  * {@code UsageProfileApi} generates the usage profile of an execution: an interactive HTML usage profile with the
@@ -47,38 +41,24 @@ public class UsageProfileApi {
         PriceCatalog catalog = request.catalog() != null ? request.catalog() : request.priceSource().load();
         ExecutionMeasurements measurements = ExecutionMeasurements.read(Paths.get(request.usageCsv()));
         Timeline timeline = measurements.toTimeline();
-        Path planFile = existingPlanFile(request.executionPlanJson());
-        List<ExecutionPlanReader.PlanNode> plan = planFile == null
-                ? Collections.<ExecutionPlanReader.PlanNode>emptyList() : ExecutionPlanReader.read(planFile);
+        ExecutionPlan plan = readPlan(request.executionPlanJson());
         CostReportDTO report = new CostCalculator().calculate(timeline, catalog,
-                browserTjobs(plan, request.browserResourcePattern()));
-        ExecutionGraphDTO graph = planFile == null ? null
-                : ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage());
+                plan.browserTjobs(request.browserResourcePattern()));
+        ExecutionGraphDTO graph = plan.isPresent()
+                ? ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage())
+                : null;
         new UsageProfileGenerator().generate(request.planName(), timeline, report, catalog, graph, SutInfoDTO.detect(),
                 request.appIcon() != null ? AppIcon.read(request.appIcon()) : AppIcon.detectAndRead(), out);
         log.info("Usage profile written to {}", out);
     }
 
-    /** The execution plan file, or null (no graph) if none was given or it does not exist; an empty plan is not null. */
-    private static Path existingPlanFile(String executionPlanJson) {
-        if (executionPlanJson == null || executionPlanJson.isEmpty() || !Files.exists(Paths.get(executionPlanJson))) {
+    /** The plan of the file, or {@link ExecutionPlan#none()} (no graph) if none was given or it does not exist. */
+    private static ExecutionPlan readPlan(String executionPlanJson) throws IOException {
+        ExecutionPlan plan = ExecutionPlanReader.read(
+                executionPlanJson == null || executionPlanJson.isEmpty() ? null : Paths.get(executionPlanJson));
+        if (!plan.isPresent()) {
             log.info("No execution plan file, the usage profile will not include the execution graph");
-            return null;
         }
-        return Paths.get(executionPlanJson);
-    }
-
-    /** TJobs that use a browser: those with a resource whose name contains {@code pattern} (case-insensitive). */
-    static Set<String> browserTjobs(List<ExecutionPlanReader.PlanNode> plan, String pattern) {
-        Set<String> ids = new HashSet<>();
-        String wanted = pattern.toLowerCase(Locale.ROOT);
-        for (ExecutionPlanReader.PlanNode node : plan) {
-            for (String resource : node.resources) {
-                if (resource.toLowerCase(Locale.ROOT).contains(wanted)) {
-                    ids.add(node.id);
-                }
-            }
-        }
-        return ids;
+        return plan;
     }
 }

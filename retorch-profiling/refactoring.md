@@ -209,11 +209,11 @@ Specs: `utils.md` se convierte en `shared.md` (y se cambia la fila del README); 
 - Quitar las constantes reexportadas de §3.1 (los tests pasan a usar los enums).
 - **Cambio de comportamiento (hecho, con test):** `UsageCsvReader` rechaza un `kind` desconocido con `IOException` en lugar de
   tratarlo como `sample` (pasa a `ProfilingException` en la fase 1).
-- **Pendiente de esta fase, para la 3:** `TJobMetrics.toArray()` se conserva hasta que `GraphNodeDTO` deje de recibir `Double[]`.
+- `TJobMetrics.toArray()` se eliminó en la fase 3.
 
 Specs: `dto-measurement.md`, `dto-cost.md`, `dto-report.md` (`MetaDTO`), `measurement.md`, `cost.md`.
 
-### Fase 3: plan y grafo
+### Fase 3: plan y grafo (HECHA)
 - `ExecutionPlan` (valor inmutable): `nodes()`, `isPresent()`, `browserTjobs(pattern)` (traído desde `UsageProfilerToolBox`),
   y `ExecutionPlan.none()` como Null Object. Con eso desaparecen los dos `planFile == null ? …`.
   `ExecutionPlanReader.read(Path)` devuelve `ExecutionPlan`, y un `Path` nulo o inexistente da `none()`.

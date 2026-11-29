@@ -17,6 +17,8 @@ import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.cost.CostCalculator;
 import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
+import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
+import giis.retorch.profiling.usageprofile.plan.PlanNode;
 import giis.retorch.profiling.usageprofile.report.UsageProfileGenerator;
 import org.junit.Test;
 
@@ -86,7 +88,7 @@ public class UsageProfilePageTests {
     static Path writeFixturePage(Path output, String appIconSvg) throws IOException {
         ExecutionMeasurements measurements = ExecutionMeasurements.read(Paths.get(DATA + "usage-containers.csv"));
         Timeline timeline = measurements.toTimeline();
-        List<ExecutionPlanReader.PlanNode> plan = ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json"));
+        ExecutionPlan plan = ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json"));
         PriceCatalog catalog = richCatalog();
         CostReportDTO report = new CostCalculator().calculate(timeline, catalog, new HashSet<>(Arrays.asList("TJOBB")));
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage());

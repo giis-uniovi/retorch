@@ -67,7 +67,7 @@ public class PageJsonBenchmarkTests extends Base {
                     ? ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")),
                             m.tjobMetrics(m.toTimeline()), m.containerUsage())
                     : ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")),
-                            m.tjobMetrics(m.toTimeline()));
+                            m.tjobMetrics(m.toTimeline()), java.util.Collections.<String, java.util.List<giis.retorch.profiling.usageprofile.dto.measurement.ContainerUsageDTO>>emptyMap());
         }
         Path out = tmp.getRoot().toPath().resolve(name + ".html");
         new UsageProfileGenerator().generate("Plan", m.toTimeline(), report, catalog, graph,

@@ -11,18 +11,23 @@ import org.junit.Test;
 
 import java.io.IOException;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static giis.retorch.profiling.usageprofile.TestFixtures.*;
 
 public class ExecutionPlanTests {
 
     @Test
     public void testExecutionPlanIsRead() throws IOException {
-        java.util.List<ExecutionPlanReader.PlanNode> plan = ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json"));
+        ExecutionPlan executionPlan = ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json"));
+        assertTrue(executionPlan.isPresent());
+        List<PlanNode> plan = executionPlan.nodes();
         assertEquals(3, plan.size());
         assertEquals("tjobb", plan.get(1).id);
         assertEquals(1, plan.get(1).stage);
@@ -33,10 +38,44 @@ public class ExecutionPlanTests {
     }
 
     @Test
+    public void testMissingFileOrNoPathIsNoPlanButAnEmptyPlanIsPresent() throws IOException {
+        assertFalse(ExecutionPlanReader.read(null).isPresent());
+        assertFalse(ExecutionPlanReader.read(Paths.get(DATA + "does-not-exist.json")).isPresent());
+        assertFalse(ExecutionPlan.none().isPresent());
+        assertTrue(ExecutionPlan.none().nodes().isEmpty());
+        assertTrue(ExecutionPlan.of(new ArrayList<PlanNode>()).isPresent());
+    }
+
+    @Test
+    public void testPlanNodeIsImmutableAndMissingListsAreEmpty() {
+        PlanNode node = new PlanNode("a", 2, null, null, Arrays.asList("b"));
+        assertTrue(node.resources.isEmpty());
+        assertTrue(node.tests.isEmpty());
+        try {
+            node.predecessors.add("c");
+            fail("the lists of a plan node must not be modifiable");
+        } catch (UnsupportedOperationException expected) {
+            assertEquals(Arrays.asList("b"), node.predecessors);
+        }
+    }
+
+    @Test
+    public void testBrowserTjobsUseThePatternCaseInsensitively() {
+        ExecutionPlan plan = ExecutionPlan.of(Arrays.asList(
+                new PlanNode("a", 0, Arrays.asList("executor"), null, null),
+                new PlanNode("b", 0, Arrays.asList("executor", "Browser-Chrome"), null, null),
+                new PlanNode("c", 0, Arrays.asList("Selenium-Hub"), null, null)));
+        assertEquals(1, plan.browserTjobs("browser").size());
+        assertTrue(plan.browserTjobs("browser").contains("b"));
+        assertTrue(plan.browserTjobs("SELENIUM").contains("c"));
+        assertTrue(ExecutionPlan.none().browserTjobs("browser").isEmpty());
+    }
+
+    @Test
     public void testGraphMergesPlanAndMeasurementsAndKeepsNullsForUnmeasuredTJobs() throws IOException {
         ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(DATA + "usage.csv"));
         ExecutionGraphDTO graph = ExecutionGraphBuilder.build(
-                ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")), m.tjobMetrics(m.toTimeline()));
+                ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
         assertEquals(3, graph.nodes.size());
         GraphNodeDTO b = graph.nodes.get(1);
         assertEquals("tjobb", b.id);

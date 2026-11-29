@@ -33,26 +33,21 @@ public final class GraphNodeDTO {
     /** Usage per container, sorted by name; empty when there is no container information. Never null. */
     public final List<ContainerUsageDTO> containers;
 
-    /** Plan data of a node plus its (nullable) measured values and no container information. */
-    public GraphNodeDTO(String id, int stage, List<String> resources, List<String> tests, List<String> predecessors,
-                     Double[] measured) {
-        this(id, stage, resources, tests, predecessors, measured, null);
-    }
-
     /** Plan data of a node plus its (nullable) measured values and its containers ({@code null} means none). */
     public GraphNodeDTO(String id, int stage, List<String> resources, List<String> tests, List<String> predecessors,
-                     Double[] measured, List<ContainerUsageDTO> containers) {
+                        Double startSec, Double setupSec, Double execSec, Double teardownSec, Double peakCpu,
+                        Double peakMemGb, List<ContainerUsageDTO> containers) {
         this.id = id;
         this.stage = stage;
-        this.resources = resources;
-        this.tests = tests;
-        this.predecessors = predecessors;
-        this.startSec = measured[0];
-        this.setupSec = measured[1];
-        this.execSec = measured[2];
-        this.teardownSec = measured[3];
-        this.peakCpu = measured[4];
-        this.peakMemGb = measured[5];
+        this.resources = Collections.unmodifiableList(new ArrayList<>(resources));
+        this.tests = Collections.unmodifiableList(new ArrayList<>(tests));
+        this.predecessors = Collections.unmodifiableList(new ArrayList<>(predecessors));
+        this.startSec = startSec;
+        this.setupSec = setupSec;
+        this.execSec = execSec;
+        this.teardownSec = teardownSec;
+        this.peakCpu = peakCpu;
+        this.peakMemGb = peakMemGb;
         this.containers = containers == null ? Collections.<ContainerUsageDTO>emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(containers));
     }

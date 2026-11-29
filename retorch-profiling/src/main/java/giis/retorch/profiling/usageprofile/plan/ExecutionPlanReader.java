@@ -8,8 +8,11 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -20,21 +23,11 @@ import java.util.List;
 public final class ExecutionPlanReader {
 
     /** The properties of every TJob of the file, the contract with the orchestration module (extra ones are ignored). */
-    public static final List<String> NODE_FIELDS = java.util.Collections.unmodifiableList(
-            java.util.Arrays.asList("id", "stage", "resources", "tests", "predecessors"));
+    public static final List<String> NODE_FIELDS = Collections.unmodifiableList(
+            Arrays.asList("id", "stage", "resources", "tests", "predecessors"));
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private ExecutionPlanReader() {
-    }
-
-    /** A TJob of the plan. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class PlanNode {
-        public String id;
-        public int stage;
-        public List<String> resources = new ArrayList<>();
-        public List<String> tests = new ArrayList<>();
-        public List<String> predecessors = new ArrayList<>();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -42,9 +35,15 @@ public final class ExecutionPlanReader {
         public List<PlanNode> tjobs = new ArrayList<>();
     }
 
-    /** The TJobs of the plan file, in file order; an empty list if the file has none. */
-    public static List<PlanNode> read(Path planJson) throws IOException {
+    /**
+     * The plan of the file: {@link ExecutionPlan#none()} if {@code planJson} is null or the file does not exist, else its
+     * TJobs in file order (possibly none).
+     */
+    public static ExecutionPlan read(Path planJson) throws IOException {
+        if (planJson == null || !Files.exists(planJson)) {
+            return ExecutionPlan.none();
+        }
         PlanFile file = MAPPER.readValue(planJson.toFile(), PlanFile.class);
-        return file.tjobs == null ? new ArrayList<PlanNode>() : file.tjobs;
+        return ExecutionPlan.of(file.tjobs == null ? new ArrayList<PlanNode>() : file.tjobs);
     }
 }
