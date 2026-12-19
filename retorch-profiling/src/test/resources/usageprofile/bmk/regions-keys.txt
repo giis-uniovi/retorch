@@ -1,0 +1,3 @@
+azure/aws only: azure=westeurope,northeurope;aws=eu-west-1
+with oracle: azure=westeurope;aws=eu-west-1;oracle=global
+with oracle and ibm: azure=westeurope;aws=eu-west-1;oracle=global;ibm=us-south,eu-de

@@ -1,0 +1,45 @@
+{
+  "schemaVersion" : 3,
+  "fetchedAtEpochMs" : 1700000000000,
+  "regionsKey" : "bmk",
+  "vms" : [ {
+    "provider" : "Azure",
+    "region" : "westeurope",
+    "name" : "Standard_D2s_v5",
+    "vcpu" : 2.0,
+    "memGb" : 8.0,
+    "hourly" : 0.115,
+    "reservations" : [ {
+      "termYears" : 1,
+      "payment" : "ALL_UPFRONT",
+      "effectiveHourly" : 0.1
+    }, {
+      "termYears" : 3,
+      "payment" : "ALL_UPFRONT",
+      "effectiveHourly" : 0.06666666666666667
+    } ]
+  }, {
+    "provider" : "Azure",
+    "region" : "westeurope",
+    "name" : "Standard_D4s_v5",
+    "vcpu" : 4.0,
+    "memGb" : 16.0,
+    "hourly" : 0.23,
+    "reservations" : [ ]
+  } ],
+  "containers" : [ {
+    "provider" : "Azure",
+    "region" : "westeurope",
+    "service" : "Container Instances",
+    "vcpuHour" : 0.0466,
+    "gbHour" : 0.00511
+  } ],
+  "storage" : [ {
+    "provider" : "Azure",
+    "region" : "westeurope",
+    "name" : "Standard SSD (E10)",
+    "gbMonth" : 0.075
+  } ],
+  "browsers" : [ ],
+  "warnings" : [ ]
+}
