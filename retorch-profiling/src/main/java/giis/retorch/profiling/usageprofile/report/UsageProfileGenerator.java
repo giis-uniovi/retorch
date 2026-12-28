@@ -4,9 +4,6 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
-import giis.retorch.profiling.shared.JsonUtil;
-import giis.retorch.profiling.shared.ResourceUtil;
-import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
 import giis.retorch.profiling.usageprofile.dto.plan.ExecutionGraphDTO;
 import giis.retorch.profiling.usageprofile.dto.report.SutInfoDTO;
@@ -18,10 +15,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Set;
-import java.util.TreeSet;
-
-import static giis.retorch.profiling.usageprofile.report.PageResources.DIR;
 
 /**
  * Writes the interactive usage profile: a single self-contained HTML file (data and Apache ECharts are inlined, so
@@ -53,33 +46,11 @@ public class UsageProfileGenerator {
      * @param output     file to write, e.g. {@code usageprofile.html}
      */
     public void generate(UsageProfileDTO data, String appIconSvg, Path output) throws IOException {
-        // the JSON goes last: it is user data and must never be scanned for placeholders
-        String html = ResourceUtil.read(DIR + "usageprofile.html")
-                .replace("/*CSS*/", ResourceUtil.read(DIR + "usageprofile.css"))
-                .replace("<!--HEADER_LOGO_SVG-->", ResourceUtil.read(DIR + "giis-logo.svg"))
-                .replace("<!--FOOTER_SVG-->", ResourceUtil.read(DIR + "giis-footer.svg"))
-                .replace("/*FAVICON*/", PageResources.favicon())
-                .replace("/*ECHARTS*/", PageResources.inlineScript(ResourceUtil.read(DIR + "echarts.min.js")))
-                .replace("/*APP*/", PageResources.inlineScript(PageResources.appScript()))
-                .replace("/*I18N*/", PageResources.translations().replace("</", "<\\/"))
-                .replace("/*ICONS*/", PageResources.icons(valuesOf(data, false), valuesOf(data, true), appIconSvg).replace("</", "<\\/"))
-                .replace("/*DATA*/", toJson(data).replace("</", "<\\/"));
+        String html = UsageProfilePage.render(data, appIconSvg);
         if (output.getParent() != null) {
             Files.createDirectories(output.getParent());
         }
         Files.write(output, html.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** The values of the alternatives (their providers or their kinds), sorted. */
-    private static Set<String> valuesOf(UsageProfileDTO data, boolean kinds) {
-        Set<String> values = new TreeSet<>();
-        for (AlternativeDTO alternative : data.alternatives) {
-            values.add(kinds ? alternative.kind.name() : alternative.provider);
-        }
-        return values;
-    }
-
-    static String toJson(UsageProfileDTO data) throws IOException {
-        return JsonUtil.mapper().writeValueAsString(data);
-    }
 }

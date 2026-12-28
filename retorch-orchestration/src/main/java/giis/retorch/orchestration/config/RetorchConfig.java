@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * Typed, read-only view of {@code retorchCI.properties}. Required properties fail with a message that names the
@@ -61,7 +62,7 @@ public class RetorchConfig {
     public static final String DEFAULT_BROWSER_RESOURCE_PATTERN = "browser";
 
     /** Regex characters accepted: the value ends up between single quotes of a shell script. */
-    private static final Pattern BROWSER_IMAGES_REGEX = Pattern.compile("[A-Za-z0-9_./:|()?*+^\\[\\]{},-]+");
+    private static final Pattern BROWSER_REGEX_CHARACTERS = Pattern.compile("[A-Za-z0-9_./:|()?*+^\\[\\]{},-]+");
 
     private static final String TJOB_NAME_TOKEN = "$TJOB_NAME";
 
@@ -244,17 +245,7 @@ public class RetorchConfig {
         if (value.isEmpty()) {
             return Optional.empty();
         }
-        try {
-            if (BROWSER_IMAGES_REGEX.matcher(value).matches()) {
-                Pattern.compile(value);
-                return Optional.of(value);
-            }
-        } catch (java.util.regex.PatternSyntaxException e) {
-            // reported below
-        }
-        throw new IllegalStateException("The property '" + BROWSER_CONTAINER_IMAGES_PROPERTY + "' must be a regular "
-                + "expression over the image names with only letters, digits and _ . / : | ( ) ? * + ^ [ ] { } , - but is '"
-                + value + "' in " + source);
+        return Optional.of(compileBrowserRegex(BROWSER_CONTAINER_IMAGES_PROPERTY, value, "image names", 0).pattern());
     }
 
     /**
@@ -269,15 +260,19 @@ public class RetorchConfig {
         if (value.isEmpty()) {
             value = DEFAULT_BROWSER_RESOURCE_PATTERN;
         }
+        return compileBrowserRegex(BROWSER_RESOURCE_PATTERN_PROPERTY, value, "resource ids", Pattern.CASE_INSENSITIVE);
+    }
+
+    private Pattern compileBrowserRegex(String property, String value, String target, int flags) {
         try {
-            if (BROWSER_IMAGES_REGEX.matcher(value).matches()) {
-                return Pattern.compile(value, Pattern.CASE_INSENSITIVE);
+            if (BROWSER_REGEX_CHARACTERS.matcher(value).matches()) {
+                return Pattern.compile(value, flags);
             }
-        } catch (java.util.regex.PatternSyntaxException e) {
+        } catch (PatternSyntaxException e) {
             // reported below
         }
-        throw new IllegalStateException("The property '" + BROWSER_RESOURCE_PATTERN_PROPERTY + "' must be a regular "
-                + "expression over the resource ids with only letters, digits and _ . / : | ( ) ? * + ^ [ ] { } , - but is '"
+        throw new IllegalStateException("The property '" + property + "' must be a regular "
+                + "expression over the " + target + " with only letters, digits and _ . / : | ( ) ? * + ^ [ ] { } , - but is '"
                 + value + "' in " + source);
     }
 

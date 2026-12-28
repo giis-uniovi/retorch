@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Properties;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -54,6 +55,19 @@ public class UsageProfileMainTests {
         String cache = writeCache();
         assertEquals(1, UsageProfileMain.run(new String[]{"P", new File(tmp.getRoot(), "none.csv").getPath(),
             new File(tmp.getRoot(), "o.html").getPath(), "westeurope", "eu-west-1", cache}, new Properties(), NO_ENV));
+    }
+
+    @Test
+    public void testInvalidSampleReturns1WithoutWritingAPage() throws IOException {
+        File csv = tmp.newFile("invalid.csv");
+        String input = "kind;tjobname;stage;item;start;end;cpu_percent;mem_bytes;disk_bytes\n"
+                + "sample;tjoba;0;web;1700000012;;invalid;1024;0\n";
+        Files.write(csv.toPath(), input.getBytes(StandardCharsets.UTF_8));
+        File report = new File(tmp.getRoot(), "page.html");
+        String[] args = {"P", csv.getPath(), report.getPath(), "westeurope", "eu-west-1", writeCache()};
+
+        assertEquals(1, UsageProfileMain.run(args, new Properties(), NO_ENV));
+        assertFalse(report.exists());
     }
 
     @Test

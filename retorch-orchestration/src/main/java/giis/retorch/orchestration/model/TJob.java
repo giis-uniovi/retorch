@@ -1,6 +1,15 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -24,13 +33,9 @@ public class TJob {
     public static final String LIFECYCLE_TESTEXECUTION_NAME = "testexec";
     public static final String LIFECYCLE_TEARDOWN_NAME = "teardown";
 
-    protected static final Set<String> LIST_TJOB_LIFECYCLE;
-    static {
-        LIST_TJOB_LIFECYCLE = new HashSet<>();
-        LIST_TJOB_LIFECYCLE.add(LIFECYCLE_SETUP_NAME);
-        LIST_TJOB_LIFECYCLE.add(LIFECYCLE_TESTEXECUTION_NAME);
-        LIST_TJOB_LIFECYCLE.add(LIFECYCLE_TEARDOWN_NAME);
-    }
+    private static final List<String> LIFECYCLE_ORDER =
+            Arrays.asList(LIFECYCLE_SETUP_NAME, LIFECYCLE_TESTEXECUTION_NAME, LIFECYCLE_TEARDOWN_NAME);
+    protected static final Set<String> LIST_TJOB_LIFECYCLE = new HashSet<>(LIFECYCLE_ORDER);
 
     /**
      * Default constructor of the TJob. The list of test cases and resources are instantiated and the concurrency
@@ -46,7 +51,7 @@ public class TJob {
     public TJob(String idTJob, int stage, List<Resource> resourceInstances) {
         this.listTestCases = new LinkedList<>();
         this.idTJob = idTJob;
-        this.listResourceEntities = resourceInstances;
+        this.listResourceEntities = new LinkedList<>(resourceInstances);
         this.stage = stage;
     }
 
@@ -74,13 +79,9 @@ public class TJob {
                 intraTJobSchedule + '\'' + ", con " + tJobConcurrency + ']';
     }
 
-    public static Set<String> getListTJobLifecyclesNames() {return LIST_TJOB_LIFECYCLE;}
+    public static Set<String> getListTJobLifecyclesNames() {return new HashSet<>(LIST_TJOB_LIFECYCLE);}
     public static List<String> getListTJobLifecyclesWithDesiredOrder() {
-        LinkedList<String> desiredDataOrder = new LinkedList<>();
-        desiredDataOrder.add(TJob.LIFECYCLE_SETUP_NAME);
-        desiredDataOrder.add(TJob.LIFECYCLE_TESTEXECUTION_NAME);
-        desiredDataOrder.add(TJob.LIFECYCLE_TEARDOWN_NAME);
-        return desiredDataOrder;
+        return new LinkedList<>(LIFECYCLE_ORDER);
     }
 
     public double getElasticityCostResources() {return elasticityCostResources;}

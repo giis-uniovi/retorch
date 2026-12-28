@@ -15,12 +15,7 @@ import giis.retorch.profiling.usageprofile.measurement.Timeline;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.ToDoubleFunction;
 
 /**
@@ -34,76 +29,25 @@ final class VmCost implements IAlternativeCost {
 
     static final String COI = "COI";
     static final String IDLE = "(idle)";
-    private static final int VMS_PER_PROVIDER = 3;
     private static final double SECONDS_PER_MONTH = 30.0 * 86400;
 
     @Override
     public List<AlternativeDTO> calculate(CostContext context, List<AlternativeDTO> existing) {
         List<AlternativeDTO> result = new ArrayList<>();
         double provisionedGb = Math.max(1, Math.ceil(context.peakDiskGb));
-        for (List<String> providerRegion : providerRegions(context.catalog)) {
-            result.addAll(forProviderRegion(context, providerRegion.get(0), providerRegion.get(1), provisionedGb));
+        for (VmSelection selection : VmSelection.byProviderRegion(context.catalog)) {
+            List<PriceCatalog.VmOffer> offers = selection.cheapestFittingShapes(context.peakCpu, context.peakMemGb);
+            if (offers.isEmpty()) {
+                context.warnings.add("No " + selection.provider + " VM in " + selection.region
+                        + " is large enough for the peak usage (" + ProfilingUtil.fmt(context.peakCpu) + " vCPU, "
+                        + ProfilingUtil.fmt(context.peakMemGb) + " GB)");
+            }
+            PriceCatalog.StorageRate disk = selection.cheapestStorage(context.catalog);
+            for (PriceCatalog.VmOffer vm : offers) {
+                result.add(alternative(context.timeline, vm, disk, provisionedGb));
+            }
         }
         return result;
-    }
-
-    /** The (provider, region) pairs of the catalog, in order of first appearance. */
-    private static Set<List<String>> providerRegions(PriceCatalog catalog) {
-        Set<List<String>> providerRegions = new LinkedHashSet<>();
-        for (PriceCatalog.VmOffer vm : catalog.vms) {
-            providerRegions.add(Arrays.asList(vm.provider, vm.region));
-        }
-        return providerRegions;
-    }
-
-    private static List<AlternativeDTO> forProviderRegion(CostContext context, String provider, String region,
-                                                       double provisionedGb) {
-        List<PriceCatalog.VmOffer> offers = cheapestFittingShapes(context.catalog, provider, region, context.peakCpu,
-                context.peakMemGb);
-        if (offers.isEmpty()) {
-            context.warnings.add("No " + provider + " VM in " + region + " is large enough for the peak usage ("
-                    + ProfilingUtil.fmt(context.peakCpu) + " vCPU, " + ProfilingUtil.fmt(context.peakMemGb) + " GB)");
-        }
-        PriceCatalog.StorageRate disk = cheapestStorage(context.catalog, provider, region);
-        List<AlternativeDTO> result = new ArrayList<>();
-        for (PriceCatalog.VmOffer vm : offers) {
-            result.add(alternative(context.timeline, vm, disk, provisionedGb));
-        }
-        return result;
-    }
-
-    /** The cheapest VMs of distinct shape of one provider and region that fit the peak (possibly none). */
-    private static List<PriceCatalog.VmOffer> cheapestFittingShapes(PriceCatalog catalog, String provider,
-                                                                    String region, double peakCpu, double peakMemGb) {
-        List<PriceCatalog.VmOffer> fitting = new ArrayList<>();
-        for (PriceCatalog.VmOffer vm : catalog.vms) {
-            if (vm.provider.equals(provider) && vm.region.equals(region)
-                    && vm.vcpu >= peakCpu && vm.memGb >= peakMemGb) {
-                fitting.add(vm);
-            }
-        }
-        fitting.sort(Comparator.comparingDouble(v -> v.hourly));
-        List<PriceCatalog.VmOffer> chosen = new ArrayList<>();
-        Set<String> shapes = new HashSet<>();
-        for (PriceCatalog.VmOffer vm : fitting) {
-            if (chosen.size() == VMS_PER_PROVIDER) {
-                break;
-            }
-            if (shapes.add(vm.vcpu + "/" + vm.memGb)) {
-                chosen.add(vm);
-            }
-        }
-        return chosen;
-    }
-
-    private static PriceCatalog.StorageRate cheapestStorage(PriceCatalog catalog, String provider, String region) {
-        PriceCatalog.StorageRate best = null;
-        for (PriceCatalog.StorageRate s : catalog.storage) {
-            if (s.provider.equals(provider) && s.region.equals(region) && (best == null || s.gbMonth < best.gbMonth)) {
-                best = s;
-            }
-        }
-        return best;
     }
 
     private static AlternativeDTO alternative(Timeline timeline, PriceCatalog.VmOffer vm, PriceCatalog.StorageRate disk,

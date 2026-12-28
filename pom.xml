@@ -39,7 +39,6 @@
 
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
 
-        <mockito.version>4.11.0</mockito.version>
 
         <commons.collections.version>4.6.0</commons.collections.version>
 
@@ -80,12 +79,6 @@
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-databind</artifactId>
                 <version>${jacksonjson.version}</version>
-            </dependency>
-            <dependency><!-- Mockito is used to get the logs and check that the errors appear  https://mvnrepository.com/artifact/org.mockito/mockito-core -->
-                <groupId>org.mockito</groupId>
-                <artifactId>mockito-core</artifactId>
-                <version>${mockito.version}</version>
-                <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.apache.commons</groupId>

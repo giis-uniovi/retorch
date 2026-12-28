@@ -7,17 +7,17 @@ package giis.retorch.orchestration.orchestrator;
 import giis.retorch.orchestration.config.CustomHook;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
-import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.ExecutionPlan;
+import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
 import org.apache.commons.io.FileUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedList;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Edge of the orchestration: renders the pipeline ({@link JenkinsfileRenderer}, no side effects) and writes
@@ -44,54 +44,37 @@ public class OrchestrationWriter {
      * @return the text of the Jenkinsfile (the caller decides where to write it)
      */
     public String generate(ExecutionPlan plan, RetorchConfig config, String systemName) throws IOException {
-        Map<Integer, LinkedList<Activity>> activities = plan.getSortedActivities();
+        List<TJob> jobs = plan.getTJobs();
+        if (jobs.isEmpty()) {
+            throw new IllegalArgumentException("The plan has no TJob with test cases");
+        }
         String pipeline = new JenkinsfileRenderer(readCustomJenkinsPostSteps()).render(plan, config);
+        Pattern browserResource = config.browserResourcePattern();
 
         if (Files.exists(paths.scriptsDir())) {
             FileUtils.deleteDirectory(paths.scriptsDir().toFile());
         }
         Files.deleteIfExists(paths.executionPlanFile()); // never keep the plan of a previous generation
         EnvFileWriter envFileWriter = new EnvFileWriter(paths);
-        String firstTJobName = null;
-        java.util.List<String> browserTJobs = new java.util.ArrayList<>();
-        java.util.regex.Pattern browserResource = config.browserResourcePattern();
-        for (TJob tJob : tJobsWithTests(activities)) {
+        List<String> browserTJobs = new ArrayList<>();
+        for (TJob tJob : jobs) {
             envFileWriter.write(JenkinsfileRenderer.environmentOf(tJob, config), tJob);
             if (usesBrowser(tJob, browserResource)) {
                 browserTJobs.add(JenkinsfileRenderer.idOf(tJob));
             }
-            if (firstTJobName == null) {
-                firstTJobName = JenkinsfileRenderer.idOf(tJob);
-            }
-        }
-        if (firstTJobName == null) {
-            throw new IllegalArgumentException("The plan has no TJob with test cases");
         }
         ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths, systemName);
         scriptGenerator.generateScriptsTJob(browserTJobs);
-        scriptGenerator.generateScriptsCOI(firstTJobName);
+        scriptGenerator.generateScriptsCOI(JenkinsfileRenderer.idOf(jobs.get(0)));
         if (config.profiling()) {
-            new ExecutionPlanWriter(paths).write(activities);
+            new ExecutionPlanWriter(paths).write(plan.getSortedActivities());
         }
         return pipeline;
     }
 
-    /** The TJobs of the plan that run test cases (not the gateways), in stage order. */
-    private static java.util.List<TJob> tJobsWithTests(Map<Integer, LinkedList<Activity>> activities) {
-        java.util.List<TJob> tJobs = new java.util.ArrayList<>();
-        for (LinkedList<Activity> stage : new TreeMap<>(activities).values()) {
-            for (Activity activity : stage) {
-                if (!JenkinsfileRenderer.isGateway(activity.getTJob())) {
-                    tJobs.add(activity.getTJob());
-                }
-            }
-        }
-        return tJobs;
-    }
-
     /** True if any resource of the TJob matches the pattern that marks the browsers. */
-    private static boolean usesBrowser(TJob tJob, java.util.regex.Pattern browserResource) {
-        for (giis.retorch.orchestration.model.Resource resource : tJob.getListResourceClasses()) {
+    private static boolean usesBrowser(TJob tJob, Pattern browserResource) {
+        for (Resource resource : tJob.getListResourceClasses()) {
             if (browserResource.matcher(resource.getResourceID()).find()) {
                 return true;
             }

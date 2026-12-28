@@ -45,7 +45,8 @@ public class SutDetectorTests {
     @Test
     public void testSutAndBranchComeFromTheWorkspaceGitFilesWhenThereIsNoEnvironment() throws IOException {
         File git = tmp.newFolder("ws", ".git");
-        Files.write(new File(git, "config").toPath(), ("[core]\n\tbare = false\n[remote \"origin\"]\n\turl = ssh://git@github.com:22/giis-uniovi/shop.git\n"
+        Files.write(new File(git, "config").toPath(), ("[core]\n\tbare = false\n[remote \"origin\"]\n\turlAlias = ignored\n"
+                + "\turl = ssh://git@github.com:22/giis-uniovi/shop.git\n"
                 + "\tfetch = +refs/heads/*:refs/remotes/origin/*\n").getBytes(StandardCharsets.UTF_8));
         Files.write(new File(git, "HEAD").toPath(), "ref: refs/heads/dev\n".getBytes(StandardCharsets.UTF_8));
         SutInfoDTO sut = SutDetector.detect(new HashMap<String, String>(), git.getParentFile().toPath());

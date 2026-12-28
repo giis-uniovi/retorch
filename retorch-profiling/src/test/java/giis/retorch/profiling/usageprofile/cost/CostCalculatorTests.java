@@ -17,15 +17,51 @@ import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static giis.retorch.profiling.Base.*;
 
 public class CostCalculatorTests {
+
+    @Test
+    public void testInjectedStrategiesReceiveImmutableSnapshots() throws IOException {
+        List<IAlternativeCost> strategies = new ArrayList<>();
+        List<List<AlternativeDTO>> snapshots = new ArrayList<>();
+        AlternativeDTO first = new AlternativeDTO("first", "P", AlternativeKind.VM, "first", "r1", 0,
+                Collections.emptyList());
+        AlternativeDTO second = new AlternativeDTO("second", "P", AlternativeKind.VM, "second", "r1", 0,
+                Collections.emptyList());
+        strategies.add((context, existing) -> {
+            snapshots.add(existing);
+            return Collections.singletonList(first);
+        });
+        strategies.add((context, existing) -> {
+            snapshots.add(existing);
+            try {
+                existing.clear();
+                fail("Previous alternatives must be immutable");
+            } catch (UnsupportedOperationException expected) {
+                assertEquals(Collections.singletonList(first), existing);
+            }
+            return Collections.singletonList(second);
+        });
+        CostCalculator calculator = new CostCalculator(strategies);
+        strategies.clear();
+        CostReportDTO report = calculator.calculate(timeline(), PriceCatalog.builder().build(), NO_BROWSERS);
+
+        assertEquals(Arrays.asList(first, second), report.alternatives);
+        assertTrue(snapshots.get(0).isEmpty());
+        assertEquals(Collections.singletonList(first), snapshots.get(1));
+    }
 
     @Test
     public void testVmCostIsFullyDistributedAndShowsOversubscription() throws IOException {

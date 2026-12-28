@@ -5,18 +5,20 @@
 package giis.retorch.profiling.usageprofile;
 
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
+import giis.retorch.profiling.usageprofile.measurement.TJobMetrics;
+import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.plan.PlanNode;
 
 import org.junit.Test;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-import static giis.retorch.profiling.Base.*;
-import static org.junit.Assert.assertTrue;
+import static giis.retorch.profiling.Base.fixture;
+import static org.junit.Assert.assertEquals;
 
 /**
  * The profiling side of the two contracts shared with the orchestration module: the execution plan written by the
@@ -28,12 +30,19 @@ public class ContractFixturesTests {
 
     @Test
     public void testThePlanFixtureAndTheUsageFixtureDescribeTheSameTJobs() throws Exception {
-        Set<String> inPlan = new HashSet<>();
-        for (PlanNode n : ExecutionPlanReader.read(fixture("executionplan.json")).nodes()) {
-            inPlan.add(n.id);
+        ExecutionPlan plan = ExecutionPlanReader.read(fixture("executionplan.json"));
+        Set<String> jobsWithTests = new HashSet<>();
+        for (PlanNode node : plan.nodes()) {
+            if (!node.tests.isEmpty()) {
+                jobsWithTests.add(node.id);
+            }
         }
-        List<String> measured = new ArrayList<>(ExecutionMeasurements.read(fixture("usage.csv"))
-                .tjobMetrics(ExecutionMeasurements.read(fixture("usage.csv")).toTimeline()).keySet());
-        assertTrue(inPlan.containsAll(measured));
+        ExecutionMeasurements usage = ExecutionMeasurements.read(fixture("usage.csv"));
+        Map<String, TJobMetrics> metrics = usage.tjobMetrics(usage.toTimeline());
+
+        assertEquals(jobsWithTests, metrics.keySet());
+        assertEquals(jobsWithTests, usage.containerUsage().keySet());
+        assertEquals(Collections.singleton("tjobb"), plan.browserTjobs("browser"));
+        assertEquals(20, metrics.get("tjobb").execSec, 0.0);
     }
 }

@@ -1,10 +1,16 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Marker;
 import org.slf4j.MarkerFactory;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
@@ -18,20 +24,20 @@ public class Resource {
 
     public enum type {PHYSICAL, LOGICAL, COMPUTATIONAL}
 
+    private static final Comparator<String> BY_REPLACEMENT_ID = String.CASE_INSENSITIVE_ORDER;
+    private static final Comparator<Capacity> BY_CAPACITY_NAME = Comparator.comparing(Capacity::getName);
+
     Marker errorMarker = MarkerFactory.getMarker("Error");
     private String resourceID;
-    private List<String> hierarchyParent;
-    private List<String> replaceable;
-    private List<Capacity> minimalCapacities;
+    private List<String> hierarchyParent = new LinkedList<>();
+    private List<String> replaceable = new LinkedList<>();
+    private List<Capacity> minimalCapacities = new ArrayList<>();
     private ElasticityModel elasticityModel;
     private type resourceType = type.LOGICAL;
     private String dockerImage;
 
     public Resource(String resourceID) {
-        super();
         this.resourceID = resourceID;
-        this.replaceable = new LinkedList<>();
-        this.hierarchyParent = new LinkedList<>();
     }
 
     public Resource() {}
@@ -55,11 +61,11 @@ public class Resource {
                     @JsonProperty("minimalCapacities")List<Capacity> minimalCapacities,
                     @JsonProperty("dockerImage") String dockerImage) {
         this.resourceID = resourceID;
-        this.hierarchyParent = hierarchyParent;
+        this.hierarchyParent = copyHierarchy(hierarchyParent);
         this.replaceable = sortedIds(replaceable);
         this.elasticityModel = elasticityModel;
         this.resourceType = resourceType;
-        this.minimalCapacities = minimalCapacities == null ? new java.util.ArrayList<>() : minimalCapacities;
+        this.minimalCapacities = sortedCapacities(minimalCapacities);
         this.dockerImage=dockerImage;
     }
 
@@ -67,11 +73,9 @@ public class Resource {
         this.dockerImage = resource.dockerImage;
         this.elasticityModel = resource.getElasticityModel();
         this.errorMarker = resource.errorMarker;
-        this.hierarchyParent = new LinkedList<>();
-        this.hierarchyParent.addAll(resource.getHierarchyParent());
-        this.minimalCapacities = resource.getMinimalCapacities();
-        this.replaceable = new LinkedList<>();
-        this.replaceable.addAll(resource.getReplaceable());
+        this.hierarchyParent = copyHierarchy(resource.getHierarchyParent());
+        this.minimalCapacities = new ArrayList<>(resource.getMinimalCapacities());
+        this.replaceable = new LinkedList<>(resource.getReplaceable());
         this.resourceID = resource.getResourceID();
         this.resourceType = resource.getResourceType();
     }
@@ -110,7 +114,7 @@ public class Resource {
 
     public void setDockerImage(String dockerImage) {this.dockerImage = dockerImage;}
     public void setElasticityModel(ElasticityModel elasticityModel) {this.elasticityModel = elasticityModel;}
-    public void setHierarchyParent(List<String> hierarchyParent) {this.hierarchyParent = hierarchyParent;}
+    public void setHierarchyParent(List<String> hierarchyParent) {this.hierarchyParent = copyHierarchy(hierarchyParent);}
     public void setMinimalCapacities(List<Capacity> minimalCapacities) {
         this.minimalCapacities = sortedCapacities(minimalCapacities);
     }
@@ -124,29 +128,29 @@ public class Resource {
 
     public void addReplaceableResource(String resourceID) {
         this.replaceable.add(resourceID);
-        this.replaceable.sort(String::compareToIgnoreCase);
+        this.replaceable.sort(BY_REPLACEMENT_ID);
+    }
+
+    private static List<String> copyHierarchy(List<String> hierarchy) {
+        return hierarchy == null ? null : new LinkedList<>(hierarchy);
     }
 
     /** Sorted copy (case insensitive), so the getters never mutate; null becomes an empty list. */
     private static List<String> sortedIds(List<String> ids) {
         if (ids == null) return new LinkedList<>();
         List<String> copy = new LinkedList<>(ids);
-        copy.sort(String::compareToIgnoreCase);
+        copy.sort(BY_REPLACEMENT_ID);
         return copy;
     }
 
     private static List<Capacity> sortedCapacities(List<Capacity> capacities) {
-        List<Capacity> copy = capacities == null ? new java.util.ArrayList<Capacity>() : new java.util.ArrayList<>(capacities);
-        copy.sort(Comparator.comparing(Capacity::getName));
+        List<Capacity> copy = capacities == null ? new ArrayList<>() : new ArrayList<>(capacities);
+        copy.sort(BY_CAPACITY_NAME);
         return copy;
     }
 
     public boolean containsAllReplaceableElements(List<String> listOne, List<String> listTwo) {
-        if (listOne.size() != listTwo.size())  return false;
-        for (String currentRes : listOne) {
-            if (!listTwo.contains(currentRes)) return false;
-        }
-        return true;
+        return new HashSet<>(listOne).equals(new HashSet<>(listTwo));
     }
 
 }

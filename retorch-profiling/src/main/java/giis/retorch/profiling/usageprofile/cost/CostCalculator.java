@@ -12,6 +12,7 @@ import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -39,8 +40,15 @@ public class CostCalculator {
 
     private static final Comparator<AlternativeDTO> BY_TOTAL = Comparator.comparingDouble((AlternativeDTO a) -> a.total);
     /** The strategies in the order they run: the browser services build on the cheapest of the alternatives before them. */
-    private final List<IAlternativeCost> strategies = Arrays.<IAlternativeCost>asList(new VmCost(), new ContainerCost(),
-            new BrowserServiceCost());
+    private final List<IAlternativeCost> strategies;
+
+    public CostCalculator() {
+        this(Arrays.asList(new VmCost(), new ContainerCost(), new BrowserServiceCost()));
+    }
+
+    CostCalculator(List<IAlternativeCost> strategies) {
+        this.strategies = new ArrayList<>(strategies);
+    }
 
     /**
      * @param browserTjobs the (case-insensitive) ids of the TJobs that use a browser, which the browser services of the
@@ -50,9 +58,10 @@ public class CostCalculator {
         CostContext context = new CostContext(timeline, catalog, lowerCase(browserTjobs));
         List<AlternativeDTO> alternatives = new ArrayList<>();
         for (IAlternativeCost strategy : strategies) {
-            alternatives.addAll(strategy.calculate(context, alternatives));
-            alternatives.sort(BY_TOTAL);
+            List<AlternativeDTO> previous = Collections.unmodifiableList(new ArrayList<>(alternatives));
+            alternatives.addAll(strategy.calculate(context, previous));
         }
+        alternatives.sort(BY_TOTAL);
         return new CostReportDTO(context.peakCpu, context.peakMemGb, context.peakDiskGb, timeline.slices.size(),
                 alternatives, context.warnings);
     }

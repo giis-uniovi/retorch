@@ -11,7 +11,7 @@ import giis.retorch.profiling.usageprofile.measurement.UsageData.Window;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,7 +28,7 @@ import java.util.Map;
 final class TimelineBuilder {
 
     private final UsageData data;
-    private final Map<String, Map<String, int[]>> cursors = new HashMap<>(); // tjob -> container -> index of the last used sample
+    private final Map<List<Sample>, SampleCursor> cursors = new IdentityHashMap<>();
 
     private TimelineBuilder(UsageData data) {
         this.data = data;
@@ -68,33 +68,18 @@ final class TimelineBuilder {
 
     private Slice sliceAt(double t) {
         List<Load> loads = new ArrayList<>();
-        double ownGb = 0;
-        Map<String, Double> images = new HashMap<>(); // distinct images of all the running TJobs -> largest size
+        SliceStorage storage = new SliceStorage();
         for (Window w : data.windows) {
-            Map<String, Double> tjobImages = new HashMap<>();
-            List<ImageUse> uses = new ArrayList<>();
-            Load load = loadAt(w, t, tjobImages, uses);
+            Load load = loadAt(w, t, storage);
             if (load != null) {
                 loads.add(load);
-                double imagesGb = 0;
-                for (double gb : tjobImages.values()) {
-                    imagesGb += gb;
-                }
-                ownGb += load.diskGb - imagesGb;
-                for (ImageUse u : uses) {
-                    images.merge(u.image, u.gb, Math::max);
-                }
             }
         }
-        double globalDiskGb = ownGb;
-        for (double gb : images.values()) {
-            globalDiskGb += gb;
-        }
-        return new Slice(data.coi == null ? null : data.coi.phaseAt(t), loads, globalDiskGb);
+        return new Slice(data.coi == null ? null : data.coi.phaseAt(t), loads, storage.globalDiskGb());
     }
 
     /** The resources used by a TJob at second {@code t}, or null if it is not running or has no samples. */
-    private Load loadAt(Window w, double t, Map<String, Double> images, List<ImageUse> uses) {
+    private Load loadAt(Window w, double t, SliceStorage storage) {
         Phase phase = w.phaseAt(t);
         Map<String, List<Sample>> byContainer = data.samples.getOrDefault(w.tjob, Collections.emptyMap());
         Map<String, ContainerInfo> infos = data.containerInfo.getOrDefault(w.tjob, Collections.emptyMap());
@@ -104,67 +89,32 @@ final class TimelineBuilder {
         double cpu = 0;
         double memGb = 0;
         double diskGb = 0;
-        for (Map.Entry<String, List<Sample>> e : byContainer.entrySet()) {
-            Sample s = latestSample(w.tjob, e.getKey(), e.getValue(), t);
+        for (List<Sample> samples : byContainer.values()) {
+            Sample s = cursors.computeIfAbsent(samples, SampleCursor::new).at(t);
             if (s != null) {
                 cpu += s.cpu;
                 memGb += s.memGb;
                 diskGb += s.diskGb;
             }
         }
-        diskGb += imagesAndVolumesGb(byContainer, infos, t, images, uses);
+        diskGb = storage.recordTJob(diskGb, byContainer, infos, t);
         return new Load(w.tjob, phase, cpu, memGb, diskGb);
     }
 
-    /**
-     * Storage of the volumes and the images of the containers that already exist at {@code t} (from their first
-     * appearance on; like the samples they are held until the end of the TJob). A shared image counts once. The distinct
-     * images found are returned in {@code images} (name to size) and every container with its image in {@code uses}, for
-     * the global disk.
-     */
-    private static double imagesAndVolumesGb(Map<String, List<Sample>> byContainer, Map<String, ContainerInfo> infos,
-                                             double t, Map<String, Double> images,
-                                             List<ImageUse> uses) {
-        double gb = 0;
-        for (Map.Entry<String, ContainerInfo> e : infos.entrySet()) {
-            ContainerInfo info = e.getValue();
-            List<Sample> list = byContainer.get(e.getKey());
-            double first = list == null || list.isEmpty() ? info.firstSeen : Math.min(info.firstSeen, list.get(0).sec);
-            if (t < first) {
-                continue;
-            }
-            gb += info.volumeGb;
-            uses.add(new ImageUse(info.image, e.getKey(), info.imageGb));
-            Double known = images.get(info.image);
-            if (known == null) {
-                gb += info.imageGb;
-                images.put(info.image, info.imageGb);
-            } else if (info.imageGb > known) {
-                gb += info.imageGb - known;
-                images.put(info.image, info.imageGb);
-            }
+    /** Advances through chronologically ordered samples as the timeline progresses. */
+    private static final class SampleCursor {
+        private final List<Sample> samples;
+        private int index = -1;
+
+        SampleCursor(List<Sample> samples) {
+            this.samples = samples;
         }
-        return gb;
-    }
 
-    private Sample latestSample(String tjob, String container, List<Sample> list, double t) {
-        int[] cur = cursors.computeIfAbsent(tjob, k -> new HashMap<>()).computeIfAbsent(container, k -> new int[]{-1});
-        while (cur[0] + 1 < list.size() && list.get(cur[0] + 1).sec <= t) {
-            cur[0]++;
-        }
-        return cur[0] >= 0 ? list.get(cur[0]) : null;
-    }
-
-    /** The image of one container (rows of the same container in several TJobs share its name). */
-    private static final class ImageUse {
-        final String image;
-        final String container;
-        final double gb;
-
-        ImageUse(String image, String container, double gb) {
-            this.image = image;
-            this.container = container;
-            this.gb = gb;
+        Sample at(double sec) {
+            while (index + 1 < samples.size() && samples.get(index + 1).sec <= sec) {
+                index++;
+            }
+            return index < 0 ? null : samples.get(index);
         }
     }
 }

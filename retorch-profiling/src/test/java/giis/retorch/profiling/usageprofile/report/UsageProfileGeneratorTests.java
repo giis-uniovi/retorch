@@ -19,7 +19,6 @@ import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.cost.CostCalculator;
 import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
-import giis.retorch.profiling.usageprofile.report.UsageProfileGenerator;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -52,7 +51,7 @@ public class UsageProfileGeneratorTests {
         assertFalse(report.alternatives.isEmpty());
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0, 1), Arrays.asList(0.5, 1.5),
                 Arrays.asList(0.1, 0.2), Arrays.asList(0.0, 1.0));
-        JsonNode json = MAPPER.readTree(UsageProfileGenerator.toJson(
+        JsonNode json = MAPPER.readTree(UsageProfilePage.toJson(
                 new UsageProfileDTO("MyPlan", catalog.fetchedAtEpochMs, report, series, null, SutInfoDTO.none())));
 
         assertEquals(set("plan", "pricesFetchedAt", "durationSec", "peakCpu", "peakMemGb", "peakDiskGb", "warnings",
@@ -122,7 +121,7 @@ public class UsageProfileGeneratorTests {
         CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1),
                 Arrays.asList(0.0));
-        JsonNode json = MAPPER.readTree(UsageProfileGenerator.toJson(
+        JsonNode json = MAPPER.readTree(UsageProfilePage.toJson(
                 new UsageProfileDTO("P", catalog.fetchedAtEpochMs, report, series, null, SutInfoDTO.none())));
         int vms = 0;
         int containers = 0;
@@ -154,12 +153,12 @@ public class UsageProfileGeneratorTests {
                 ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
-        JsonNode withGraph = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())));
+        JsonNode withGraph = MAPPER.readTree(UsageProfilePage.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())));
         JsonNode node = withGraph.get("graph").get("nodes").get(0);
         assertEquals(set("id", "stage", "resources", "tests", "predecessors", "startSec", "setupSec", "execSec", "teardownSec",
                 "peakCpu", "peakMemGb", "containers"), names(node));
         assertTrue(withGraph.get("graph").get("nodes").get(2).get("setupSec").isNull());
-        JsonNode without = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, null, SutInfoDTO.none())));
+        JsonNode without = MAPPER.readTree(UsageProfilePage.toJson(new UsageProfileDTO("P", 1L, report, series, null, SutInfoDTO.none())));
         assertTrue(without.has("graph"));
         assertTrue(without.get("graph").isNull());
     }
@@ -171,7 +170,7 @@ public class UsageProfileGeneratorTests {
                 m.tjobMetrics(m.toTimeline()), m.containerUsage());
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
-        JsonNode nodes = MAPPER.readTree(UsageProfileGenerator.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())))
+        JsonNode nodes = MAPPER.readTree(UsageProfilePage.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())))
                 .get("graph").get("nodes");
         JsonNode list = nodes.get(0).get("containers");
         assertEquals(2, list.size());
@@ -216,6 +215,16 @@ public class UsageProfileGeneratorTests {
         String out = new File(tmp.getRoot(), "nograph/usageprofile.html").getPath();
         new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setExecutionPlan("no-such-file.json").generate(out);
         assertTrue(embeddedJson(html(Paths.get(out))).get("graph").isNull());
+    }
+
+    @Test
+    public void testUserDataRetainsPlaceholderTextAndEscapesScriptClosingTags() throws IOException {
+        String out = new File(tmp.getRoot(), "page.html").getPath();
+        String plan = "User /*ICONS*/ /*DATA*/ </script>";
+        new UsageProfileApi(plan, TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).generate(out);
+        String content = html(Paths.get(out));
+        assertTrue(content.contains("User /*ICONS*/ /*DATA*/ <\\/script>"));
+        assertEquals(plan, embeddedJson(content).get("plan").asText());
     }
 
     @Test

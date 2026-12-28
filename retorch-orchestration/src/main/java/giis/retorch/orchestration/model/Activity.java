@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
 
 import java.util.LinkedList;
@@ -40,7 +44,7 @@ public class Activity {
      */
     public Activity(TJob subjectTJob,List<Activity> listPredecessor) {
         this.tJob = subjectTJob;
-        this.listPredecessors =listPredecessor;
+        this.listPredecessors = new LinkedList<>(listPredecessor);
     }
     /**
      * This method add a predecessor activity to the given activity,that would be used to order them into the

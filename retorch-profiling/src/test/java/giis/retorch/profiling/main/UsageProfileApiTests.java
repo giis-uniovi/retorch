@@ -121,4 +121,23 @@ public class UsageProfileApiTests {
         api().setPrices(source).setPrices(catalog()).generate(out("a.html"));
         assertTrue(new File(out("a.html")).isFile());
     }
+
+    @Test
+    public void testTheLastPriceSourceIsLoadedDuringGeneration() {
+        PriceSource source = new PriceSource(PriceProviderFactory.standard(IHttpClient.standard())) {
+            @Override
+            public PriceCatalog load() throws IOException {
+                throw new IOException("price source unavailable");
+            }
+        };
+        UsageProfileApi api = api().setPrices(source);
+        try {
+            api.generate(out("page.html"));
+            fail("The selected source must be loaded");
+        } catch (ProfilingException expected) {
+            assertTrue(expected.getMessage().contains("page.html"));
+            assertEquals("price source unavailable", expected.getCause().getMessage());
+        }
+        assertFalse(new File(out("page.html")).exists());
+    }
 }

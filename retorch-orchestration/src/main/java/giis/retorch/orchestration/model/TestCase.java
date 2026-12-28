@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
 
 import java.util.LinkedList;
@@ -30,7 +34,7 @@ public class TestCase {
     public TestCase(String nameTestCase, Class<?> classTestCase,List<AccessMode> accessMode) {
         this.name = nameTestCase;
         this.testClass = classTestCase;
-        this.accessMode = accessMode;
+        this.accessMode = accessMode == null ? null : new LinkedList<>(accessMode);
     }
 
     public Class<?> getTestClass() {
@@ -72,7 +76,7 @@ public class TestCase {
     }
 
     public void setAccessMode(List<AccessMode> accessMode) {
-        this.accessMode = accessMode;
+        this.accessMode = accessMode == null ? null : new LinkedList<>(accessMode);
     }
 
 }

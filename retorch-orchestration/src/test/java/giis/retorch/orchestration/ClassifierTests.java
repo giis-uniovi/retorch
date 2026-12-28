@@ -1,9 +1,15 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration;
 
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.classic.spi.LoggingEvent;
-import ch.qos.logback.core.Appender;
+import ch.qos.logback.classic.Level;
+import giis.retorch.annotations.AccessMode;
+import giis.retorch.orchestration.model.ElasticityModel;
+import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.SystemUnderTest;
+import giis.retorch.orchestration.model.TestCase;
 import giis.retorch.orchestration.classifier.EmptyInputException;
 import giis.retorch.orchestration.exception.InvalidSystemException;
 import giis.retorch.orchestration.classifier.RetorchClassifier;
@@ -13,9 +19,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.rules.TemporaryFolder;
 import org.junit.Test;
-import org.mockito.ArgumentCaptor;
-import org.slf4j.LoggerFactory;
-
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -25,33 +28,29 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
-import java.net.URISyntaxException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.*;
+import static org.junit.Assert.assertThrows;
 
-/**
- * {@code ClassifierTests} class provides the unitary tests of the different {@code RetorchClassifier} methods
- * */
+/** Classification of test classes, classpath packages and their resource definitions. */
 public class ClassifierTests {
 
     private static final String SYSTEM_NAME = "ClassifierUnitTests";
-    private final Appender<ILoggingEvent> appender = mock(Appender.class);  //use Mockito's ArgumentCaptor to capture all logging
-    // events in your test case
+    @Rule
+    public final TestLog log = new TestLog(RetorchClassifier.class);
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
-    private RetorchClassifier classifier;   //mock the Appender of your Logger object
+    private RetorchClassifier classifier;
     private ClassifierUtils utilsClassifier;
 
     @Before
     public void setUp() {
-        //Not sure if it's the correct fix, I ve added both loggers to the appended. I am not sure if exist something
-        // like ROOT log in sfl-4j, but it works
-        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(RetorchClassifier.class);
-        logger.addAppender(appender);
         classifier = new RetorchClassifier();
         utilsClassifier = new ClassifierUtils();
     }
@@ -93,19 +92,108 @@ public class ClassifierTests {
 
     @Test
     public void testUnitArchIResMethodsWithoutRetorchAnnotationsAreNotTests() throws Exception {
-        // the valid class has helper methods that are not annotated: they are not errors
-        classifier.getSystemFromClass(SYSTEM_NAME, SyntheticClassOneTests.class);
+        SystemUnderTest system = classifier.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class);
+        assertEquals(1, system.getTestCases().size());
+        assertTrue(log.messages(Level.ERROR).isEmpty());
+    }
+
+    private static class TestWithHelper {
+        @AccessMode(resID = "heavyInElasticResource", accessMode = "READWRITE", concurrency = 1)
+        public void annotated() {
+            helper();
+        }
+
+        private void helper() {
+        }
+    }
+
+    @Test
+    public void testClassAndPackageReportBothResourceAndElasticityProblems() {
+        Resource invalidResource = new Resource("invalid");
+        invalidResource.addHierarchyParent("None");
+        invalidResource.setElasticityModel(new ElasticityModel("None", -1, -1));
+        RetorchClassifier invalidClassifier = new RetorchClassifier(
+                Collections.singletonMap(invalidResource.getResourceID(), invalidResource));
+
+        InvalidSystemException classError = assertThrows(InvalidSystemException.class,
+                () -> invalidClassifier.getSystemFromClass(SYSTEM_NAME, SyntheticClassOneTests.class));
+        InvalidSystemException packageError = assertThrows(InvalidSystemException.class,
+                () -> invalidClassifier.getSystemFromPackage(SYSTEM_NAME, SYNTHETIC_PACKAGE));
+        String elasticityProblem = "No Elasticity Annotation Specified in the resource invalid";
+        String hierarchyProblem = "The Hierarchy Parent Attribute in resource invalid is not present";
+        assertTrue(classError.getProblems().contains(elasticityProblem));
+        assertTrue(classError.getProblems().contains(hierarchyProblem));
+        assertTrue(packageError.getProblems().contains(elasticityProblem));
+        assertTrue(packageError.getProblems().contains(hierarchyProblem));
+    }
+
+    @Test
+    public void testInvalidReplacementChainCannotLeaveDanglingAccessModes() throws Exception {
+        Resource primary = resource("heavyInElasticResource");
+        Resource replacement = resource("replacement");
+        primary.addReplaceableResource("replacement");
+        replacement.addReplaceableResource("missing");
+        Map<String, Resource> resources = new LinkedHashMap<>();
+        resources.put(primary.getResourceID(), primary);
+        resources.put(replacement.getResourceID(), replacement);
+        RetorchClassifier reader = new RetorchClassifier(resources);
+
+        InvalidSystemException error = assertThrows(InvalidSystemException.class,
+                () -> reader.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class));
+        assertTrue(error.getProblems().contains("The Replaceable of resource replacement doesn't exist"));
+        assertTrue(error.getProblems().contains("The Replaceable of resource heavyInElasticResource doesn't exist"));
+        SystemUnderTest partial = reader.lenient(true).getSystemFromClass(SYSTEM_NAME, TestWithHelper.class);
+        assertTrue(partial.getResources().isEmpty());
+        assertTrue(partial.getTestCases().isEmpty());
+
+        resources.put("missing", resource("missing"));
+        SystemUnderTest complete = reader.lenient(false).getSystemFromClass(SYSTEM_NAME, TestWithHelper.class);
+        assertEquals(3, complete.getResources().size());
+        assertEquals(1, complete.getTestCases().size());
+    }
+
+    private static Resource resource(String id) {
+        Resource resource = new Resource(id);
+        resource.setElasticityModel(new ElasticityModel(id, 1, 0));
+        return resource;
+    }
+
+    @Test
+    public void testSingleMethodDiagnosticsDoNotLeakIntoClassification() throws Exception {
+        Resource resource = resource("heavyInElasticResource");
+        Map<String, Resource> resources = Collections.singletonMap(resource.getResourceID(), resource);
+        RetorchClassifier reader = new RetorchClassifier(resources);
+        assertFalse(reader.getRequiredResource("unknown", resources).isPresent());
+        assertFalse(reader.validateTestCase(new TestCase("invalid", getClass(), null)));
+        assertTrue(reader.validateTestCase(reader.getTestCasesFromMethod(
+                TestWithHelper.class.getDeclaredMethod("annotated"), TestWithHelper.class, resources)));
+        assertTrue(reader.getAccessModesFromMethod(TestWithHelper.class.getDeclaredMethod("helper"), resources).isEmpty());
+        assertEquals(1, reader.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class).getTestCases().size());
+    }
+
+    @Test
+    public void testResourceDiagnosticsIncludeEveryInvalidField() {
+        Resource invalid = resource("invalid");
+        invalid.addHierarchyParent("parent1");
+        invalid.addHierarchyParent("parent2");
+        invalid.addReplaceableResource("None");
+        invalid.setElasticityModel(new ElasticityModel("None", 0, -2));
+        RetorchClassifier reader = new RetorchClassifier(Collections.singletonMap("invalid", invalid));
+        InvalidSystemException error = assertThrows(InvalidSystemException.class,
+                () -> reader.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class));
+
+        assertTrue(error.getMessage().contains("more than one hierarchy parent"));
+        assertTrue(error.getMessage().contains("Replaceable Attribute"));
+        assertTrue(error.getMessage().contains("ElasticityId Attribute"));
+        assertTrue(error.getMessage().contains("Specified Elasticity "));
+        assertTrue(error.getMessage().contains("Specified Elasticity Cost"));
     }
 
     @Test
     public void testUnitArchIResInvalidClass() throws Exception {
         Class<?> invalidClass = SyntheticInvalidClassTests.class;
         classifier.lenient(true).getSystemFromClass(SYSTEM_NAME, invalidClass);
-        ArgumentCaptor<ch.qos.logback.classic.spi.LoggingEvent> argument =
-                ArgumentCaptor.forClass(ch.qos.logback.classic.spi.LoggingEvent.class);
-        verify(appender, atLeast(25)).doAppend(argument.capture());
-        List<LoggingEvent> listEvents = argument.getAllValues();
-        List<String> listMessages = listEvents.stream().map(LoggingEvent::getMessage).collect(Collectors.toList());
+        List<String> listMessages = log.messages(Level.ERROR);
         // Omission of attributes in the accessMode
         assertTrue(listMessages.contains("The AccessModeType in method testThreeAttributesLoosingAccessMode is not specified")); // Check that the omitted AccessMode is detected
         assertTrue(listMessages.contains("The Concurrency Attribute in method testTwoAttributesLoosingAccessMode is not present")); // Check that the concurrency omitted is detected

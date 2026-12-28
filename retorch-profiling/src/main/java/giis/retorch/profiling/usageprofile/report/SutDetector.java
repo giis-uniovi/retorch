@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -33,8 +34,13 @@ public final class SutDetector {
     }
 
     public static SutInfoDTO detect(Map<String, String> env, Path workspace) {
-        String url = normalizeUrl(ProfilingUtil.firstNonBlank(env.get("GIT_URL"), remoteUrl(workspace.resolve(".git").resolve("config"))));
-        String branch = ProfilingUtil.firstNonBlank(env.get("BRANCH_NAME"), stripRemote(env.get("GIT_BRANCH")), headBranch(workspace.resolve(".git").resolve("HEAD")));
+        Path git = workspace.resolve(".git");
+        String remote = ProfilingUtil.trimToNull(env.get("GIT_URL"));
+        String url = normalizeUrl(remote == null ? remoteUrl(git.resolve("config")) : remote);
+        String branch = ProfilingUtil.firstNonBlank(env.get("BRANCH_NAME"), stripRemote(env.get("GIT_BRANCH")));
+        if (branch.isEmpty()) {
+            branch = headBranch(git.resolve("HEAD"));
+        }
         return new SutInfoDTO(nameOf(url), url, branch);
     }
 
@@ -127,8 +133,11 @@ public final class SutDetector {
             String l = line.trim();
             if (l.startsWith("[")) {
                 inOrigin = l.equals(REMOTE_ORIGIN);
-            } else if (inOrigin && l.startsWith("url")) {
-                return l.substring(l.indexOf('=') + 1).trim();
+            } else if (inOrigin) {
+                int equals = l.indexOf('=');
+                if (equals >= 0 && l.substring(0, equals).trim().equalsIgnoreCase("url")) {
+                    return l.substring(equals + 1).trim();
+                }
             }
         }
         return "";
@@ -145,9 +154,9 @@ public final class SutDetector {
 
     private static List<String> readLines(Path file) {
         try {
-            return Files.isRegularFile(file) ? Files.readAllLines(file, StandardCharsets.UTF_8) : java.util.Collections.<String>emptyList();
+            return Files.isRegularFile(file) ? Files.readAllLines(file, StandardCharsets.UTF_8) : Collections.emptyList();
         } catch (IOException e) {
-            return java.util.Collections.emptyList();
+            return Collections.emptyList();
         }
     }
 }

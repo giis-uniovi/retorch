@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
 
 import java.util.Comparator;
@@ -12,6 +16,8 @@ import java.util.HashSet;
  */
 public class TGroup {
 
+    private static final Comparator<TestCase> BY_TEST_NAME = Comparator.comparing(TestCase::getName);
+
     private final List<TestCase> testCases;
     private final List<Resource> resources;
 
@@ -21,9 +27,9 @@ public class TGroup {
     }
 
     public TGroup(List<TestCase> testCases, List<Resource> resources) {
-        testCases.sort(Comparator.comparing(TestCase::getName));
-        this.testCases = testCases;
-        this.resources = resources;
+        this.testCases = new LinkedList<>(testCases);
+        this.testCases.sort(BY_TEST_NAME);
+        this.resources = new LinkedList<>(resources);
     }
 
     /**
@@ -34,7 +40,7 @@ public class TGroup {
      */
     public void addTestCase(TestCase member) {
         this.testCases.add(member);
-        this.testCases.sort(Comparator.comparing(TestCase::getName));
+        this.testCases.sort(BY_TEST_NAME);
     }
 
     public void addResource(Resource res) {

@@ -10,6 +10,7 @@ import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.Capacity;
 import giis.retorch.orchestration.model.ElasticityModel;
 import giis.retorch.orchestration.model.Resource;
+import giis.retorch.orchestration.model.SystemUnderTest;
 import giis.retorch.orchestration.model.TGroup;
 import giis.retorch.orchestration.model.TJob;
 import giis.retorch.orchestration.model.TestCase;
@@ -63,6 +64,69 @@ public class ModelEqualityTests {
         assertEqualAndSameHash(resource("r1", "b", "a"), resource("r1", "a", "b"));
         assertNotEquals(resource("r1"), resource("r2"));
         assertNotEquals(resource("r1", "a"), resource("r1"));
+        assertEqualAndSameHash(resource("r1", "a", "a"), resource("r1", "a"));
+        assertNotEquals(resource("r1", "a", "a"), resource("r1", "a", "b"));
+        assertNotEquals(resource("r1", "a", "b"), resource("r1", "a", "a"));
+    }
+
+    @Test
+    public void testElasticityCostEqualityForSpecialDoubleValues() {
+        assertEqualAndSameHash(new ElasticityModel("em", 1, 0.0), new ElasticityModel("em", 1, -0.0));
+        assertEqualAndSameHash(new ElasticityModel("em", 1, Double.NaN), new ElasticityModel("em", 1, Double.NaN));
+    }
+
+    @Test
+    public void testEntitiesCopyTheirInputLists() {
+        Resource first = resource("a");
+        Resource second = resource("b");
+        TestCase firstTest = testCase("a", first);
+        TestCase secondTest = testCase("b", second);
+        List<Resource> resources = new ArrayList<>(Arrays.asList(second, first));
+        List<TestCase> tests = new ArrayList<>(Arrays.asList(secondTest, firstTest));
+        List<AccessMode> modes = new ArrayList<>(firstTest.getAccessMode());
+        List<Activity> predecessors = new ArrayList<>(Collections.singletonList(new Activity(new TJob())));
+
+        SystemUnderTest system = new SystemUnderTest("system", tests, resources);
+        assertEquals(Arrays.asList(second, first), resources);
+        assertEquals(Arrays.asList(secondTest, firstTest), tests);
+        TGroup group = new TGroup(tests, resources);
+        assertEquals(Arrays.asList(secondTest, firstTest), tests);
+        TJob job = new TJob("job", 0, resources);
+        TestCase test = new TestCase("test", ModelEqualityTests.class, modes);
+        Activity activity = new Activity(job, predecessors);
+
+        resources.clear();
+        tests.clear();
+        modes.clear();
+        predecessors.clear();
+        assertEquals(Arrays.asList(first, second), system.getResources());
+        assertEquals(Arrays.asList(firstTest, secondTest), system.getTestCases());
+        assertEquals(Arrays.asList(second, first), group.getTGroupResources());
+        assertEquals(Arrays.asList(firstTest, secondTest), group.getTGroupTestCases());
+        assertEquals(Arrays.asList(second, first), job.getListResourceClasses());
+        assertEquals(firstTest.getAccessMode(), test.getAccessMode());
+        assertEquals(1, activity.getListPredecessors().size());
+
+        test.setAccessMode(Collections.singletonList(firstTest.getAccessMode().get(0)));
+        test.getAccessMode().clear();
+        assertTrue(test.getAccessMode().isEmpty());
+    }
+
+    @Test
+    public void testResourceCopiesCapacityAndHierarchyLists() {
+        List<Capacity> capacities = new ArrayList<>(Arrays.asList(new Capacity("storage", 1),
+                new Capacity("memory", 1)));
+        List<String> hierarchy = new ArrayList<>(Collections.singletonList("parent"));
+        Resource original = new Resource("r1", hierarchy, null, null, Resource.type.LOGICAL, capacities, "image");
+        Resource copy = new Resource(original);
+        capacities.clear();
+        hierarchy.clear();
+        assertEquals("memory", original.getMinimalCapacities().get(0).getName());
+        assertEquals(Collections.singletonList("parent"), original.getHierarchyParent());
+        original.getMinimalCapacities().clear();
+        assertEquals(2, copy.getMinimalCapacities().size());
+        assertTrue(new Resource().getMinimalCapacities().isEmpty());
+        assertTrue(new Resource("r2").getMinimalCapacities().isEmpty());
     }
 
     @Test

@@ -4,22 +4,21 @@
  */
 package giis.retorch.profiling.usageprofile.measurement;
 
-import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
-import giis.retorch.profiling.usageprofile.measurement.UsageData.CoiWindow;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.ContainerInfo;
 import giis.retorch.profiling.usageprofile.measurement.UsageData.Sample;
-import giis.retorch.profiling.usageprofile.measurement.UsageData.Window;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -34,17 +33,16 @@ import java.util.Map;
  */
 final class UsageCsvReader {
 
-    /** TJob name the COI lifecycle phases are exported under. */
+    /** Column holding the TJob name. */
     private static final String TJOB_HEADER = "tjobname";
     private static final String CSV_DELIMITER = ";";
-    private static final String COI_TJOB = "COI";
     private static final String COL_START = "start";
     private static final String COL_ITEM = "item";
     private static final String COL_IMAGE = "image";
     private static final String COL_IMAGE_BYTES = "image_bytes";
     private static final String COL_VOLUME_BYTES = "volume_bytes";
     /** The columns of the file written by {@code resourcemonitor.sh export}; the last three are optional when reading. */
-    static final List<String> COLUMNS = java.util.Collections.unmodifiableList(java.util.Arrays.asList("kind",
+    static final List<String> COLUMNS = Collections.unmodifiableList(Arrays.asList("kind",
             TJOB_HEADER, "stage", COL_ITEM, COL_START, "end", "cpu_percent", "mem_bytes", "disk_bytes", COL_IMAGE,
             COL_IMAGE_BYTES, COL_VOLUME_BYTES));
     private static final double MILLIS_THRESHOLD = 1e11; // epoch seconds are ~1.7e9, epoch ms ~1.7e12
@@ -60,13 +58,16 @@ final class UsageCsvReader {
 
     static UsageData read(Path usageProfileCsv) throws IOException {
         UsageCsvReader reader = new UsageCsvReader();
-        Map<String, Map<String, double[]>> phases = new LinkedHashMap<>();
+        LifecycleWindows phases = new LifecycleWindows();
         try (Reader r = Files.newBufferedReader(usageProfileCsv, StandardCharsets.UTF_8)) {
             for (CSVRecord rec : format().parse(r)) {
-                reader.addRecord(rec, phases);
+                reader.addRecord(new Row(usageProfileCsv, rec), phases);
             }
+        } catch (UncheckedIOException e) {
+            // Commons CSV wraps read failures when advancing the record iterator.
+            throw new IOException("Cannot parse " + usageProfileCsv + ": " + e.getCause().getMessage(), e.getCause());
         }
-        reader.buildWindows(phases, usageProfileCsv);
+        phases.populate(reader.data, usageProfileCsv);
         for (Map<String, List<Sample>> byContainer : reader.data.samples.values()) {
             for (List<Sample> list : byContainer.values()) {
                 list.sort((x, y) -> Double.compare(x.sec, y.sec));
@@ -75,79 +76,98 @@ final class UsageCsvReader {
         return reader.data;
     }
 
-    private void addRecord(CSVRecord rec, Map<String, Map<String, double[]>> phases) throws IOException {
-        String kind = rec.get("kind");
-        if (KIND_PHASE.equals(kind)) {
-            phases.computeIfAbsent(rec.get(TJOB_HEADER), k -> new HashMap<>())
-                    .put(rec.get(COL_ITEM), new double[]{seconds(rec.get(COL_START)), seconds(rec.get("end"))});
-        } else if (KIND_CONTAINER.equals(kind)) {
-            addContainer(rec);
-        } else if (KIND_SAMPLE.equals(kind)) {
-            addSample(rec);
-        } else {
-            throw new IOException("Unknown row kind '" + kind + "' in record " + rec.getRecordNumber()
-                    + ": expected " + KIND_PHASE + ", " + KIND_SAMPLE + " or " + KIND_CONTAINER);
+    private void addRecord(Row row, LifecycleWindows phases) throws IOException {
+        String kind = row.required("kind");
+        switch (kind) {
+            case KIND_PHASE:
+                phases.add(row.required(TJOB_HEADER), row.required(COL_ITEM), row.seconds(COL_START), row.seconds("end"));
+                break;
+            case KIND_CONTAINER:
+                addContainer(row);
+                break;
+            case KIND_SAMPLE:
+                addSample(row);
+                break;
+            default:
+                throw row.error("kind", "Unknown row kind '" + kind + "'", null);
         }
     }
 
     private static CSVFormat format() {
         return CSVFormat.DEFAULT.builder().setDelimiter(CSV_DELIMITER).setHeader()
-                .setSkipHeaderRecord(true).setIgnoreEmptyLines(true).setTrim(true).build();
+                .setSkipHeaderRecord(true).setIgnoreEmptyLines(true).setTrim(true).get();
     }
 
-    private static double seconds(String value) {
-        double v = Double.parseDouble(value);
-        return v > MILLIS_THRESHOLD ? v / 1000.0 : v;
+    private void addSample(Row row) throws IOException {
+        String tjob = row.required(TJOB_HEADER);
+        String container = row.required(COL_ITEM);
+        Sample s = new Sample(row.seconds(COL_START), row.number("cpu_percent") / 100.0,
+                row.number("mem_bytes") / GB, row.number("disk_bytes") / GB);
+        data.samples.computeIfAbsent(tjob, k -> new HashMap<>())
+                .computeIfAbsent(container, k -> new ArrayList<>()).add(s);
     }
 
-    private void addSample(CSVRecord rec) {
-        Sample s = new Sample(seconds(rec.get(COL_START)), Double.parseDouble(rec.get("cpu_percent")) / 100.0,
-                Double.parseDouble(rec.get("mem_bytes")) / GB, Double.parseDouble(rec.get("disk_bytes")) / GB);
-        data.samples.computeIfAbsent(rec.get(TJOB_HEADER), k -> new HashMap<>())
-                .computeIfAbsent(rec.get(COL_ITEM), k -> new ArrayList<>()).add(s);
+    private void addContainer(Row row) throws IOException {
+        String tjob = row.required(TJOB_HEADER);
+        String container = row.required(COL_ITEM);
+        String image = row.optional(COL_IMAGE);
+        double firstSeen = row.optional(COL_START) == null ? Double.NEGATIVE_INFINITY : row.seconds(COL_START);
+        ContainerInfo info = new ContainerInfo(firstSeen, image == null ? "" : image,
+                row.optionalGb(COL_IMAGE_BYTES), row.optionalGb(COL_VOLUME_BYTES));
+        data.containerInfo.computeIfAbsent(tjob, k -> new HashMap<>())
+                .merge(container, info, (a, b) -> a.firstSeen <= b.firstSeen ? a : b);
     }
 
-    /** The value of an optional column, or null if the file has no such column or the value is empty. */
-    private static String optional(CSVRecord rec, String column) {
-        if (!rec.isMapped(column) || !rec.isSet(column) || rec.get(column).isEmpty()) {
-            return null;
+    /** Reads typed values and identifies the field when a record is invalid. */
+    private static final class Row {
+        private final Path source;
+        private final CSVRecord record;
+
+        Row(Path source, CSVRecord record) {
+            this.source = source;
+            this.record = record;
         }
-        return rec.get(column);
-    }
 
-    private static double optionalGb(CSVRecord rec, String column) {
-        String v = optional(rec, column);
-        return v == null ? 0 : Double.parseDouble(v) / GB;
-    }
-
-    private void addContainer(CSVRecord rec) {
-        String start = optional(rec, COL_START);
-        String image = optional(rec, COL_IMAGE);
-        ContainerInfo info = new ContainerInfo(start == null ? Double.NEGATIVE_INFINITY : seconds(start),
-                image == null ? "" : image, optionalGb(rec, COL_IMAGE_BYTES), optionalGb(rec, COL_VOLUME_BYTES));
-        data.containerInfo.computeIfAbsent(rec.get(TJOB_HEADER), k -> new HashMap<>())
-                .merge(rec.get(COL_ITEM), info, (a, b) -> a.firstSeen <= b.firstSeen ? a : b);
-    }
-
-    private void buildWindows(Map<String, Map<String, double[]>> phases, Path source) throws IOException {
-        Map<String, double[]> coi = phases.remove(COI_TJOB);
-        String coiSetup = Phase.COI_SETUP.label();
-        String coiTeardown = Phase.COI_TEARDOWN.label();
-        if (coi != null && coi.containsKey(coiSetup) && coi.containsKey(coiTeardown)) {
-            data.coi = new CoiWindow(coi.get(coiSetup)[0], coi.get(coiSetup)[1], coi.get(coiTeardown)[0],
-                    coi.get(coiTeardown)[1]);
-        }
-        for (Map.Entry<String, Map<String, double[]>> e : phases.entrySet()) {
-            double[] setup = e.getValue().get(Phase.TJOB_SETUP.label());
-            double[] exec = e.getValue().get(Phase.TJOB_TESTEXEC.label());
-            double[] teardown = e.getValue().get(Phase.TJOB_TEARDOWN.label());
-            if (setup == null || exec == null || teardown == null) {
-                throw new IOException("Incomplete lifecycle phases for " + e.getKey() + " in " + source);
+        String optional(String column) {
+            if (!record.isMapped(column) || !record.isSet(column) || record.get(column).isEmpty()) {
+                return null;
             }
-            data.windows.add(new Window(e.getKey(), setup[0], exec[0], teardown[0], teardown[1]));
+            return record.get(column);
         }
-        if (data.windows.isEmpty()) {
-            throw new IOException("No TJob lifecycle phases found in " + source);
+
+        String required(String column) throws IOException {
+            String value = optional(column);
+            if (value == null) {
+                throw error(column, "Missing required value", null);
+            }
+            return value;
+        }
+
+        double number(String column) throws IOException {
+            String value = required(column);
+            try {
+                double number = Double.parseDouble(value);
+                if (Double.isFinite(number)) {
+                    return number;
+                }
+            } catch (NumberFormatException e) {
+                throw error(column, "Invalid number '" + value + "'", e);
+            }
+            throw error(column, "Invalid number '" + value + "'", null);
+        }
+
+        double seconds(String column) throws IOException {
+            double value = number(column);
+            return value > MILLIS_THRESHOLD ? value / 1000.0 : value;
+        }
+
+        double optionalGb(String column) throws IOException {
+            return optional(column) == null ? 0 : number(column) / GB;
+        }
+
+        IOException error(String column, String message, Throwable cause) {
+            return new IOException(message + " in " + source + ", record " + record.getRecordNumber()
+                    + ", column '" + column + "'", cause);
         }
     }
 }

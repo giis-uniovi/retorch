@@ -8,6 +8,10 @@ import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.exception.InvalidConfigurationException;
 import giis.retorch.orchestration.generator.OrchestrationGenerator;
+import giis.retorch.orchestration.model.Activity;
+import giis.retorch.orchestration.model.ExecutionPlan;
+import giis.retorch.orchestration.model.TJob;
+import giis.retorch.orchestration.orchestrator.OrchestrationWriter;
 import org.apache.commons.io.FileUtils;
 import org.junit.Rule;
 import org.junit.Test;
@@ -18,10 +22,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.util.Collections;
 import java.util.Properties;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -269,16 +277,40 @@ public class WorkspaceConfigTests {
         for (String id : m.group(1).split(" ")) {
             assertTrue("TJob id as in the stages: " + id, id.matches("tjob[a-z0-9]*"));
         }
-        assertTrue("an invalid pattern is rejected when the configuration is loaded", rejects("browser-resource-pattern=a;b"));
     }
 
-    private boolean rejects(String extraProperties) throws Exception {
+    @Test
+    public void testGatewayOnlyPlanPreservesExistingArtifacts() throws Exception {
+        String oldScript = usageProfileScript("");
+        RetorchPaths paths = new RetorchPaths(lastWorkspace);
+        byte[] oldPlan = Files.readAllBytes(paths.executionPlanFile());
+        ExecutionPlan gatewayOnly = ExecutionPlan.fromActivities("empty",
+                Collections.singletonList(new Activity(new TJob())));
+        RetorchConfig config = RetorchConfig.load(paths);
+        OrchestrationWriter writer = new OrchestrationWriter(paths);
+
+        assertThrows(IllegalArgumentException.class, () -> writer.generate(gatewayOnly, config));
+        assertArrayEquals(oldPlan, Files.readAllBytes(paths.executionPlanFile()));
+        assertEquals(oldScript, new String(Files.readAllBytes(paths.scriptsDir().resolve("generateusageprofile.sh")),
+                StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void testInvalidBrowserResourcePatternPreservesExistingScripts() throws Exception {
+        String oldScript = usageProfileScript("");
+        RetorchPaths paths = new RetorchPaths(lastWorkspace);
+        Files.write(paths.ciPropertiesFile(), "\nbrowser-resource-pattern=a;b\n".getBytes(StandardCharsets.UTF_8),
+                StandardOpenOption.APPEND);
+        RetorchConfig.load(paths);
         try {
-            usageProfileScript(extraProperties);
-            return false;
+            new OrchestrationGenerator(paths).generateJenkinsfile(
+                    "giis.retorch.orchestration.testdata.integration", SYSTEM, tmp.newFolder().getPath());
+            fail("an invalid resource pattern must be rejected during generation");
         } catch (IllegalStateException e) {
-            return e.getMessage().contains("browser-resource-pattern");
+            assertTrue(e.getMessage(), e.getMessage().contains("browser-resource-pattern"));
         }
+        assertEquals(oldScript, new String(Files.readAllBytes(paths.scriptsDir().resolve("generateusageprofile.sh")),
+                StandardCharsets.UTF_8));
     }
 
     private String generatedScript(String extraProperties, String script) throws Exception {

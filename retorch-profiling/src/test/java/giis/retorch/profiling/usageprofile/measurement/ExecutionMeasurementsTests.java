@@ -23,6 +23,8 @@ import java.util.Set;
 import static giis.retorch.profiling.Base.*;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.fail;
 
 public class ExecutionMeasurementsTests {
 
@@ -77,6 +79,39 @@ public class ExecutionMeasurementsTests {
             org.junit.Assert.fail("An unknown row kind must be rejected");
         } catch (IOException e) {
             assertTrue(e.getMessage(), e.getMessage().contains("Unknown row kind 'sampel'"));
+        }
+    }
+
+    @Test
+    public void testUnclosedCsvQuoteNamesTheSource() throws IOException {
+        Path file = tmp.newFile("unclosed.csv").toPath();
+        String csv = String.join(";", UsageCsvReader.COLUMNS) + "\nsample;tjoba;0;\"web\n";
+        Files.write(file, csv.getBytes(StandardCharsets.UTF_8));
+        IOException error = assertThrows(IOException.class, () -> ExecutionMeasurements.read(file));
+        assertTrue(error.getMessage(), error.getMessage().contains(file.toString()));
+    }
+
+    @Test
+    public void testMalformedUsageIdentifiesSourceRecordAndColumn() throws IOException {
+        assertInvalidRow("phase;tjoba;0;tjob-setup;no-time;20;;;", "start");
+        assertInvalidRow("phase;tjoba;0;tjob-setup;10;;;;", "end");
+        assertInvalidRow("sample;tjoba;0;web;15;;NaN;1024;1024", "cpu_percent");
+        assertInvalidRow("sample;tjoba;0;web;15;;50;1024", "disk_bytes");
+        assertInvalidRow("sample;tjoba;0;;15;;50;1024;1024", "item");
+        assertInvalidRow("container;tjoba;0;web;15;;;;;app;Infinity;", "image_bytes");
+    }
+
+    private void assertInvalidRow(String row, String column) throws IOException {
+        Path file = tmp.newFile().toPath();
+        Files.write(file, (String.join(";", UsageCsvReader.COLUMNS) + "\n" + row + "\n")
+                .getBytes(StandardCharsets.UTF_8));
+        try {
+            ExecutionMeasurements.read(file);
+            fail("Expected an IOException for " + row);
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains(file.toString()));
+            assertTrue(e.getMessage(), e.getMessage().contains("record 1"));
+            assertTrue(e.getMessage(), e.getMessage().contains("column '" + column + "'"));
         }
     }
 

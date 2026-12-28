@@ -19,6 +19,8 @@ import java.util.Objects;
 public class SystemUnderTest {
 
     private static final Logger logSystemClass = LoggerFactory.getLogger(SystemUnderTest.class);
+    private static final Comparator<TestCase> BY_TEST_NAME = Comparator.comparing(TestCase::getName);
+    private static final Comparator<Resource> BY_RESOURCE_ID = Comparator.comparing(Resource::getResourceID);
 
     private final String name;
     private final List<Resource> resources;
@@ -32,10 +34,10 @@ public class SystemUnderTest {
 
     public SystemUnderTest(String name, List<TestCase> testCases, List<Resource> resources) {
         this.name = name;
-        resources.sort(Comparator.comparing(Resource::getResourceID));
-        testCases.sort(Comparator.comparing(TestCase::getName));
-        this.testCases = testCases;
-        this.resources = resources;
+        this.testCases = new LinkedList<>(testCases);
+        this.resources = new LinkedList<>(resources);
+        this.testCases.sort(BY_TEST_NAME);
+        this.resources.sort(BY_RESOURCE_ID);
     }
 
     @Override
@@ -73,24 +75,24 @@ public class SystemUnderTest {
 
     public void addTestCase(TestCase test) {
         this.testCases.add(test);
-        this.testCases.sort(Comparator.comparing(TestCase::getName));
+        this.testCases.sort(BY_TEST_NAME);
     }
 
     public void addListOfResources(List<Resource> listResources) {
         this.resources.addAll(listResources);
-        this.resources.sort(Comparator.comparing(Resource::getResourceID));
+        this.resources.sort(BY_RESOURCE_ID);
     }
 
     public void addResourceClass(Resource resource) {
         if (!this.resources.contains(resource)) {
             this.resources.add(resource);
         } else logSystemClass.debug("The resource {} is contained in the system", resource.getResourceID());
-        this.resources.sort(Comparator.comparing(Resource::getResourceID));
+        this.resources.sort(BY_RESOURCE_ID);
     }
 
     public void addListTestCases(List<TestCase> listTestCases) {
         this.testCases.addAll(listTestCases);
-        this.testCases.sort(Comparator.comparing(TestCase::getName));
+        this.testCases.sort(BY_TEST_NAME);
     }
 
 }

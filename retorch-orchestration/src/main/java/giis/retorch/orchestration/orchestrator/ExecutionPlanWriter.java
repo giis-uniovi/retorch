@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -91,13 +90,9 @@ public class ExecutionPlanWriter {
         // the scheduler can list the same predecessor more than once: the graph needs each dependency once
         Set<String> predecessors = new LinkedHashSet<>();
         for (Activity predecessor : activity.getListPredecessors()) {
-            predecessors.add(id(predecessor.getTJob()));
+            predecessors.add(JenkinsfileRenderer.idOf(predecessor.getTJob()));
         }
-        return new Node(id(tjob), stage, resources, tests, new ArrayList<>(predecessors));
-    }
-
-    private static String id(TJob tjob) {
-        return tjob.getIdTJob().toLowerCase(Locale.ROOT);
+        return new Node(JenkinsfileRenderer.idOf(tjob), stage, resources, tests, new ArrayList<>(predecessors));
     }
 
     /** Writes {@code .retorch/executionplan.json} (creating {@code .retorch} if needed). */

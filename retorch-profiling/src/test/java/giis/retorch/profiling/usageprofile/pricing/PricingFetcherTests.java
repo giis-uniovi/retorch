@@ -10,6 +10,9 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,6 +23,8 @@ import static org.junit.Assert.fail;
 
 /** {@code PricingFetcher.fetchOrLoad} with canned HTTP responses and fake providers: no network. */
 public class PricingFetcherTests {
+
+    private static final long NOW = 1700000000000L;
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
@@ -84,7 +89,8 @@ public class PricingFetcherTests {
     }
 
     private static PricingFetcher fetcher(IPriceProvider azure, IPriceProvider aws, IPriceProvider deviceFarm) {
-        return new PricingFetcher(new PriceProviderRegistry().register(azure).register(aws).register(deviceFarm));
+        return new PricingFetcher(new PriceProviderRegistry().register(azure).register(aws).register(deviceFarm),
+                Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC));
     }
 
     private static PriceCatalog cached(long fetchedAt, String regionsKey) {
@@ -95,7 +101,7 @@ public class PricingFetcherTests {
     @Test
     public void testFreshCacheIsUsedWithoutCallingTheProviders() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        new PriceCache(file).save(cached(System.currentTimeMillis(), "azure=a;aws="));
+        new PriceCache(file).save(cached(NOW - 3600_000L + 1, "azure=a;aws="));
         FakeProvider azure = azure(false);
         PriceCatalog loaded = fetcher(azure, aws(false), deviceFarm(false))
                 .fetchOrLoad(azureAws("a", ""), file, 3600_000L);
@@ -106,7 +112,7 @@ public class PricingFetcherTests {
     @Test
     public void testExpiredCacheIsRefetchedAndSaved() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        new PriceCache(file).save(cached(System.currentTimeMillis() - 10_000L, "azure=a,b;aws="));
+        new PriceCache(file).save(cached(NOW - 1_000L, "azure=a,b;aws="));
         FakeProvider azure = azure(false);
         PriceCatalog fresh = fetcher(azure, aws(false), deviceFarm(false))
                 .fetchOrLoad(azureAws("a,b", ""), file, 1_000L);
@@ -114,13 +120,16 @@ public class PricingFetcherTests {
         assertEquals("vm-a", fresh.vms.get(0).name);
         assertEquals(java.util.Arrays.asList("a", "b"), azure.calls);
         assertEquals("azure=a,b;aws=", fresh.regionsKey);
-        assertEquals(2, new PriceCache(file).load("azure=a,b;aws=").vms.size());
+        assertEquals(NOW, fresh.fetchedAtEpochMs);
+        PriceCatalog saved = new PriceCache(file).load("azure=a,b;aws=");
+        assertEquals(2, saved.vms.size());
+        assertEquals(NOW, saved.fetchedAtEpochMs);
     }
 
     @Test
     public void testCacheFromOtherRegionsIsIgnored() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        new PriceCache(file).save(cached(System.currentTimeMillis(), "azure=other;aws="));
+        new PriceCache(file).save(cached(NOW, "azure=other;aws="));
         PriceCatalog fresh = fetcher(azure(false), aws(false), deviceFarm(false))
                 .fetchOrLoad(azureAws("a", ""), file, 3600_000L);
         assertEquals("vm-a", fresh.vms.get(0).name);
@@ -129,7 +138,7 @@ public class PricingFetcherTests {
     @Test
     public void testAllProvidersFailingFallsBackToTheExpiredCacheWithWarnings() throws IOException {
         File file = new File(tmp.getRoot(), "prices.json");
-        new PriceCache(file).save(cached(System.currentTimeMillis() - 10_000L, "azure=a;aws="));
+        new PriceCache(file).save(cached(NOW - 10_000L, "azure=a;aws="));
         PriceCatalog loaded = fetcher(azure(true), aws(true), deviceFarm(true))
                 .fetchOrLoad(azureAws("a", ""), file, 1_000L);
         assertEquals("cached", loaded.vms.get(0).name);

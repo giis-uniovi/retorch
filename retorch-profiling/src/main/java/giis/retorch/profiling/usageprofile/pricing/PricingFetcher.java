@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,10 +24,16 @@ public class PricingFetcher {
     private static final Logger log = LoggerFactory.getLogger(PricingFetcher.class);
 
     private final PriceProviderRegistry registry;
+    private final Clock clock;
 
     /** With the providers of a registry (the standard ones, fakes in tests, or the standard ones plus a new one). */
     public PricingFetcher(PriceProviderRegistry registry) {
+        this(registry, Clock.systemUTC());
+    }
+
+    PricingFetcher(PriceProviderRegistry registry, Clock clock) {
         this.registry = registry;
+        this.clock = clock;
     }
 
     /**
@@ -37,7 +44,7 @@ public class PricingFetcher {
         String regionsKey = registry.regionsKey(regions);
         PriceCache cache = new PriceCache(cacheFile);
         PriceCatalog cached = cache.load(regionsKey);
-        if (cached != null && System.currentTimeMillis() - cached.fetchedAtEpochMs < maxAgeMs) {
+        if (cached != null && clock.millis() - cached.fetchedAtEpochMs < maxAgeMs) {
             log.info("Using the cached prices from {}", cache);
             return cached;
         }
@@ -56,7 +63,7 @@ public class PricingFetcher {
     }
 
     private PriceCatalog download(ProviderRegions regions, String regionsKey) {
-        PriceCatalog.Builder fresh = PriceCatalog.builder().fetchedAt(System.currentTimeMillis()).regionsKey(regionsKey);
+        PriceCatalog.Builder fresh = PriceCatalog.builder().fetchedAt(clock.millis()).regionsKey(regionsKey);
         for (IPriceProvider provider : registry.providers()) {
             fetchRegions(fresh, provider, provider.regionsFor(regions));
         }

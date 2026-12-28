@@ -35,8 +35,9 @@ public class EnvFileWriter {
     public void write(Map<String, String> environment, TJob tJob) throws IOException {
         Path envFolder = paths.envFilesDir();
         Files.createDirectories(envFolder);
+        String id = JenkinsfileRenderer.idOf(tJob);
         StringBuilder contentEnvFile = new StringBuilder();
-        contentEnvFile.append("# Environment file for the TJob: ").append(tJob.getIdTJob().toLowerCase(Locale.ROOT));
+        contentEnvFile.append("# Environment file for the TJob: ").append(id);
         contentEnvFile.append("\n# like ports, docker images or the tjobname itself.\n");
         for (Map.Entry<String, String> entry : new TreeMap<>(environment).entrySet()) {
             contentEnvFile.append(toEnvVarName(entry.getKey()))
@@ -48,7 +49,7 @@ public class EnvFileWriter {
         if (Files.exists(customEnv)) {
             contentEnvFile.append(readUnixText(customEnv));
         }
-        Path envFilePath = envFolder.resolve(tJob.getIdTJob().toLowerCase(Locale.ROOT) + ".env");
+        Path envFilePath = envFolder.resolve(id + ".env");
         Files.write(envFilePath, contentEnvFile.toString().getBytes(StandardCharsets.UTF_8));
     }
 

@@ -1,5 +1,8 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.generator;
-
 
 import giis.retorch.orchestration.classifier.ResourceSerializer;
 import giis.retorch.orchestration.classifier.RetorchClassifier;
@@ -82,13 +85,13 @@ public class OrchestrationGenerator {
         RetorchConfig config = RetorchConfig.load(paths).withProfiling(profilingOverride);
         ExecutionPlan plan = buildExecutionPlan(rootPackageNameTests, systemName);
         String executionPipeline = new OrchestrationWriter(paths).generate(plan, config, systemName);
-        Path jenkinsfile = Paths.get(jenkinsFilePath).resolve(RetorchPaths.JENKINSFILE);
-        if (!Files.isDirectory(Paths.get(jenkinsFilePath))) {
+        Path directory = Paths.get(jenkinsFilePath);
+        if (!Files.isDirectory(directory)) {
             log.warn("The directory {} does not exist: the Jenkinsfile is written to ./{}", jenkinsFilePath,
                     RetorchPaths.JENKINSFILE);
-            jenkinsfile = Paths.get(RetorchPaths.JENKINSFILE);
+            directory = Paths.get("");
         }
-        Files.write(jenkinsfile, executionPipeline.getBytes(StandardCharsets.UTF_8));
+        Files.write(directory.resolve(RetorchPaths.JENKINSFILE), executionPipeline.getBytes(StandardCharsets.UTF_8));
         return executionPipeline;
     }
 

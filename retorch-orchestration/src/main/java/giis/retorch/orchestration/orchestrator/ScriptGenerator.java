@@ -1,6 +1,9 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.orchestrator;
 
-import giis.retorch.orchestration.config.CustomHook;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
 import org.slf4j.Logger;
@@ -10,7 +13,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -65,7 +69,7 @@ public class ScriptGenerator {
     private static final Logger log = LoggerFactory.getLogger(ScriptGenerator.class);
     private final RetorchConfig config;
     private final RetorchPaths paths;
-    private final String sutName;
+    private final ScriptTemplateParameters parameters;
 
     public ScriptGenerator(RetorchConfig config, RetorchPaths paths) {
         this(config, paths, null);
@@ -73,18 +77,12 @@ public class ScriptGenerator {
 
     /**
      * @param systemName system name given to the orchestrator: the name of the SUT in the usage file name when the
-     *                   Jenkins variable GIT_URL is empty (see {@code usagefile.sh}); see {@link #safeToken}
+     *                   Jenkins variable GIT_URL is empty (see {@code usagefile.sh})
      */
     public ScriptGenerator(RetorchConfig config, RetorchPaths paths, String systemName) {
         this.config = config;
         this.paths = paths;
-        this.sutName = safeToken(systemName);
-    }
-
-    /** The text with every character that is not a letter, a digit, dot, underscore or dash replaced by an underscore; "sut" if empty. */
-    static String safeToken(String text) {
-        String safe = text == null ? "" : text.replaceAll("[^A-Za-z0-9._-]", "_");
-        return safe.isEmpty() ? "sut" : safe;
+        this.parameters = new ScriptTemplateParameters(config, paths, systemName);
     }
 
     /**
@@ -92,7 +90,7 @@ public class ScriptGenerator {
      * in the continuous integration system.
      */
     public void generateScriptsTJob() throws IOException {
-        generateScriptsTJob(java.util.Collections.<String>emptyList());
+        generateScriptsTJob(Collections.emptyList());
     }
 
     /**
@@ -100,49 +98,9 @@ public class ScriptGenerator {
      *                     rows of the shared browsers when the usage file is exported (empty: all the TJobs); each id
      *                     must be a safe token because the list is written in {@code resourcemonitor.sh}
      */
-    public void generateScriptsTJob(java.util.List<String> browserTJobs) throws IOException {
+    public void generateScriptsTJob(List<String> browserTJobs) throws IOException {
         checkFolderExists(paths.tjobScriptsDir());
-        Map<String, String> mapValues = new HashMap<>();
-        mapValues.put("${SUT-WAIT-HTML}", config.sutWaitHtml());
-        mapValues.put("${SUT-WAIT-INTERVAL}", String.valueOf(config.sutWaitInterval()));
-        mapValues.put("${SUT-WAIT-LIMIT}", String.valueOf(config.sutWaitLimit()));
-        mapValues.put("${SUT_NAME_PLACEHOLDER}", sutName);
-        for (String id : browserTJobs) {
-            if (!id.matches("[A-Za-z0-9._-]+")) {
-                throw new IllegalStateException("The TJob id '" + id + "' cannot be written in the scripts");
-            }
-        }
-        mapValues.put("${BROWSER_TJOBS_PLACEHOLDER}", String.join(" ", browserTJobs));
-        mapValues.put("${PROFILING_JAR_URL_PLACEHOLDER}", config.profilingJarUrl());
-        mapValues.put("${CUSTOM_USAGEPROFILE_COMMANDS}", getCustomContent(CustomHook.USAGE_PROFILE));
-        mapValues.put("${AZURE_REGION_PLACEHOLDER}", config.azureRegion());
-        mapValues.put("${AWS_REGION_PLACEHOLDER}", config.awsRegion());
-        mapValues.put("${OPTIONAL_PRICE_PROVIDERS_COMMANDS}", priceProvidersCommands());
-        mapValues.put("${CUSTOM_SETUP_TJOB_COMMANDS}", getCustomContent(CustomHook.TJOB_SETUP));
-        mapValues.put("${CUSTOM_TEARDOWN_TJOB_COMMANDS}", getCustomContent(CustomHook.TJOB_TEARDOWN));
-        boolean profiling = config.profiling();
-        mapValues.put("${PROFILING_START_COMMAND}", profiling ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" start \"$1\"" : "");
-        mapValues.put("${PROFILING_STOP_COMMAND}", profiling ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" stop \"$1\"" : "");
-        mapValues.put("${OPTIONAL_BROWSER_IMAGES_CONFIGURED}", config.browserContainerImages()
-                .map(images -> "BROWSER_IMAGES_CONFIGURED='" + images + "'").orElse(""));
-        generate(Phase.TJOB, mapValues);
-    }
-
-    /**
-     * Shell lines that pass the regions of the extra price providers ({@code price-providers}) to the java call of
-     * {@code generateusageprofile.sh} as {@code -Dusageprofile-regions-<id>=<regions>}, by wrapping {@code java} in a
-     * function; empty (so the line disappears and the script is unchanged) when there are none.
-     */
-    private String priceProvidersCommands() {
-        StringBuilder options = new StringBuilder();
-        for (Map.Entry<String, String> provider : config.priceProviders().entrySet()) {
-            options.append(" -Dusageprofile-regions-").append(provider.getKey()).append('=').append(provider.getValue());
-        }
-        if (options.length() == 0) {
-            return "";
-        }
-        return "# Extra price providers (price-providers in retorchCI.properties): their regions go to the profiling tool\n"
-                + "java() { command java" + options + " \"$@\"; }";
+        generate(Phase.TJOB, parameters.tjob(browserTJobs));
     }
 
     /**
@@ -151,17 +109,7 @@ public class ScriptGenerator {
      */
     public void generateScriptsCOI(String firstTJobName) throws IOException {
         checkFolderExists(paths.coiScriptsDir());
-        Map<String, String> mapValues = new HashMap<>();
-        mapValues.put("${FIRST_TJOB_NAME}", firstTJobName);
-        mapValues.put("${CUSTOM_SETUP_COI_COMMANDS}", getCustomContent(CustomHook.COI_SETUP));
-        mapValues.put("${CUSTOM_TEARDOWN_COI_COMMANDS}", getCustomContent(CustomHook.COI_TEARDOWN));
-        mapValues.put("${PROFILING_EXPORT_COMMAND}", config.profiling()
-                ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" export" : "");
-        mapValues.put("${PROFILING_START_BROWSERS_COMMAND}", config.profiling()
-                ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" startbrowsers" : "");
-        mapValues.put("${PROFILING_STOP_BROWSERS_COMMAND}", config.profiling()
-                ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" stopbrowsers" : "");
-        generate(Phase.COI, mapValues);
+        generate(Phase.COI, parameters.coi(firstTJobName));
     }
 
     private void generate(Phase phase, Map<String, String> mapValues) throws IOException {
@@ -190,23 +138,6 @@ public class ScriptGenerator {
         } else {
             log.debug("The directory {} already exists.", directoryPath);
         }
-    }
-
-    /**
-     * Returns the content of a user hook ({@code .retorch/customscriptscode/}).
-     *
-     * @param hook the hook to read
-     * @return the custom content, or an empty string if the file does not exist
-     * @throws IOException if an I/O error occurs
-     */
-    private String getCustomContent(CustomHook hook) throws IOException {
-        Path filePath = paths.customFile(hook);
-        if (Files.exists(filePath)) {
-            return new String(Files.readAllBytes(filePath), StandardCharsets.UTF_8)
-                    .replace("\r\n", "\n").replace("\r", "\n");
-        }
-
-        return "";
     }
 
     /**

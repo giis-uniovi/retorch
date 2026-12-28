@@ -15,9 +15,8 @@ import java.util.List;
 interface IAlternativeCost {
 
     /**
-     * The alternatives of this kind. {@code existing} are the alternatives already calculated by the previous
-     * strategies, sorted by total (the browser services build on the cheapest of them). Problems are added to
-     * {@code context.warnings}.
+     * The alternatives of this kind. {@code existing} is an immutable snapshot of the alternatives returned by earlier
+     * strategies, in calculation order. Problems are added to {@code context.warnings}.
      */
     List<AlternativeDTO> calculate(CostContext context, List<AlternativeDTO> existing);
 }

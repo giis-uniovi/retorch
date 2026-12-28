@@ -23,6 +23,7 @@ import java.util.LinkedList;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -120,15 +121,32 @@ public class ExecutionPlanTests {
 
     @Test
     public void testUnknownPredecessorFails() throws Exception {
-        Activity outsider = activity("outsider");
+        Activity outsider = activity("t0");
         Activity start = activity("t0");
+        assertEquals(start, outsider);
         Activity dependent = after(outsider, "t1");
         try {
             ExecutionPlan.fromActivities("plan", Arrays.asList(start, dependent));
             fail("the predecessor is not in the plan");
         } catch (InvalidPlanException e) {
             assertEquals(1, e.getProblems().size());
-            assertTrue(e.getMessage(), e.getMessage().contains("[t1]") && e.getMessage().contains("[outsider]"));
+            assertTrue(e.getMessage(), e.getMessage().contains("[t1]") && e.getMessage().contains("[t0]"));
         }
+    }
+
+    @Test
+    public void testPlanProtectsItsStageListsAndKeepsActivityIdentity() throws Exception {
+        Activity first = activity("t1");
+        Activity equivalent = activity("t1");
+        Activity dependent = after(equivalent, "t2");
+        ExecutionPlan plan = ExecutionPlan.fromActivities("plan", Arrays.asList(first, equivalent, dependent));
+
+        plan.getSortedActivities().get(0).clear();
+        plan.getSortedActivities().clear();
+        assertSame(first, plan.getSortedActivities().get(0).get(0));
+        assertSame(equivalent, plan.getSortedActivities().get(0).get(1));
+        assertSame(dependent, plan.getSortedActivities().get(1).get(0));
+        assertEquals("TJobA", first.getTJob().getIdTJob());
+        assertEquals("TJobB", equivalent.getTJob().getIdTJob());
     }
 }

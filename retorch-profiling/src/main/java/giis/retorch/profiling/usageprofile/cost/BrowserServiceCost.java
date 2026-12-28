@@ -16,6 +16,7 @@ import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -35,7 +36,7 @@ final class BrowserServiceCost implements IAlternativeCost {
                     + " (or there is no execution plan)");
             return Collections.emptyList();
         }
-        AlternativeDTO base = existing.get(0);
+        AlternativeDTO base = Collections.min(existing, Comparator.comparingDouble(a -> a.total));
         List<AlternativeDTO> result = new ArrayList<>();
         for (PriceCatalog.BrowserRate rate : context.catalog.browsers) {
             result.add(alternative(context, base, rate));

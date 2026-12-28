@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration;
 
 import org.junit.Before;
@@ -11,6 +15,7 @@ import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
 import giis.retorch.orchestration.model.ResourceInstance;
 
+import java.util.Arrays;
 import java.util.LinkedList;
 
 import static org.junit.Assert.*;
@@ -46,6 +51,16 @@ public class TJobsEntityTests {
         assertEquals("tjoba", tjob.getIdTJob());
         tjob.setIdTJob("TJobB");
         assertEquals("TJobB", tjob.getIdTJob());
+    }
+
+    @Test
+    public void testLifecycleAndCapacityNamesAreProtected() {
+        TJob.getListTJobLifecyclesNames().clear();
+        TJob.getListTJobLifecyclesWithDesiredOrder().clear();
+        Capacity.getCapacityNames().clear();
+        assertEquals(3, TJob.getListTJobLifecyclesNames().size());
+        assertEquals(Arrays.asList("setup", "testexec", "teardown"), TJob.getListTJobLifecyclesWithDesiredOrder());
+        assertEquals(4, Capacity.getCapacityNames().size());
     }
 
     @Test

@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
 
 import java.util.Objects;
@@ -32,7 +36,7 @@ public class ElasticityModel {
 
     @Override
     public int hashCode() {
-        return Objects.hash(elasticityID, elasticity, elasticityCost);
+        return Objects.hash(elasticityID, elasticity, elasticityCost == 0 ? 0.0 : elasticityCost);
     }
 
     @Override
@@ -44,7 +48,9 @@ public class ElasticityModel {
     public boolean equals(Object obj) {
         if ((obj == null) ||(!obj.getClass().equals(this.getClass()))) return false;
         ElasticityModel currentType = ((ElasticityModel) obj);
-        return currentType.getElasticity() == this.elasticity && currentType.getElasticityCost() == this.elasticityCost &&
+        double otherCost = currentType.getElasticityCost();
+        return currentType.getElasticity() == this.elasticity &&
+                (otherCost == elasticityCost || Double.compare(otherCost, elasticityCost) == 0) &&
                 Objects.equals(currentType.getElasticityID(), this.getElasticityID());
     }
 
