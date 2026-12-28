@@ -63,3 +63,14 @@ test('a link with bad escapes does not break the page', () => {
   assert.doesNotThrow(() => Hash.parse('', ctx));
   assert.deepEqual(plain(Hash.parse('', ctx)), {});
 });
+
+test('malformed booleans and numeric suffixes are ignored, decimals survive', () => {
+  for (const value of ['abc', '', 'true', '2']) {
+    assert.equal(Hash.parse('#over=' + value, ctx).showOver, undefined);
+  }
+  for (const value of ['', '3abc', '%20', '0x10']) {
+    assert.equal(Hash.parse('#runs=' + value, ctx).sim.runs, undefined);
+  }
+  assert.equal(Hash.parse('#over=1&runs=3.25', ctx).showOver, true);
+  assert.equal(Hash.parse('#runs=3.25', ctx).sim.runs, 3.25);
+});

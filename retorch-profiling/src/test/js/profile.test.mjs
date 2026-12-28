@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load} from './helpers/load.mjs';
 
-const {Profile} = load(['model/profile.js'], ['Profile']);
+const {Profile} = load(['model/cost-analysis.js', 'model/execution-graph.js', 'model/storage-analysis.js', 'model/profile.js'], ['Profile']);
 const plain = (v) => JSON.parse(JSON.stringify(v)); // values built inside the vm context have other prototypes
 
 const item = (object, tjob, phase, cost) => ({object, tjob, phase, cost});
@@ -109,4 +109,18 @@ test('the lists of phases, kinds and objects come from meta, with a fallback', (
   assert.deepEqual(plain(given), {phases: ['p1', 'p2'], kinds: ['K'], objects: ['o']});
   const partial = Profile.create({alternatives: [], meta: {phases: []}}).meta;
   assert.equal(partial.phases.length, 6);
+});
+
+test('multi-region VMs remain distinguishable among other providers', () => {
+  const a2 = alt('a2', 'Azure', 'VM', 'r2', A.items);
+  const p = Profile.create({alternatives: [A, a2, B, C]});
+  assert.equal(p.label(A), 'Azure · a [r1]');
+  assert.equal(p.label(a2), 'Azure · a2 [r2]');
+});
+
+test('shared images use their largest size and anonymous images stay distinct', () => {
+  const c = (image, imageGb) => ({image, imageGb, layerGb: 0, volumeGb: 0});
+  const list = [c('app', 5), c('app', 2), c('', 3), c('', 4), c('#2', 1)];
+  assert.equal(Profile.tjobStorage(list), 13);
+  assert.equal(Profile.tjobStorage(list.slice().reverse()), 13);
 });

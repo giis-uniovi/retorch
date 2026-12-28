@@ -29,6 +29,16 @@ const pagePath = path.resolve(positional[0] || path.join(here, '../../../target/
 const shotsDir = option('--shots');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Background tabs can delay timers. Wait for the observable result of the debounced edit.
+async function waitForPage(browser, expression) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if (await browser.ev(expression)) { return true; }
+    await sleep(100);
+  }
+  return false;
+}
+
 const failures = [];
 const check = (ok, message) => { console.log((ok ? 'ok   ' : 'FAIL ') + message); if (!ok) { failures.push(message); } };
 
@@ -270,7 +280,11 @@ async function main() {
     await ui('#simPatHours', "e.click();");
     await ui('#simHours', "e.value = '6'; e.dispatchEvent(new Event('input', {bubbles: true}));");
     await ui('#simBuy', "e.selectedIndex = e.options.length - 1; e.dispatchEvent(new Event('change', {bubbles: true}));");
-    await sleep(300);
+    check(await waitForPage(b, `(function () {
+      const params = new URLSearchParams(location.hash.slice(1));
+      return params.get('runs') === '9' && params.get('pattern') === 'hours' && params.get('hours') === '6' &&
+        params.get('buy') === document.getElementById('simBuy').value;
+    })()`), 'the simulator commits the last edit to the link');
     const snapshot = `JSON.stringify({lang: document.documentElement.lang, theme: document.documentElement.getAttribute('data-theme'),
       node: [].map.call(document.querySelectorAll('#tjobList [aria-current]'), function (e) { return e.getAttribute('data-node'); }),
       alt: [].map.call(document.querySelectorAll('#table [data-select][aria-current]'), function (e) { return e.getAttribute('data-select'); }),
@@ -299,6 +313,31 @@ async function main() {
     check(await b.ev("document.getElementById('sort').value === 'provider' && document.getElementById('metric').value === 'usd' && document.querySelector('#tjobList [aria-current]').getAttribute('data-node') === 'tjobb'"),
       'a hashchange applies the new link and resets what it does not say');
     check(b.problems.length === 0, 'no JavaScript errors after a hashchange ' + JSON.stringify(b.problems));
+
+    // A link with the same simulator defaults must also discard a pending edit.
+    await b.ev(`(function () {
+      const input = document.getElementById('simRuns');
+      input.value = '11';
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+      location.hash = '#lang=en&theme=light&sort=over';
+    })()`);
+    check(await waitForPage(b, "document.getElementById('sort').value === 'over' && document.getElementById('simRuns').value === '4' && !location.hash.includes('runs=')"),
+      'navigation cancels an uncommitted simulator edit');
+
+    const empty = await b.ev(`(function () {
+      const checked = '#providerBoxes input:checked';
+      while (document.querySelectorAll(checked).length > 1) {
+        const count = document.querySelectorAll(checked).length;
+        document.querySelector(checked).click();
+        if (document.querySelectorAll(checked).length >= count) { return false; }
+      }
+      const title = document.getElementById('detailTitle').textContent;
+      document.querySelector(checked).click();
+      return !document.querySelector('#table tr.alt') && title && document.getElementById('detailTitle').textContent === title;
+    })()`);
+    check(empty, 'hiding all providers leaves the last detail visible');
+    await ui('#providerBoxes input', 'e.click();');
+    check(await b.ev("!!document.querySelector('#table [data-select][aria-current]')"), 'restoring results selects a visible alternative');
 
     // provider icons: next to every name of a provider, decorative, and the chart labels draw them in both themes
     for (const theme of ['light', 'dark']) {

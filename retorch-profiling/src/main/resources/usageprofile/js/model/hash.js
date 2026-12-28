@@ -32,7 +32,7 @@ const Hash = (function () {
     if (get('lang') !== undefined) { patch.lang = get('lang'); }
     if (get('theme') !== undefined) { patch.theme = get('theme'); }
     SIMPLE.forEach(function (pair) { if (get(pair[0]) !== undefined) { patch[pair[1]] = get(pair[0]); } });
-    if (get('over') !== undefined) { patch.showOver = get('over') !== '0'; }
+    if (get('over') === '0' || get('over') === '1') { patch.showOver = get('over') === '1'; }
     const cmp = get('cmp');
     if (cmp === 'all') { patch.compared = ctx.altIds; } else if (cmp === 'none') { patch.compared = []; } else if (cmp === 'cheapest') { patch.compared = ctx.cheapestIds; }
     if (get('cmpids') !== undefined) { try { patch.compared = split(get('cmpids')); } catch (e) { /* bad encoding: ignored */ } }
@@ -43,7 +43,7 @@ const Hash = (function () {
     if (Object.keys(filters).length) { patch.filters = filters; }
     const sim = {};
     SIM_KEYS.forEach(function (key) {
-      if (get(key) !== undefined) { sim[key] = key === 'pattern' || key === 'buy' ? get(key) : parseFloat(get(key)); }
+      if (get(key) !== undefined) { sim[key] = get(key); }
     });
     if (Object.keys(sim).length) { patch.sim = sim; }
     return State.sanitize(patch, ctx);

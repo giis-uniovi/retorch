@@ -6,8 +6,7 @@
    the chart per container, measurements, containers and the cost of the TJob in the selected alternative. It is hidden until a TJob
    is selected. Three renders, so that a change only rewrites what it affects: render (the whole panel), renderCost (another
    alternative selected: the cost section only, the open containers stay open) and renderChart (another resource for the chart).
-   vm: {node: graph node or null, label: label of the selected alternative, provider and kind: its icons, items: its cost items of this TJob, phases: phase names in
-   display order, contMetric: 'storage'|'mem'|'cpu'}. */
+   vm: {node: graph node or null, label: label of the selected alternative, provider and kind: its icons, cost: total and phase rows, duration, measured, containerTotals, contMetric: 'storage'|'mem'|'cpu'}. */
 const PanelView = (function () {
   /* What the chart below the containers can show, chosen by the user: id, label key, stacked?, unit, series [label key, field, colour index]. */
   const METRICS = [
@@ -30,11 +29,12 @@ const PanelView = (function () {
   }
 
   function costRows(vm) {
-    const all = Profile.sum(vm.items);
+    const all = vm.cost.total;
     if (!all) { return Html.t`<p class="muted">${I18n.t('graph.noCost')}</p>`; }
     const colors = Theme.colors().phase;
-    const rows = vm.phases.map(function (phase) {
-      const sum = Profile.sum(vm.items, function (i) { return i.phase === phase; });
+    const rows = vm.cost.rows.map(function (item) {
+      const phase = item.phase;
+      const sum = item.cost;
       return sum > 0 ? Html.t`<tr><th scope="row"><span class="dot" aria-hidden="true" style="background:${colors[phase]}"></span>${
         I18n.t('phase.' + phase)}</th><td>${Fmt.usd(sum)}</td></tr>` : '';
     });
@@ -46,10 +46,10 @@ const PanelView = (function () {
     return Html.t`<h4>${Icons.both(vm.provider, vm.kind)}${I18n.t('graph.cost', {alt: vm.label || ''})}</h4>${costRows(vm)}`;
   }
 
-  function measures(n) {
+  function measures(n, duration) {
     return Html.t`<dl class="measures">${[row('graph.start', Fmt.orDash(n.startSec, Fmt.dur)), row('graph.setup', Fmt.orDash(n.setupSec, Fmt.dur)),
       row('graph.exec', Fmt.orDash(n.execSec, Fmt.dur)), row('graph.teardown', Fmt.orDash(n.teardownSec, Fmt.dur)),
-      row('graph.duration', Fmt.orDash(Profile.duration(n), Fmt.dur)),
+      row('graph.duration', Fmt.orDash(duration, Fmt.dur)),
       row('graph.peakCpu', Fmt.orDash(n.peakCpu, function (v) { return Fmt.num(v, 2) + ' vCPU'; })),
       row('graph.peakMem', Fmt.orDash(n.peakMemGb, function (v) { return Fmt.num(v, 2) + ' GB'; }))]}</dl>`;
   }
@@ -86,19 +86,18 @@ const PanelView = (function () {
     return Html.t`<details class="cont-item"><summary>${containerSummary(c)}</summary>${image}<dl class="measures">${rows}</dl></details>`;
   }
 
-  function containerNotes(n) {
-    const list = n.containers;
+  function containerNotes(n, totals) {
     const orDash = function (v, unit) { return Fmt.orDash(v, function (x) { return Fmt.num(x, 2) + ' ' + unit; }); };
-    return Html.t`<p class="muted small">${I18n.t('graph.cPeaks', {cpu: Fmt.num(Profile.total(list, 'peakCpu'), 2) + ' vCPU', mem: Fmt.num(Profile.total(list, 'peakMemGb'), 2) + ' GB',
+    return Html.t`<p class="muted small">${I18n.t('graph.cPeaks', {cpu: Fmt.num(totals.peakCpu, 2) + ' vCPU', mem: Fmt.num(totals.peakMemGb, 2) + ' GB',
       tcpu: orDash(n.peakCpu, 'vCPU'), tmem: orDash(n.peakMemGb, 'GB')})}</p><p class="muted small">${
-      I18n.t('graph.cStorageTotal', {gb: gb(Profile.tjobStorage(list)) + ' GB'})}</p>`;
+      I18n.t('graph.cStorageTotal', {gb: gb(totals.storageGb) + ' GB'})}</p>`;
   }
 
-  function containerSection(n) {
+  function containerSection(n, totals) {
     const list = n.containers || [];
     const title = Html.t`<h4 id="graphContTitle">${I18n.t('graph.containers')}</h4>`;
     if (!list.length) { return Html.t`${title}<p class="muted">${I18n.t('graph.noContainers')}</p>`; }
-    return Html.t`${title}${containerNotes(n)}<div class="cont-list" role="group" aria-labelledby="graphContTitle">${list.map(containerItem)}</div>`;
+    return Html.t`${title}${containerNotes(n, totals)}<div class="cont-list" role="group" aria-labelledby="graphContTitle">${list.map(containerItem)}</div>`;
   }
 
   /* Always visible, right after the tests executed and before the measurements. */
@@ -145,10 +144,10 @@ const PanelView = (function () {
     const n = vm.node;
     const closeText = I18n.t('graph.close');
     Html.set(root, Html.t`<div class="panel-head"><h3 id="graphPanelTitle" tabindex="-1">${n.id}</h3><button type="button" id="graphClose" class="icon" data-act="close-panel" title="${closeText}" aria-label="${closeText}">×</button></div><div class="muted">${
-      I18n.t('graph.stage', {n: n.stage})}</div>${Profile.measured(n) ? '' : Html.t`<div class="warn small">${I18n.t('graph.noData')}</div>`}${
+      I18n.t('graph.stage', {n: n.stage})}</div>${vm.measured ? '' : Html.t`<div class="warn small">${I18n.t('graph.noData')}</div>`}${
       n.predecessors.length ? Html.t`<h4>${I18n.t('graph.predecessors')}</h4><div>${chips(n.predecessors)}</div>` : ''}<h4>${I18n.t('graph.resources')}</h4><div>${
       chips(n.resources)}</div><h4 id="graphTestsTitle">${I18n.t('graph.tests') + ' (' + n.tests.length + ')'}</h4>${testList(n)}${containerChartSection(vm)}<h4>${
-      I18n.t('graph.measures')}</h4>${measures(n)}${containerSection(n)}<div id="graphCost">${costSection(vm)}</div>`);
+      I18n.t('graph.measures')}</h4>${measures(n, vm.duration)}${containerSection(n, vm.containerTotals)}<div id="graphCost">${costSection(vm)}</div>`);
     renderChart(vm);
   }
 

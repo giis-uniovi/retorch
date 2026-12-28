@@ -72,3 +72,30 @@ test('resolve gives a complete state: the link is the default for what it does n
   assert.equal(full.metric, 'usd');
   assert.deepEqual(plain(full.sim), {runs: 7, days: 22, pattern: 'perRun', hours: 10, disc: 0, buy: 'od'});
 });
+
+test('numeric patches reject empty, malformed and non-numeric values while keeping decimals', () => {
+  const store = State.create(ctx);
+  for (const value of ['', '  ', '3abc', null, false, [], {}, Infinity, '0x10']) {
+    assert.deepEqual(plain(store.update({sim: {runs: value, disc: value}})), []);
+  }
+  store.update({sim: {runs: '3.25', disc: '.5'}});
+  assert.equal(store.get().sim.runs, 3.25);
+  assert.equal(store.get().sim.disc, 0.5);
+});
+
+test('snapshots are immutable with stable unchanged references and isolated subscriber keys', () => {
+  const store = State.create(ctx);
+  const first = store.get();
+  assert.throws(() => first.filters.offProviders.push('AWS'), {name: 'TypeError'});
+  assert.throws(() => { first.sim.runs = 99; }, TypeError);
+  let keys;
+  store.subscribe((changed) => { changed.push('bad'); });
+  store.subscribe((changed) => { keys = plain(changed); });
+  assert.deepEqual(plain(store.update({sort: 'provider'})), ['sort']);
+  assert.deepEqual(keys, ['sort']);
+  assert.equal(store.get().filters, first.filters);
+  assert.equal(store.get().sim, first.sim);
+  store.update({filters: {kind: 'VM'}});
+  assert.notEqual(store.get().filters, first.filters);
+  assert.equal(first.filters.kind, '');
+});

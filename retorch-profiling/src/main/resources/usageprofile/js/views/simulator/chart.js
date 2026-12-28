@@ -1,0 +1,53 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
+const SimulatorChart = (function () {
+  const LINE_STYLES = {perRun: 'solid', od: 'dashed', res: 'dotted'};
+  const t = function (key, params) { return I18n.t(key, params); };
+  /* ---- chart: monthly cost vs runs per day ---- */
+  function lineName(line) {
+    if (line.kind === 'perRun') { return t('sim.line.perRun'); }
+    if (line.kind === 'res') { return t('sim.line.res'); }
+    return line.hours !== null ? t('sim.line.odHours', {h: Fmt.num(line.hours, 1)}) : t('sim.line.od24');
+  }
+
+  function markLine(p, f) {
+    const c = Theme.colors();
+    return {silent: true, symbol: 'none', lineStyle: {color: c.fg, width: 1.5, type: 'solid'},
+      label: {formatter: t('sim.chart.now', {n: Fmt.num(p.runs, 1)}), color: c.fg, fontSize: f.text, position: 'insideEndTop'}, data: [{xAxis: p.runs}]};
+  }
+
+  function chartSeries(vm, f) {
+    const series = [];
+    vm.chart.series.forEach(function (entry, n) {
+      entry.lines.forEach(function (line) {
+        const s = {name: vm.labelOf(entry.row.alt) + ' · ' + lineName(line), type: 'line', showSymbol: false, data: line.data, color: Fmt.cycleColor(n),
+          lineStyle: {width: 2, type: LINE_STYLES[line.kind]}};
+        if (!series.length) { s.markLine = markLine(vm.sim, f); }
+        series.push(s);
+      });
+    });
+    return series;
+  }
+
+  function renderChart(vm) {
+    const p = vm.sim;
+    const xs = vm.chart.xs;
+    const f = Charts.fonts('simChart');
+    const c = Theme.colors();
+    Charts.setHeight('simChart', f.root * (f.narrow ? 24 : 22));
+    Charts.mk('simChart', {
+      tooltip: {trigger: 'axis', axisPointer: {type: 'line', snap: true}, valueFormatter: Fmt.usd}, legend: Charts.legend(f, {top: 0}),
+      grid: {left: 10, right: f.root * 1.25, top: f.root * 3.4, bottom: f.root * 3, containLabel: true},
+      xAxis: Charts.axis(f, {type: 'value', min: Math.min(1, p.runs), max: xs[xs.length - 1], name: t('sim.chart.x'), nameLocation: 'middle',
+        nameGap: f.root * 1.8, splitLine: {show: false}, axisLabel: {color: c.muted, fontSize: f.text, hideOverlap: true}}),
+      yAxis: Charts.axis(f, {type: 'value', name: t('sim.chart.y'), nameGap: f.root * 0.6, nameTextStyle: {color: c.muted, fontSize: f.text, align: 'left'},
+        axisLabel: {color: c.muted, fontSize: f.text, formatter: function (v) { return v >= 10 ? '$' + Fmt.num(v, 0) : (v === 0 ? '$0' : Fmt.usd(v)); }}}),
+      series: chartSeries(vm, f)
+    }, t('sim.chart.title') + '. ' + t('desc.sim', {n: vm.chart.series.length, runs: Fmt.num(p.runs, 1)}));
+  }
+
+  function resize() { Charts.resize('simChart'); }
+  return {render: renderChart, resize: resize};
+})();

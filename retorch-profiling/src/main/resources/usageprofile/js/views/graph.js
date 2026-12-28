@@ -5,7 +5,7 @@
 /* View: the execution graph drawn as a Gantt chart (bar length = TJob duration, three segments = setup / tests / teardown) and the
    keyboard-accessible list of TJobs that selects exactly like clicking a bar. The dependencies are not drawn (the arrows cluttered
    the chart); the panel of the selected TJob (views/panel.js) lists the predecessors.
-   vm: {layout: Profile.ganttLayout(), nodeId: selected TJob id or null, onSelect(id|null): called when a bar or the background is clicked}. */
+   vm: {layout: Gantt rows with durations, nodeId: selected TJob id or null, onSelect(id|null): called when a bar or the background is clicked}. */
 const GraphView = (function () {
   const SEGMENTS = [['graph.setup', 'tjob-setup'], ['graph.exec', 'tjob-testexec'], ['graph.teardown', 'tjob-teardown']];
   let root = null;
@@ -72,7 +72,7 @@ const GraphView = (function () {
       return Html.str(Html.join(lines.concat([
         Html.t`${I18n.t('graph.start')}: ${Fmt.dur(r.start)}`, Html.t`${I18n.t('graph.setup')}: ${Fmt.dur(r.setup)}`,
         Html.t`${I18n.t('graph.exec')}: ${Fmt.dur(r.exec)}`, Html.t`${I18n.t('graph.teardown')}: ${Fmt.dur(r.tear)}`,
-        Html.t`<b>${I18n.t('graph.duration')}: ${Fmt.dur(r.end - r.start)}</b>`]), '<br>'));
+        Html.t`<b>${I18n.t('graph.duration')}: ${Fmt.dur(r.duration)}</b>`]), '<br>'));
     };
   }
 
@@ -115,19 +115,20 @@ const GraphView = (function () {
   }
 
   /* ---- keyboard / touch path: one button per TJob ---- */
-  function itemText(n) {
-    return n.id + ' · ' + I18n.t('graph.stage', {n: n.stage}) + ' · ' + Fmt.orDash(Profile.duration(n), Fmt.dur);
+  function itemText(r) {
+    const n = r.node;
+    return n.id + ' · ' + I18n.t('graph.stage', {n: n.stage}) + ' · ' + Fmt.orDash(r.duration, Fmt.dur);
   }
 
   /* The buttons are rebuilt only when the TJobs or the language change, so the focus stays on the button the user is using. */
   function renderList(vm) {
     const list = View.$(root, 'tjobList');
-    const nodes = vm.layout.rows.map(function (r) { return r.node; });
-    const key = I18n.lang() + '|' + nodes.map(function (n) { return n.id; }).join(',');
+    const rows = vm.layout.rows;
+    const key = I18n.lang() + '|' + rows.map(function (r) { return r.node.id + ':' + r.duration; }).join(',');
     if (key !== listKey) {
       listKey = key;
-      Html.set(list, nodes.map(function (n) {
-        return Html.t`<li><button type="button" data-act="select-node" data-node="${n.id}">${itemText(n)}</button></li>`;
+      Html.set(list, rows.map(function (r) {
+        return Html.t`<li><button type="button" data-act="select-node" data-node="${r.node.id}">${itemText(r)}</button></li>`;
       }));
     }
     Array.prototype.forEach.call(list.querySelectorAll('button'), function (b) {

@@ -65,7 +65,9 @@ const State = (function () {
   function sanitizeSim(sim, ctx) {
     const out = {};
     SIM_NUMBERS.forEach(function (key) {
-      if (sim[key] !== undefined && Simulation.inRange(key, sim[key])) { out[key] = Number(sim[key]); }
+      const value = sim[key];
+      const numeric = typeof value === 'number' || (typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()));
+      if (numeric && Number.isFinite(Number(value)) && Simulation.inRange(key, Number(value))) { out[key] = Number(value); }
     });
     if (has(Simulation.PATTERNS, sim.pattern)) { out.pattern = sim.pattern; }
     if (sim.buy === 'od' || has(ctx.buyKeys, sim.buy)) { out.buy = sim.buy; }
@@ -84,8 +86,15 @@ const State = (function () {
     return out;
   }
 
+  function freezeState(value) {
+    Object.keys(value).forEach(function (key) {
+      if (value[key] && typeof value[key] === 'object' && !Object.isFrozen(value[key])) { freezeState(value[key]); }
+    });
+    return Object.freeze(value);
+  }
+
   function create(ctx) {
-    let state = Object.assign(defaults(ctx), sanitize({lang: ctx.lang}, ctx));
+    let state = freezeState(Object.assign(defaults(ctx), sanitize({lang: ctx.lang}, ctx)));
     const subscribers = [];
 
     /* Applies the valid part of a patch (filters and sim merge key by key) and returns the top level keys that changed. */
@@ -98,8 +107,8 @@ const State = (function () {
         if (!sameJson(value, state[key])) { next[key] = value; changed.push(key); }
       });
       if (changed.length) {
-        state = next;
-        subscribers.slice().forEach(function (fn) { fn(changed, state); });
+        state = freezeState(next);
+        subscribers.slice().forEach(function (fn) { fn(changed.slice(), state); });
       }
       return changed;
     }
