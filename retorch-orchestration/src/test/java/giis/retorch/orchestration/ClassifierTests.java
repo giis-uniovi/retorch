@@ -104,6 +104,7 @@ public class ClassifierTests {
         }
 
         private void helper() {
+            // The classifier only inspects this method to verify that unannotated helpers are ignored.
         }
     }
 

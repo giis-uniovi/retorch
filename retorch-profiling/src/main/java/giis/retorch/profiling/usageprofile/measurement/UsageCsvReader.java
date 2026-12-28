@@ -121,18 +121,18 @@ final class UsageCsvReader {
     /** Reads typed values and identifies the field when a record is invalid. */
     private static final class Row {
         private final Path source;
-        private final CSVRecord record;
+        private final CSVRecord csvRecord;
 
-        Row(Path source, CSVRecord record) {
+        Row(Path source, CSVRecord csvRecord) {
             this.source = source;
-            this.record = record;
+            this.csvRecord = csvRecord;
         }
 
         String optional(String column) {
-            if (!record.isMapped(column) || !record.isSet(column) || record.get(column).isEmpty()) {
+            if (!csvRecord.isMapped(column) || !csvRecord.isSet(column) || csvRecord.get(column).isEmpty()) {
                 return null;
             }
-            return record.get(column);
+            return csvRecord.get(column);
         }
 
         String required(String column) throws IOException {
@@ -166,7 +166,7 @@ final class UsageCsvReader {
         }
 
         IOException error(String column, String message, Throwable cause) {
-            return new IOException(message + " in " + source + ", record " + record.getRecordNumber()
+            return new IOException(message + " in " + source + ", record " + csvRecord.getRecordNumber()
                     + ", column '" + column + "'", cause);
         }
     }

@@ -59,7 +59,7 @@ public class RetorchAggregator {
 	}
 
 	/** Logs every validation problem and returns whether the system is valid. */
-	public boolean validateSystem(SystemUnderTest systemToCheck) throws NotValidSystemException {
+	public boolean validateSystem(SystemUnderTest systemToCheck) {
 		List<String> problems = SystemValidator.findProblems(systemToCheck);
 		problems.forEach(LOG::error);
 		return problems.isEmpty();
