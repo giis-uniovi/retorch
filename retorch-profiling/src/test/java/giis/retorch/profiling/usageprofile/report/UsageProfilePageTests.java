@@ -18,7 +18,6 @@ import giis.retorch.profiling.usageprofile.cost.CostCalculator;
 import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
-import giis.retorch.profiling.usageprofile.report.UsageProfileGenerator;
 import org.junit.Test;
 
 import java.io.IOException;

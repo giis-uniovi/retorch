@@ -4,20 +4,10 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
-import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
-import static giis.retorch.profiling.Base.MAPPER;
-import static giis.retorch.profiling.Base.NO_BROWSERS;
-import static giis.retorch.profiling.Base.embeddedJson;
-import static giis.retorch.profiling.Base.html;
-import static giis.retorch.profiling.Base.set;
-import static giis.retorch.profiling.Base.smallCatalogBuilder;
-import static giis.retorch.profiling.Base.vm;
-
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Set;
 
 import org.junit.Rule;

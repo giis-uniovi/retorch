@@ -4,7 +4,6 @@
  */
 package giis.retorch.profiling.usageprofile.pricing.providers;
 
-import static giis.retorch.profiling.Base.MAPPER;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
