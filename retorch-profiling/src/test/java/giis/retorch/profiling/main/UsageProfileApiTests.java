@@ -4,13 +4,10 @@
  */
 package giis.retorch.profiling.main;
 
-import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
-import static giis.retorch.profiling.Base.html;
 import giis.retorch.profiling.shared.ProfilingException;
-import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
+import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
 import giis.retorch.profiling.usageprofile.pricing.PriceSource;
-import giis.retorch.profiling.usageprofile.pricing.providers.PriceProviderFactory;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -21,16 +18,21 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
+import static giis.retorch.profiling.Base.html;
+import static giis.retorch.profiling.Base.logged;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 /** {@link UsageProfileApi}: validation, the optional execution plan, the browser pattern and the end to end flow. */
 public class UsageProfileApiTests {
 
+    private static final String PLAN = TEST_PATH_INPUT + "executionplan.json";
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
@@ -48,93 +50,70 @@ public class UsageProfileApiTests {
         return new UsageProfileApi("P", TEST_PATH_INPUT + "usage.csv").setPrices(catalog());
     }
 
-    @Test
-    public void testNeedsPrices() {
-        try {
-            new UsageProfileApi("p", TEST_PATH_INPUT + "usage.csv").generate(out("a.html"));
-            fail("no prices must be rejected");
-        } catch (ProfilingException expected) {
-            assertEquals("The usage profile needs prices: a PriceSource or a PriceCatalog", expected.getMessage());
-        }
+    private String page(UsageProfileApi api) throws IOException {
+        api.generate(out("page.html"));
+        return html(Paths.get(out("page.html")));
     }
 
+    /** The last prices win, and they are loaded during the generation. */
     @Test
-    public void testAnUnreadableUsageFileIsAProfilingException() {
-        try {
-            new UsageProfileApi("p", out("missing.csv")).setPrices(catalog()).generate(out("a.html"));
-            fail("a missing usage file must be reported");
-        } catch (ProfilingException expected) {
-            assertTrue(expected.getMessage().contains("a.html"));
-        }
-    }
-
-    @Test
-    public void testMissingPlanFileMeansNoGraphButAnEmptyPlanMeansAnEmptyGraph() throws IOException {
-        File plan = new File(tmp.getRoot(), "empty-plan.json");
-        Files.write(plan.toPath(), "{\"tjobs\":[]}".getBytes(StandardCharsets.UTF_8));
-
-        api().setExecutionPlan(out("missing.json")).generate(out("a.html"));
-        api().setExecutionPlan(plan.getPath()).generate(out("b.html"));
-        api().setExecutionPlan("  ").generate(out("c.html"));
-
-        assertTrue(html(Paths.get(out("a.html"))).contains("\"graph\":null"));
-        assertTrue(html(Paths.get(out("c.html"))).contains("\"graph\":null"));
-        assertFalse(html(Paths.get(out("b.html"))).contains("\"graph\":null"));
-        assertTrue(html(Paths.get(out("b.html"))).contains("\"graph\":{\"nodes\":[]}"));
-    }
-
-    @Test
-    public void testBlankBrowserPatternMeansTheDefault() throws IOException {
-        String plan = TEST_PATH_INPUT + "executionplan.json";
-        api().setExecutionPlan(plan).generate(out("a.html"));
-        api().setExecutionPlan(plan).setBrowserResourcePattern("   ").generate(out("b.html"));
-        api().setExecutionPlan(plan).setBrowserResourcePattern(" browser ").generate(out("c.html"));
-        assertEquals(html(Paths.get(out("a.html"))), html(Paths.get(out("b.html"))));
-        assertEquals(html(Paths.get(out("a.html"))), html(Paths.get(out("c.html"))));
-        assertEquals("browser", UsageProfileApi.DEFAULT_BROWSER_RESOURCES);
-    }
-
-    @Test
-    public void testEndToEndWithAFixedEnvironment() throws IOException {
-        Map<String, String> env = new HashMap<String, String>();
-        env.put("GIT_URL", "git@github.com:org/shop.git");
-        env.put("BRANCH_NAME", "feature");
-        env.put("WORKSPACE", tmp.getRoot().getPath());
-
-        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(catalog()).setExecutionPlan(TEST_PATH_INPUT + "executionplan.json")
-                .setEnvironment(env).generate(out("sub/page.html"));
-
-        String page = html(Paths.get(out("sub/page.html")));
-        assertTrue(page.contains("\"plan\":\"MyPlan\""));
-        assertTrue(page.contains("https://github.com/org/shop"));
-        assertTrue(page.contains("feature"));
-        assertFalse(page.contains("/*DATA*/"));
-    }
-
-    @Test
-    public void testTheLastPricesSetterWins() {
-        // a PriceSource would need the network: the catalog set afterwards replaces it
-        PriceSource source = new PriceSource(PriceProviderFactory.standard(IHttpClient.standard()));
-        api().setPrices(source).setPrices(catalog()).generate(out("a.html"));
-        assertTrue(new File(out("a.html")).isFile());
-    }
-
-    @Test
-    public void testTheLastPriceSourceIsLoadedDuringGeneration() {
-        PriceSource source = new PriceSource(PriceProviderFactory.standard(IHttpClient.standard())) {
+    public void testAProfileThatCannotBeGeneratedIsAProfilingExceptionWithoutPage() throws IOException {
+        PriceSource down = new PriceSource(new PriceProviderRegistry()) {
             @Override
             public PriceCatalog load() throws IOException {
                 throw new IOException("price source unavailable");
             }
         };
-        UsageProfileApi api = api().setPrices(source);
-        try {
-            api.generate(out("page.html"));
-            fail("The selected source must be loaded");
-        } catch (ProfilingException expected) {
-            assertTrue(expected.getMessage().contains("page.html"));
-            assertEquals("price source unavailable", expected.getCause().getMessage());
+        String page = out("page.html");
+        String noPrices = "The usage profile needs prices: a PriceSource or a PriceCatalog";
+        String[] messages = {noPrices, noPrices, noPrices,
+            "Cannot generate the usage profile " + page + ". Caused by: java.nio.file.NoSuchFileException: " + out("missing.csv"),
+            "Cannot generate the usage profile " + page + ". Caused by: java.io.IOException: price source unavailable"};
+        UsageProfileApi[] invalid = {new UsageProfileApi("P", TEST_PATH_INPUT + "usage.csv"),
+            api().setPrices((PriceCatalog) null), api().setPrices((PriceSource) null),
+            new UsageProfileApi("P", out("missing.csv")).setPrices(catalog()), api().setPrices(down)};
+        for (int i = 0; i < invalid.length; i++) {
+            UsageProfileApi api = invalid[i];
+            assertEquals(messages[i], assertThrows(ProfilingException.class, () -> api.generate(page)).getMessage());
         }
-        assertFalse(new File(out("page.html")).exists());
+        assertFalse(new File(page).exists());
+        assertTrue(page(api().setPrices(down).setPrices(catalog())).contains("\"plan\":\"P\""));
+    }
+
+    @Test
+    public void testTheGraphNeedsAPlanFileAndABlankPatternIsTheDefaultOne() throws IOException {
+        for (String missing : new String[]{null, "  ", out("missing.json")}) {
+            List<String> log = logged(UsageProfileProcessor.class, () -> api().setExecutionPlan(missing).generate(out("page.html")));
+            assertTrue(html(Paths.get(out("page.html"))).contains("\"graph\":null"));
+            assertEquals("No execution plan file, the usage profile will not include the execution graph", log.get(0));
+        }
+        for (String empty : new String[]{"{\"tjobs\":[]}", "{\"tjobs\":null}"}) {
+            Files.write(Paths.get(out("empty.json")), empty.getBytes(StandardCharsets.UTF_8));
+            List<String> log = logged(UsageProfileProcessor.class, () -> api().setExecutionPlan(out("empty.json")).generate(out("page.html")));
+            assertEquals("Usage profile written to " + out("page.html"), String.join("\n", log));
+            assertTrue("an empty plan is an empty graph", html(Paths.get(out("page.html"))).contains("\"graph\":{\"nodes\":[]}"));
+        }
+
+        PriceCatalog browsers = PriceCatalog.builder().addVm(new PriceCatalog.VmOffer("P", "r1", "big", 4, 8, 3.6))
+                .addBrowser(new PriceCatalog.BrowserRate("AWS", "us-west-2", "Farm", "Chrome", 0.6)).build();
+        String[][] patterns = {{null, "true"}, {"  ", "true"}, {" BROWSER ", "true"}, {"selenium", "false"}};
+        for (String[] pattern : patterns) {
+            String page = page(api().setPrices(browsers).setExecutionPlan(PLAN).setBrowserResourcePattern(pattern[0]));
+            assertEquals(pattern[0], Boolean.valueOf(pattern[1]), page.contains("\"kind\":\"BROWSER_SERVICE\""));
+        }
+    }
+
+    @Test
+    public void testEndToEndWithAFixedEnvironment() throws IOException {
+        Map<String, String> env = new HashMap<>();
+        env.put("GIT_URL", "git@github.com:org/shop.git");
+        env.put("BRANCH_NAME", "feature");
+        env.put("WORKSPACE", tmp.getRoot().getPath());
+
+        api().setExecutionPlan(PLAN).setEnvironment(env).generate(out("sub/page.html"));
+
+        String page = html(Paths.get(out("sub/page.html")));
+        assertTrue(page.contains("\"sut\":{\"name\":\"shop\",\"url\":\"https://github.com/org/shop\",\"branch\":\"feature\"}"));
+        assertTrue("without environment", page(api().setEnvironment(null)).contains("\"sut\":{\"name\":"));
     }
 }

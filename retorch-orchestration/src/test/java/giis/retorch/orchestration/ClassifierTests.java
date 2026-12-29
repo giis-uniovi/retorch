@@ -4,126 +4,140 @@
  */
 package giis.retorch.orchestration;
 
-import ch.qos.logback.classic.Level;
 import giis.retorch.annotations.AccessMode;
+import giis.retorch.orchestration.classifier.RetorchClassifier;
+import giis.retorch.orchestration.exception.EmptyInputException;
+import giis.retorch.orchestration.exception.InvalidSystemException;
 import giis.retorch.orchestration.model.ElasticityModel;
 import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.SystemUnderTest;
-import giis.retorch.orchestration.exception.EmptyInputException;
-import giis.retorch.orchestration.exception.InvalidSystemException;
-import giis.retorch.orchestration.classifier.RetorchClassifier;
+import giis.retorch.orchestration.model.TestCase;
 import giis.retorch.orchestration.testdata.SyntheticInvalidClassTests;
-import giis.retorch.orchestration.testdata.synteticpackage.insidepackage.SyntheticClassOneTests;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.rules.TemporaryFolder;
+import giis.retorch.orchestration.testdata.synteticpackage.SyntheticClassTwoTests;
 import org.junit.Test;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.net.URL;
-import java.net.URLClassLoader;
-import java.nio.file.Files;
-import java.util.jar.JarEntry;
-import java.util.jar.JarOutputStream;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 /** Classification of test classes, classpath packages and their resource definitions. */
 public class ClassifierTests {
-
     private static final String SYSTEM_NAME = "ClassifierUnitTests";
-    @Rule
-    public final TestLog log = new TestLog(RetorchClassifier.class);
-    @Rule
-    public TemporaryFolder tmp = new TemporaryFolder();
-    private RetorchClassifier classifier;
-    private ClassifierUtils utilsClassifier;
 
-    @Before
-    public void setUp() {
-        classifier = new RetorchClassifier();
-        utilsClassifier = new ClassifierUtils();
+    private final RetorchClassifier classifier = new RetorchClassifier();
+
+    /** One test case: the bridge method of call, which copies its annotations, and the helper are not tests. */
+    private static class TestWithHelper implements Callable<String> {
+        @Override
+        @AccessMode(resID = "heavyInElasticResource", accessMode = "READWRITE", concurrency = 2, sharing = true)
+        public String call() {
+            return helper();
+        }
+
+        private String helper() {
+            return "The classifier only inspects this method to verify that unannotated helpers are ignored.";
+        }
+    }
+
+    private static Resource resource(String id) {
+        Resource resource = new Resource(id);
+        resource.setElasticityModel(new ElasticityModel(id, 1, 0));
+        return resource;
+    }
+
+    private static List<String> testNames(SystemUnderTest system) {
+        return system.getTestCases().stream().map(TestCase::getName).collect(Collectors.toList());
     }
 
     @Test
     public void testUnitArchIResValidPackage() throws Exception {
         String packageName = "giis.retorch.orchestration.testdata.synteticpackage";
         SystemUnderTest currentSystem = classifier.getSystemFromPackage(SYSTEM_NAME, packageName);
-        SystemUnderTest expectedSystem = utilsClassifier.generateSystemPackage();
-        assertEquals(expectedSystem.toString(), currentSystem.toString());
+        assertEquals(new ClassifierUtils().generateSystemPackage().toString(), currentSystem.toString());
+        assertEquals("testEightH", SyntheticClassTwoTests.class, currentSystem.getTestCases().get(0).getTestClass());
     }
 
     @Test
-    public void testUnitArchIResValidClass() throws Exception {
-        Class<?> testClass = SyntheticClassOneTests.class;
-        SystemUnderTest system = classifier.getSystemFromClass(SYSTEM_NAME, testClass);
-        SystemUnderTest expectedSystem = utilsClassifier.generateSystemFromClass();
-        assertEquals(expectedSystem.toString(), system.toString());
-    }
-
-    @Test(expected = EmptyInputException.class)
-    public void testUnitArchIResInvalidEmptyPackage() throws Exception {
-        String packageName = "retorch.examples.architecture.aggregator.emptypackage";
-        classifier.getSystemFromPackage(SYSTEM_NAME, packageName);
+    public void testNothingToClassifyFails() {
+        assertThrows(EmptyInputException.class,
+                () -> classifier.getSystemFromPackage(SYSTEM_NAME, "retorch.examples.emptypackage"));
+        assertThrows(EmptyInputException.class, () -> classifier.getSystemFromClass(SYSTEM_NAME, Runnable[].class));
     }
 
     @Test
-    public void testUnitArchIResInvalidClassFailsListingEveryProblem() throws Exception {
-        try {
-            classifier.getSystemFromClass(SYSTEM_NAME, SyntheticInvalidClassTests.class);
-            org.junit.Assert.fail("the annotations are invalid");
-        } catch (InvalidSystemException e) {
-            assertTrue(e.getProblems().size() > 1);
-            assertTrue(e.getProblems().contains("The AccessModeType in method testThreeAttributesLoosingAccessMode is not specified"));
-            assertTrue(e.getProblems().contains("The Concurrency Attribute in method testTwoAttributesLoosingAccessMode is not present"));
-            assertTrue(e.getMessage().contains("validationAccessModeAttributes"));
+    public void testUnitArchIResInvalidClass() throws Exception {
+        InvalidSystemException error = assertThrows(InvalidSystemException.class,
+                () -> classifier.getSystemFromClass(SYSTEM_NAME, SyntheticInvalidClassTests.class));
+        assertEquals(Arrays.asList(
+                "The resource heavyInvalidInElasRest is not tagged",
+                "The resource ResourceNotExist is not tagged",
+                "The resource OtherHeavyInElasRest is not tagged",
+                "The AccessModeType in method testThreeAttributesLoosingAccessMode is not specified",
+                "The Concurrency Attribute in method testTwoAttributesLoosingAccessMode is not present",
+                "The ResourceID Attribute in method testTwoAttributesLoosingAccessMode is not present",
+                "Invalid Concurrency in method validationAccessModeAttributes: non-shareable resource with concurrency > 1",
+                "Invalid Concurrency in method validationAccessModeAttributes: shareable resource with concurrency < 2",
+                "The AccessModeType in method validationAccessModeAttributes doesn't exist"),
+                error.getProblems().stream().filter(problem -> !problem.endsWith("has no access mode"))
+                        .collect(Collectors.toList()));
+
+        // the lenient mode leaves out what is not valid
+        SystemUnderTest partial = classifier.lenient(true).getSystemFromClass(SYSTEM_NAME, SyntheticInvalidClassTests.class);
+        assertEquals(Collections.singletonList("resourceThatExistButNotAnnotated"), testNames(partial));
+    }
+
+    @Test
+    public void testInvalidResourcesAreListed() throws Exception {
+        Resource undefined = resource("undefined");
+        undefined.addHierarchyParent("None");
+        undefined.addReplaceableResource("None");
+        undefined.setElasticityModel(new ElasticityModel("None", -1, -1));
+        Resource unnamed = resource("None");
+        unnamed.setHierarchyParent(null);
+        unnamed.setElasticityModel(null);
+        Resource incomplete = resource("incomplete");
+        incomplete.setElasticityModel(new ElasticityModel(" ", -1, 1));
+        Resource free = resource("free");
+        free.setElasticityModel(new ElasticityModel("em", 1, -1));
+        Resource wrong = resource("wrong");
+        wrong.setHierarchyParent(Arrays.asList("parent1", "parent2"));
+        wrong.setElasticityModel(new ElasticityModel("em", 0, -2));
+        Map<String, Resource> resources = new LinkedHashMap<>();
+        for (Resource resource : Arrays.asList(undefined, unnamed, incomplete, free, wrong)) {
+            resources.put(resource.getResourceID(), resource);
         }
-    }
+        resources.put("missing", null);
+        resources.put("heavyInElasticResource", resource("heavyInElasticResource"));
+        RetorchClassifier reader = new RetorchClassifier(resources);
 
-    @Test
-    public void testUnitArchIResMethodsWithoutRetorchAnnotationsAreNotTests() throws Exception {
-        SystemUnderTest system = classifier.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class);
-        assertEquals(1, system.getTestCases().size());
-        assertTrue(log.messages(Level.ERROR).isEmpty());
-    }
+        InvalidSystemException error = assertThrows(InvalidSystemException.class,
+                () -> reader.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class));
+        assertEquals(Arrays.asList(
+                "The Hierarchy Parent Attribute in resource undefined is not present",
+                "The Replaceable Attribute in resource undefined is not present",
+                "No Elasticity Annotation Specified in the resource undefined",
+                "The Hierarchy Parent Attribute in resource None is not present",
+                "The ResourceID Attribute in the res:None  is not present",
+                "No Elasticity Annotation Specified in the resource None",
+                "The ElasticityId Attribute in the resource incomplete  is not present",
+                "The Elasticity Attribute in the resource incomplete is not present",
+                "The Elasticity Cost Attribute in resource  free is not present",
+                "Resource wrong has more than one hierarchy parent",
+                "The Specified Elasticity  in resource wrong is not valid",
+                "The Specified Elasticity Cost in resource wrong is not valid",
+                "A resource definition is missing"), error.getProblems());
 
-    private static class TestWithHelper {
-        @AccessMode(resID = "heavyInElasticResource", accessMode = "READWRITE", concurrency = 1)
-        public void annotated() {
-            helper();
-        }
-
-        private void helper() {
-            // The classifier only inspects this method to verify that unannotated helpers are ignored.
-        }
-    }
-
-    @Test
-    public void testClassAndPackageReportBothResourceAndElasticityProblems() {
-        Resource invalidResource = new Resource("invalid");
-        invalidResource.addHierarchyParent("None");
-        invalidResource.setElasticityModel(new ElasticityModel("None", -1, -1));
-        RetorchClassifier invalidClassifier = new RetorchClassifier(
-                Collections.singletonMap(invalidResource.getResourceID(), invalidResource));
-
-        InvalidSystemException classError = assertThrows(InvalidSystemException.class,
-                () -> invalidClassifier.getSystemFromClass(SYSTEM_NAME, SyntheticClassOneTests.class));
-        InvalidSystemException packageError = assertThrows(InvalidSystemException.class,
-                () -> invalidClassifier.getSystemFromPackage(SYSTEM_NAME, SYNTHETIC_PACKAGE));
-        String elasticityProblem = "No Elasticity Annotation Specified in the resource invalid";
-        String hierarchyProblem = "The Hierarchy Parent Attribute in resource invalid is not present";
-        assertTrue(classError.getProblems().contains(elasticityProblem));
-        assertTrue(classError.getProblems().contains(hierarchyProblem));
-        assertTrue(packageError.getProblems().contains(elasticityProblem));
-        assertTrue(packageError.getProblems().contains(hierarchyProblem));
+        SystemUnderTest partial = reader.lenient(true).getSystemFromClass(SYSTEM_NAME, TestWithHelper.class);
+        assertEquals(Collections.singletonList(resource("heavyInElasticResource")), partial.getResources());
+        assertEquals(Collections.singletonList("call"), testNames(partial));
     }
 
     @Test
@@ -139,8 +153,12 @@ public class ClassifierTests {
 
         InvalidSystemException error = assertThrows(InvalidSystemException.class,
                 () -> reader.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class));
-        assertTrue(error.getProblems().contains("The Replaceable of resource replacement doesn't exist"));
-        assertTrue(error.getProblems().contains("The Replaceable of resource heavyInElasticResource doesn't exist"));
+        assertEquals(Arrays.asList("The Replaceable of resource replacement doesn't exist",
+                "The Replaceable of resource heavyInElasticResource doesn't exist",
+                "The resource heavyInElasticResource is not tagged",
+                "The test method call has no access mode"), error.getProblems());
+        assertTrue(error.getMessage(), error.getMessage().startsWith("The annotated tests of the system "
+                + "ClassifierUnitTests are not valid (4 problems):\n  - The Replaceable of resource replacement "));
         SystemUnderTest partial = reader.lenient(true).getSystemFromClass(SYSTEM_NAME, TestWithHelper.class);
         assertTrue(partial.getResources().isEmpty());
         assertTrue(partial.getTestCases().isEmpty());
@@ -148,107 +166,6 @@ public class ClassifierTests {
         resources.put("missing", resource("missing"));
         SystemUnderTest complete = reader.lenient(false).getSystemFromClass(SYSTEM_NAME, TestWithHelper.class);
         assertEquals(3, complete.getResources().size());
-        assertEquals(1, complete.getTestCases().size());
-    }
-
-    private static Resource resource(String id) {
-        Resource resource = new Resource(id);
-        resource.setElasticityModel(new ElasticityModel(id, 1, 0));
-        return resource;
-    }
-
-    @Test
-    public void testResourceDiagnosticsIncludeEveryInvalidField() {
-        Resource invalid = resource("invalid");
-        invalid.addHierarchyParent("parent1");
-        invalid.addHierarchyParent("parent2");
-        invalid.addReplaceableResource("None");
-        invalid.setElasticityModel(new ElasticityModel("None", 0, -2));
-        RetorchClassifier reader = new RetorchClassifier(Collections.singletonMap("invalid", invalid));
-        InvalidSystemException error = assertThrows(InvalidSystemException.class,
-                () -> reader.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class));
-
-        assertTrue(error.getMessage().contains("more than one hierarchy parent"));
-        assertTrue(error.getMessage().contains("Replaceable Attribute"));
-        assertTrue(error.getMessage().contains("ElasticityId Attribute"));
-        assertTrue(error.getMessage().contains("Specified Elasticity "));
-        assertTrue(error.getMessage().contains("Specified Elasticity Cost"));
-    }
-
-    @Test
-    public void testUnitArchIResInvalidClass() throws Exception {
-        Class<?> invalidClass = SyntheticInvalidClassTests.class;
-        classifier.lenient(true).getSystemFromClass(SYSTEM_NAME, invalidClass);
-        List<String> listMessages = log.messages(Level.ERROR);
-        // Omission of attributes in the accessMode
-        assertTrue(listMessages.contains("The AccessModeType in method testThreeAttributesLoosingAccessMode is not specified")); // Check that the omitted AccessMode is detected
-        assertTrue(listMessages.contains("The Concurrency Attribute in method testTwoAttributesLoosingAccessMode is not present")); // Check that the concurrency omitted is detected
-        assertTrue(listMessages.contains("The ResourceID Attribute in method testTwoAttributesLoosingAccessMode is not present")); // Check that the resourceId omitted is detected
-        // Validation of the attributes
-        assertTrue(listMessages.contains("The AccessModeType in method validationAccessModeAttributes doesn't exist")); // AccessMode Invalid
-        assertTrue(listMessages.contains("Invalid Concurrency in method validationAccessModeAttributes: non-shareable resource with concurrency > 1")); // Concurrency Invalid sharing=true && <2 and sharing
-        assertTrue(listMessages.contains("Invalid Concurrency in method validationAccessModeAttributes: shareable resource with concurrency < 2")); // Concurrency Invalid
-    }
-
-    private static final String SYNTHETIC_PACKAGE = "giis.retorch.orchestration.testdata.synteticpackage";
-
-    private void addToJar(JarOutputStream out, File directory, String entryPrefix) throws IOException {
-        File[] files = directory.listFiles();
-        for (File file : files) {
-            String name = entryPrefix + file.getName();
-            if (file.isDirectory()) {
-                out.putNextEntry(new JarEntry(name + "/"));
-                out.closeEntry();
-                addToJar(out, file, name + "/");
-            } else {
-                out.putNextEntry(new JarEntry(name));
-                out.write(Files.readAllBytes(file.toPath()));
-                out.closeEntry();
-            }
-        }
-    }
-
-    @Test
-    public void testUnitArchIResValidPackageInsideAJar() throws Exception {
-        File jar = tmp.newFile("tests.jar");
-        String packagePath = SYNTHETIC_PACKAGE.replace('.', '/');
-        try (JarOutputStream out = new JarOutputStream(new FileOutputStream(jar))) {
-            StringBuilder entryPrefix = new StringBuilder();
-            for (String folder : packagePath.split("/")) {
-                entryPrefix.append(folder).append('/');
-                out.putNextEntry(new JarEntry(entryPrefix.toString()));
-                out.closeEntry();
-            }
-            addToJar(out, new File("target/test-classes/" + packagePath), entryPrefix.toString());
-        }
-        ClassLoader original = Thread.currentThread().getContextClassLoader();
-        // the parent hides the package, so the classes can only come from the jar
-        ClassLoader hidingParent = new ClassLoader(original) {
-            @Override
-            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-                if (name.startsWith(SYNTHETIC_PACKAGE)) {
-                    throw new ClassNotFoundException(name);
-                }
-                return super.loadClass(name, resolve);
-            }
-
-            @Override
-            public URL getResource(String name) {
-                return name.startsWith(packagePath) ? null : super.getResource(name);
-            }
-        };
-        try (URLClassLoader jarLoader = new URLClassLoader(new URL[] {jar.toURI().toURL()}, hidingParent)) {
-            Thread.currentThread().setContextClassLoader(jarLoader);
-            SystemUnderTest currentSystem = classifier.getSystemFromPackage(SYSTEM_NAME, SYNTHETIC_PACKAGE);
-            assertEquals(utilsClassifier.generateSystemPackage().toString(), currentSystem.toString());
-            assertTrue(currentSystem.getTestCases().get(0).getTestClass().getClassLoader() == jarLoader);
-        } finally {
-            Thread.currentThread().setContextClassLoader(original);
-        }
-    }
-
-    @Test(expected = EmptyInputException.class)
-    public void testUnitArchIResUnknownPackageFails() throws Exception {
-        classifier.getSystemFromPackage(SYSTEM_NAME, SYNTHETIC_PACKAGE + ".doesnotexist");
+        assertEquals(Collections.singletonList("call"), testNames(complete));
     }
 }

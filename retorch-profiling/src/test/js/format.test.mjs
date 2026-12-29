@@ -5,27 +5,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load} from './helpers/load.mjs';
-import {texts} from './helpers/texts.mjs';
 
 const {Fmt, I18n} = load(['i18n.js', 'format.js'], ['Fmt', 'I18n']);
-I18n.load(texts);
 
-test('usd uses more digits for small amounts', () => {
-  I18n.set('en', false);
-  assert.equal(Fmt.usd(12.3456), '$12.35');
-  assert.equal(Fmt.usd(0.5), '$0.500');
-  assert.equal(Fmt.usd(0.001), '$0.00100');
-});
-
-test('dur picks seconds, minutes or hours', () => {
-  I18n.set('en', false);
-  assert.equal(Fmt.dur(30), '30 s');
-  assert.equal(Fmt.dur(90), '1.5 min');
-  assert.equal(Fmt.dur(7200), '2.0 h');
-});
-
-test('orDash shows a dash for a missing measurement', () => {
-  assert.equal(Fmt.orDash(null, Fmt.usd), '–');
-  assert.equal(Fmt.orDash(undefined, Fmt.usd), '–');
-  assert.equal(Fmt.orDash(2, Fmt.usd), '$2.00');
+test('the figures have the digits, the unit and the language that suit them', () => {
+  const show = (format, values) => values.map((value) => Fmt[format](value));
+  assert.deepEqual(show('usd', [12.3456, 1, 0.5, 0.01, 0.001]), ['$12.35', '$1.00', '$0.500', '$0.010', '$0.00100']);
+  assert.deepEqual(show('dur', [30, 60, 90, 3600, 7200]), ['30 unit.s', '1.0 unit.min', '1.5 unit.min', '1.0 unit.h', '2.0 unit.h']);
+  assert.equal(Fmt.pct(12.6), '13 %');
+  assert.deepEqual([null, undefined, 0].map((value) => Fmt.orDash(value, Fmt.pct)), ['–', '–', '0 %']);
+  I18n.set('de', false);
+  assert.equal(Fmt.num(1234.5, 2), '1.234,50');
+  assert.equal(Fmt.date(1700000000000), new Date(1700000000000).toLocaleString('de'));
+  assert.equal(Fmt.date(0), 'app.unknownDate');
 });

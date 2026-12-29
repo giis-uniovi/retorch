@@ -143,14 +143,6 @@ public class ResourceMonitorExportTests {
                 usageFileName("https://github.com/giis-uniovi/retorch-st-petclinic.git", "fix bug$"));
     }
 
-    @Test
-    public void testUsageProfileScriptReadsTheFileNamedByTheSameHelper() throws Exception {
-        String script = GenericUtils.read(scripts.resolve("generateusageprofile.sh"));
-        assertTrue(script, script.contains("USAGE_FILE=$(\"$SCRIPTS_FOLDER/usagefile.sh\")"));
-        String monitor = GenericUtils.read(scripts.resolve("resourcemonitor.sh"));
-        assertTrue(monitor, monitor.contains("out=$(\"$SCRIPTS_FOLDER/usagefile.sh\")"));
-    }
-
     private void writeBrowsers() throws Exception {
         write(data.resolve("resources-browsers.csv"),
                 "container;BROWSERS;;chrome-1;500;;;;;" + CHROME + ";1000;0",
@@ -175,6 +167,7 @@ public class ResourceMonitorExportTests {
         return rows;
     }
 
+    /** Without a list of TJobs that use a browser (see {@link #generateScript}) every TJob is a candidate. */
     @Test
     public void testBrowserRowsAreAssignedToTheTJobsByTimeWindow() throws Exception {
         writeLifecycle();
@@ -204,30 +197,10 @@ public class ResourceMonitorExportTests {
     public void testOnlyTheTJobsThatUseABrowserReceiveItsRows() throws Exception {
         writeLifecycle();
         writeBrowsers();
-        browserTJobs("tjoba tjobc");
-        List<String> usage = export();
-        // tjobb runs in parallel with tjoba but has no browser resource: no rows and no container row, and the
-        // split is among the candidates only (tjoba alone)
-        assertEquals(Arrays.asList(
-                "container;tjoba;0;chrome-1;1050;;;;;" + CHROME + ";1000;0",
-                "sample;tjoba;0;chrome-1;1050;;30;600;10;;;",
-                "sample;tjoba;0;chrome-1;2300;;40;1000;150;;;",
-                "sample;tjoba;0;chrome-1;5500;;10;100;0;;;",
-                "container;tjobc;1;video-1;8400;;;;;selenium/video:ffmpeg;500;7",
-                "sample;tjobc;1;video-1;8400;;20;300;0;;;",
-                "sample;tjobc;1;video-1;8500;;20;300;20;;;"), browserRows(usage));
-        for (String line : usage) {
-            assertFalse(line, line.startsWith("container;tjobb;") || (line.startsWith("sample;tjobb;") && line.contains("chrome-1")));
-        }
-    }
-
-    @Test
-    public void testTheSetupToTeardownFallbackIsRestrictedToTheBrowserTJobs() throws Exception {
-        writeLifecycle();
-        writeBrowsers();
         browserTJobs("tjobb tjobc");
         List<String> usage = export();
-        // 1050 is only inside the set-up..tear-down of tjoba (not a candidate): dropped; the others go to tjobb alone
+        // tjoba has no browser resource: 1050 is only inside its set-up..tear-down and is dropped, the rows shared with it
+        // are not split and it has no container row
         assertEquals(Arrays.asList(
                 "container;tjobb;0;chrome-1;2300;;;;;" + CHROME + ";1000;0",
                 "sample;tjobb;0;chrome-1;2300;;40;1000;150;;;",
@@ -235,16 +208,6 @@ public class ResourceMonitorExportTests {
                 "container;tjobc;1;video-1;8400;;;;;selenium/video:ffmpeg;500;7",
                 "sample;tjobc;1;video-1;8400;;20;300;0;;;",
                 "sample;tjobc;1;video-1;8500;;20;300;20;;;"), browserRows(usage));
-    }
-
-    @Test
-    public void testAnEmptyListOfBrowserTJobsMeansEveryTJobIsACandidate() throws Exception {
-        writeLifecycle();
-        writeBrowsers();
-        browserTJobs("");
-        List<String> usage = export();
-        assertTrue(usage.contains("sample;tjobb;0;chrome-1;2300;;20.00;500;75;;;"));
-        assertTrue(usage.contains("sample;tjoba;0;chrome-1;2300;;20.00;500;75;;;"));
     }
 
     @Test

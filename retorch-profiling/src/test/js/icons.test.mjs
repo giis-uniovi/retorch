@@ -6,188 +6,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load, plain} from './helpers/load.mjs';
 
-const NAVY = '#252f3e';
-const ORANGE = '#ff9900';
-const BLUE = '#0c59a2'; // dark but saturated: it keeps its colour
-const SVGS = {
-  AWS: `<svg viewBox="0 0 10 10"><path fill="${NAVY}" d="M0 0"/><path fill="${ORANGE}" d="M1 1"/></svg>`,
-  Azure: `<svg viewBox="0 0 10 10"><path fill="${BLUE}" d="M0 0"/><path fill="#000" d="M1 1"/></svg>`,
-  'Odd & <Name>': '<svg viewBox="0 0 1 1"><path fill="#ffffff" d="M0 0"/></svg>'
-};
-const KINDS = {
-  VM: '<svg viewBox="0 0 10 10"><path fill="#5288c8" d="M0 0"/><path fill="#ffffff" d="M1 1"/></svg>',
-  DARK: '<svg viewBox="0 0 10 10"><path fill="#1a1a1a" d="M0 0"/></svg>'
-};
-const VARS = {'--fg': '#e8eaf0'};
+const svg = (...fills) => '<svg>' + fills.map((fill) => `<path fill="${fill}"/>`).join('') + '</svg>';
+const AWS = svg('#252f3e', '#ff9900');
+const VM = svg('#5288c8');
+const BLOCK = {providers: {AWS, Azure: svg('#0c59a2')}, kinds: {VM}, app: ` ${svg('#222222')} `};
+const FG = '#e8eaf0';
+const page = (block) => load(['html.js', 'theme.js', 'icons.js'], ['Theme', 'Icons'], {vars: {'--fg': FG}, elements: {icons: block && {textContent: JSON.stringify(block)}}});
+const uri = (text) => 'data:image/svg+xml,' + encodeURIComponent(text);
+const image = (text) => `<img class="prov-icon" src="${uri(text)}" alt="" width="16" height="16">`;
 
-function page(block) {
-  return load(['html.js', 'theme.js', 'icons.js'], ['Html', 'Theme', 'Icons'], {vars: VARS, elements: block === null ? {} : {icons: {textContent: JSON.stringify(block || {providers: SVGS, kinds: KINDS})}}});
-}
-const decode = (uri) => decodeURIComponent(uri.slice('data:image/svg+xml,'.length));
-
-test('has() tells the providers that have an icon', () => {
-  const {Icons} = page();
-  assert.equal(Icons.has('AWS'), true);
-  assert.equal(Icons.has('Nobody'), false);
-  assert.equal(Icons.has('toString'), false);
+test('an alternative has the decorative icons of its provider and its kind, and the application its logo with its name', () => {
+  const {Icons} = page(BLOCK);
+  assert.equal(String(Icons.both('AWS', 'VM')), image(AWS) + image(VM));
+  assert.equal(String(Icons.both('VM', 'AWS')), '', 'a kind is not a provider');
+  assert.equal(String(Icons.img('AWS')) + Icons.kindImg('VM'), image(AWS) + image(VM));
+  assert.deepEqual([Icons.uri('AWS'), Icons.kindUri('VM'), Icons.uri('toString'), Icons.kindUri('AWS')], [uri(AWS), uri(VM), '', '']);
+  assert.deepEqual([Icons.has('AWS'), Icons.has('toString'), Icons.hasKind('VM'), Icons.hasKind('AWS')], [true, false, true, false]);
+  assert.equal(String(Icons.appImg('A "B" <script>')), `<img class="app-logo" src="${uri(svg('#222222'))}" alt="A &quot;B&quot; &lt;script&gt;">`);
 });
 
-test('without the icons block nothing has an icon and nothing fails', () => {
-  const {Icons} = page(null);
-  assert.equal(Icons.has('AWS'), false);
-  assert.equal(Icons.uri('AWS'), '');
-  assert.equal(String(Icons.img('AWS')), '');
-  assert.deepEqual(plain(Object.keys(Icons.rich(['AWS']).rich)), []);
-});
-
-test('uri() is a data URI of the svg, escaped with encodeURIComponent', () => {
-  const {Icons} = page();
-  const uri = Icons.uri('Odd & <Name>');
-  assert.ok(uri.startsWith('data:image/svg+xml,%3Csvg'));
-  assert.ok(!/[<>"\s]/.test(uri), 'nothing that needs HTML escaping or breaks the URL');
-  assert.equal(decode(uri), SVGS['Odd & <Name>']);
-  assert.equal(Icons.uri('Nobody'), '');
-});
-
-test('img() is a decorative 16 px image for a known provider and nothing for an unknown one', () => {
-  const {Icons} = page();
-  const html = String(Icons.img('AWS'));
-  assert.match(html, /^<img class="prov-icon" src="data:image\/svg\+xml,[^"]+" alt="" width="16" height="16">$/);
-  assert.equal(String(Icons.img('Nobody')), '');
-});
-
-test('img() works as a trusted fragment inside Html.t', () => {
-  const {Icons, Html} = page();
-  const html = String(Html.t`<b>${Icons.img('AWS')}${'<x>'}</b>`);
-  assert.ok(html.startsWith('<b><img class="prov-icon"'));
-  assert.ok(html.endsWith('&lt;x&gt;</b>'));
-});
-
-test('light theme: the svg is used as it is', () => {
-  const {Icons, Theme} = page();
-  Theme.set('light', false);
-  assert.equal(decode(Icons.uri('AWS')), SVGS.AWS);
-});
-
-test('dark theme: the dark neutral fills take the foreground colour and the other colours stay', () => {
-  const {Icons, Theme} = page();
-  Theme.set('dark', false);
-  assert.equal(decode(Icons.uri('AWS')), SVGS.AWS.replace(NAVY, VARS['--fg']));
-  assert.ok(decode(Icons.uri('AWS')).includes(ORANGE));
-  const azure = decode(Icons.uri('Azure'));
-  assert.ok(azure.includes(BLUE), 'a saturated dark blue is a colour, not ink');
-  assert.ok(azure.includes('fill="#000"') === false && azure.includes(VARS['--fg']), 'black is ink');
-  assert.equal(decode(Icons.uri('Odd & <Name>')), SVGS['Odd & <Name>'], 'white stays white');
-});
-
-test('the icons are cached per theme and re-created when the theme changes', () => {
-  const {Icons, Theme} = page();
-  Theme.set('light', false);
-  const light = Icons.uri('AWS');
-  assert.equal(Icons.uri('AWS'), light);
-  Theme.set('dark', false);
-  const dark = Icons.uri('AWS');
-  assert.notEqual(dark, light);
-  Theme.set('light', false);
-  assert.equal(Icons.uri('AWS'), light);
-});
-
-test('rich() gives one image style per provider with an icon and a formatter by index', () => {
-  const {Icons, Theme} = page();
-  Theme.set('light', false);
-  const providers = ['AWS', 'Azure', 'AWS', 'Nobody'];
-  const r = Icons.rich(providers);
-  assert.deepEqual(plain(Object.keys(r.rich)), ['i_0', 'i_1']);
-  assert.deepEqual(plain(r.rich.i_0), {width: 16, height: 16, backgroundColor: {image: Icons.uri('AWS')}});
-  assert.equal(r.rich.i_1.backgroundColor.image, Icons.uri('Azure'));
-  assert.equal(r.formatter('AWS · m5', 0), '{i_0|} AWS · m5');
-  assert.equal(r.formatter('Azure · D2', 1), '{i_1|} Azure · D2');
-  assert.equal(r.formatter('AWS · m6', 2), '{i_0|} AWS · m6');
-  assert.equal(r.formatter('Nobody · x', 3), 'Nobody · x');
-  assert.equal(r.formatter('out of range', 9), 'out of range');
-});
-
-test('kinds: hasKind, kindUri and kindImg behave as the provider ones and VM/unknown kinds do not mix with providers', () => {
-  const {Icons, Theme} = page();
-  Theme.set('light', false);
-  assert.equal(Icons.hasKind('VM'), true);
-  assert.equal(Icons.hasKind('BROWSER_SERVICE'), false, 'a kind without icon shows none');
-  assert.equal(Icons.hasKind('AWS'), false);
-  assert.equal(Icons.has('VM'), false);
-  assert.equal(decode(Icons.kindUri('VM')), KINDS.VM);
-  assert.equal(Icons.kindUri('BROWSER_SERVICE'), '');
-  assert.match(String(Icons.kindImg('VM')), /^<img class="prov-icon" src="data:image\/svg\+xml,[^"]+" alt="" width="16" height="16">$/);
-  assert.equal(String(Icons.kindImg('BROWSER_SERVICE')), '');
-});
-
-test('both() gives the provider icon and then the kind icon, whichever exists', () => {
-  const {Icons, Theme} = page();
-  Theme.set('light', false);
-  const html = String(Icons.both('AWS', 'VM'));
-  assert.equal((html.match(/<img /g) || []).length, 2);
-  assert.ok(html.indexOf(encodeURIComponent('#252f3e')) < html.indexOf(encodeURIComponent('#5288c8')));
-  assert.equal((String(Icons.both('Nobody', 'VM')).match(/<img /g) || []).length, 1);
-  assert.equal(String(Icons.both('Nobody', 'BROWSER_SERVICE')), '');
-});
-
-test('dark theme: kind icons are recoloured with the same rule (dark neutral ink only)', () => {
-  const {Icons, Theme} = page();
-  Theme.set('dark', false);
-  const vm = decode(Icons.kindUri('VM'));
-  assert.ok(vm.includes('#5288c8') && vm.includes('#ffffff'));
-  assert.equal(decode(Icons.kindUri('DARK')), KINDS.DARK.replace('#1a1a1a', VARS['--fg']));
-});
-
-test('rich() with kinds adds the k_<n> image styles and the formatter puts provider then kind before the text', () => {
-  const {Icons, Theme} = page();
-  Theme.set('light', false);
-  const r = Icons.rich(['AWS', 'Azure', 'Nobody'], ['VM', 'BROWSER_SERVICE', 'VM']);
-  assert.deepEqual(plain(Object.keys(r.rich)), ['i_0', 'i_1', 'k_0']);
-  assert.equal(r.rich.k_0.backgroundColor.image, Icons.kindUri('VM'));
-  assert.equal(r.formatter('a', 0), '{i_0|} {k_0|} a');
-  assert.equal(r.formatter('b', 1), '{i_1|} b');
-  assert.equal(r.formatter('c', 2), '{k_0|} c');
-});
-
-// ---- logo of the application under test ----
-
-const APP = '<svg viewBox="0 0 10 10"><path fill="#222222" d="M0 0"/><path fill="#ff9900" d="M1 1"/></svg>';
-
-test('app logo: without the key there is none and nothing fails', () => {
-  for (const block of [null, {providers: SVGS}, {app: ''}, {app: 5}]) {
+test('a page without icons, or with a wrong block, works without them', () => {
+  for (const block of [undefined, {app: ''}, {app: 5}, 'wrong']) {
     const {Icons} = page(block);
-    assert.equal(Icons.hasApp(), false);
-    assert.equal(Icons.appUri(), '');
-    assert.equal(String(Icons.appImg('x')), '');
+    assert.deepEqual([Icons.has('AWS'), Icons.hasApp(), Icons.appUri(), String(Icons.appImg('x')), String(Icons.both('AWS', 'VM'))], [false, false, '', '', '']);
   }
 });
 
-test('app logo: appImg is an informative image with the alt text and the class app-logo', () => {
-  const {Icons, Theme} = page({providers: SVGS, kinds: KINDS, app: APP});
-  Theme.set('light', false);
-  assert.equal(Icons.hasApp(), true);
-  assert.equal(Icons.has('AWS'), true, 'the providers still work');
-  const html = String(Icons.appImg('petclinic'));
-  assert.match(html, /^<img class="app-logo" src="data:image\/svg\+xml,[^"]+" alt="petclinic">$/);
-  assert.equal(decode(Icons.appUri()), APP);
-});
-
-test('app logo: the alt text is escaped', () => {
-  const {Icons} = page({app: APP});
-  const html = String(Icons.appImg('A "B" <script>&'));
-  assert.ok(html.includes('alt="A &quot;B&quot; &lt;script&gt;&amp;"'));
-  assert.ok(!html.includes('<script>'));
-});
-
-test('app logo: dark theme recolours the dark neutral fills only and the logo is re-created on a theme change', () => {
-  const {Icons, Theme} = page({app: APP});
-  Theme.set('light', false);
-  const light = Icons.appUri();
+test('in the dark theme the dark grey fills, and only those, take the colour of the text', () => {
+  const inks = ['#252f3e', '#000', '#1a1a1a', '#0a0a0a', '#7b7b7b', '#020', '#303030'];
+  const colours = ['#7d7d7d', '#0c59a2', '#00a', '#ff9900', '#500', '#ffffff'];
+  const {Icons, Theme} = page({providers: {X: svg(...inks, ...colours)}, app: svg('#222222')});
+  const light = Icons.uri('X');
   Theme.set('dark', false);
-  const dark = decode(Icons.appUri());
-  assert.notEqual(Icons.appUri(), light);
-  assert.equal(dark, APP.replace('#222222', VARS['--fg']));
-  assert.ok(dark.includes(ORANGE));
+  assert.equal(Icons.uri('X'), uri(svg(...inks.map(() => FG), ...colours)));
+  assert.equal(Icons.appUri(), uri(svg(FG)));
   Theme.set('light', false);
-  assert.equal(Icons.appUri(), light);
+  assert.equal(Icons.uri('X'), light);
+});
+
+test('the labels of a chart have the image of each provider and kind once, and the text of a category goes after its icons', () => {
+  const {Icons} = page(BLOCK);
+  const style = (text) => ({width: 16, height: 16, backgroundColor: {image: uri(text)}});
+  const {rich, formatter} = Icons.rich(['AWS', 'Azure', 'AWS', 'Nobody'], ['VM', 'BROWSER_SERVICE', 'VM', 'VM']);
+  assert.deepEqual(plain(rich), {i_0: style(AWS), i_1: style(BLOCK.providers.Azure), k_0: style(VM)});
+  assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map(formatter), ['{i_0|} {k_0|} a', '{i_1|} b', '{i_0|} {k_0|} c', '{k_0|} d', 'e']);
+  assert.equal(Icons.rich(['AWS']).formatter('a', 0), '{i_0|} a');
 });

@@ -4,26 +4,25 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import giis.retorch.profiling.main.UsageProfileApi;
-import giis.retorch.profiling.usageprofile.dto.report.SutInfoDTO;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.TreeSet;
 
-import static giis.retorch.profiling.Base.names;
-import static giis.retorch.profiling.Base.*;
+import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
+import static giis.retorch.profiling.Base.embeddedJson;
+import static giis.retorch.profiling.Base.html;
+import static giis.retorch.profiling.Base.logged;
+import static giis.retorch.profiling.Base.scriptBlock;
+import static giis.retorch.profiling.Base.smallCatalog;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -45,104 +44,58 @@ public class AppIconTests {
         return file;
     }
 
+    /** Without the byte order mark, the prolog, the doctype (also with an internal subset) and the leading comments. */
     @Test
-    public void testAValidSvgLosesItsPrologDoctypeAndLeadingCommentsAndIsOneLine() throws IOException {
-        String svg = AppIcon.read(Paths.get(UsageProfilePageTests.APP_ICON));
-        assertNotNull(svg);
-        assertTrue(svg.startsWith("<svg "));
-        assertTrue(svg.endsWith("</svg>"));
-        assertFalse(svg.contains("<?xml") || svg.contains("<!DOCTYPE") || svg.contains("test logo"));
-        assertFalse(svg.contains("\n"));
-    }
-
-    @Test
-    public void testADoctypeWithAnInternalSubsetIsRemovedToo() throws IOException {
-        Path file = write("a.svg", "﻿<?xml version=\"1.0\"?>\n<!DOCTYPE svg [\n<!ENTITY ns \"x\">\n]>\n" + SVG);
+    public void testAValidSvgIsOneLineThatStartsInItsRoot() throws IOException {
+        Path file = write("a.svg", "\uFEFF<?xml version=\"1.0\"?>\n<!-- a\nlogo --><!DOCTYPE svg [\n<!ENTITY ns \"x\">\n]>\n" + SVG + "\n");
         assertEquals(SVG, AppIcon.read(file));
-    }
+        String svg = AppIcon.read(Paths.get(UsageProfilePageTests.APP_ICON));
+        assertTrue(svg, svg.startsWith("<svg xmlns=") && svg.endsWith("</svg>") && !svg.contains("\n"));
 
-    @Test
-    public void testANonSvgFileIsIgnored() throws IOException {
-        assertNull(AppIcon.read(write("html.svg", "<html><svg/></html>")));
-        assertNull(AppIcon.read(write("text.svg", "not an image")));
-        assertNull(AppIcon.read(write("empty.svg", "")));
-        assertNull("a root that only starts like svg", AppIcon.read(write("other.svg", "<svgx/>")));
-    }
-
-    @Test
-    public void testAFileOverTheLimitIsIgnored() throws IOException {
-        StringBuilder big = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\"><!--");
-        while (big.length() <= AppIcon.MAX_BYTES) {
-            big.append("0123456789");
-        }
-        assertNull(AppIcon.read(write("big.svg", big.append("--></svg>").toString())));
-        StringBuilder fits = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\"><!--");
-        while (fits.length() < AppIcon.MAX_BYTES - 100) {
-            fits.append("0123456789");
-        }
-        assertNotNull(AppIcon.read(write("fits.svg", fits.append("--></svg>").toString())));
-    }
-
-    @Test
-    public void testAMissingFileOrADirectoryMeansNoIcon() throws IOException {
-        assertNull(AppIcon.read(tmp.getRoot().toPath().resolve("missing.svg")));
-        assertNull(AppIcon.read(tmp.getRoot().toPath()));
-        assertNull(AppIcon.read(null));
-    }
-
-    @Test
-    public void testTheIconIsLookedForInTheRetorchFolderOfTheWorkspace() throws IOException {
-        Path file = write("ws/.retorch/app-icon.svg", SVG);
-        Map<String, String> env = new HashMap<>();
-        env.put("WORKSPACE", file.getParent().getParent().toString());
-        assertEquals(file, AppIcon.detect(env));
-        assertEquals(SVG, AppIcon.read(AppIcon.detect(env)));
-        assertEquals("without WORKSPACE it is the current directory", Paths.get(".").resolve(".retorch/app-icon.svg"),
-                AppIcon.detect(Collections.<String, String>emptyMap()));
-        assertEquals(giis.retorch.profiling.shared.ProfilingUtil.workspace(env).resolve(AppIcon.RELATIVE_PATH), AppIcon.detect(env));
-    }
-
-    @Test
-    public void testTheGeneratorEmbedsTheAppKeyOnlyWhenThereIsAnIcon() throws IOException {
-        JsonNode with = MAPPER.readTree(PageResources.icons(new TreeSet<String>(), new TreeSet<String>(), SVG));
-        assertEquals(SVG, with.get("app").asText());
-        assertEquals(set("providers", "kinds", "app"), names(with));
-        for (String none : new String[]{null, "", "  "}) {
-            assertEquals("{\"providers\":{},\"kinds\":{}}", PageResources.icons(new TreeSet<String>(), new TreeSet<String>(), none));
+        // only the white space with a line break is collapsed
+        String[][] lines = {{"a\n  b", "a b"}, {"a\rb", "a b"}, {"a  b", "a  b"}, {"a\t", "a\t"}};
+        for (String[] line : lines) {
+            assertEquals(line[1], SvgText.oneLine(line[0]));
         }
     }
 
     @Test
-    public void testThePageCarriesTheIconInTheIconsBlockAndNotInTheData() throws IOException {
-        String out = new File(tmp.getRoot(), "page/with.html").getPath();
-        String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>a</title><script>x</script></svg>";
-        new UsageProfileGenerator().generate(UsageProfileGenerator.data("P", timeline(), new giis.retorch.profiling.usageprofile.cost.CostCalculator()
-                .calculate(timeline(), smallCatalog(), NO_BROWSERS), smallCatalog(), null, SutInfoDTO.none()), svg, Paths.get(out));
-        String page = html(Paths.get(out));
-        assertFalse(page.contains("/*ICONS*/"));
-        assertTrue("escaped like the rest of the page", page.contains("<title>a<\\/title><script>x<\\/script><\\/svg>"));
-        assertFalse(embeddedJson(page).toString().contains("<svg"));
-        assertFalse(embeddedJson(page).get("sut").has("app"));
+    public void testAFileThatIsNotASmallSvgIsIgnored() throws IOException {
+        for (String text : new String[]{"<html><svg/></html>", "not an image", "", "<svgx/>"}) {
+            Path file = write("other.svg", text);
+            assertEquals(text, Arrays.asList("Ignoring the application logo " + file + ": it is not an SVG file"),
+                    logged(AppIcon.class, () -> assertNull(AppIcon.read(file))));
+        }
+        char[] filler = new char[(int) AppIcon.MAX_BYTES - "<svg></svg>".length()];
+        Arrays.fill(filler, 'x');
+        String biggest = "<svg>" + new String(filler) + "</svg>";
+        Path file = write("big.svg", biggest);
+        assertEquals("nothing to report", Collections.emptyList(), logged(AppIcon.class, () -> assertNotNull(AppIcon.read(file))));
+        assertNull("one byte over the limit", AppIcon.read(write("big.svg", biggest + "\n")));
+        for (Path missing : new Path[]{null, tmp.getRoot().toPath(), tmp.getRoot().toPath().resolve("missing.svg")}) {
+            assertNull(AppIcon.read(missing));
+        }
     }
 
+    /** The logo of the workspace, or the given one instead of it; an invalid one leaves the page without logo. */
     @Test
-    public void testThePageWithoutIconHasNoAppKeyAndNoPlaceholder() throws IOException {
-        String out = new File(tmp.getRoot(), "page/without.html").getPath();
-        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setAppIcon(tmp.getRoot().toPath().resolve("no-such.svg")).generate(out);
-        String page = html(Paths.get(out));
-        assertFalse(page.contains("/*ICONS*/"));
-        assertFalse(scriptBlock(page, "icons").contains("\"app\":"));
-    }
-
-    @Test
-    public void testTheRequestOverrideIsEmbeddedAndAnInvalidOneIsIgnored() throws IOException {
-        String out = new File(tmp.getRoot(), "page/override.html").getPath();
-        Path good = write("logo/mine.svg", "<?xml version=\"1.0\"?>\n" + SVG);
-        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setAppIcon(good).generate(out);
-        assertTrue(scriptBlock(html(Paths.get(out)), "icons").contains("\"app\":\"" + SVG.replace("\"", "\\\"").replace("</", "<\\/") + "\""));
-
+    public void testThePageHasTheLogoOfTheWorkspaceOrTheGivenOne() throws IOException {
+        Path workspace = write("ws/.retorch/app-icon.svg", "<svg><title>workspace</title><script>x</script></svg>").getParent().getParent();
+        Path given = write("logo/mine.svg", "<?xml version=\"1.0\"?>\n" + SVG);
         Path bad = write("logo/bad.svg", "<html/>");
-        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setAppIcon(bad).generate(out);
-        assertFalse(scriptBlock(html(Paths.get(out)), "icons").contains("\"app\":"));
+        assertEquals(Paths.get("./.retorch/app-icon.svg"), AppIcon.detect(Collections.emptyMap()));
+
+        Path page = tmp.getRoot().toPath().resolve("page.html");
+        UsageProfileApi api = new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog())
+                .setEnvironment(Collections.singletonMap("WORKSPACE", workspace.toString()));
+        api.generate(page.toString());
+        assertTrue("escaped like the rest of the page", scriptBlock(html(page), "icons")
+                .endsWith(",\"app\":\"<svg><title>workspace<\\/title><script>x<\\/script><\\/svg>\"}"));
+        assertFalse("not in the data", embeddedJson(html(page)).toString().contains("<svg"));
+
+        api.setAppIcon(given).generate(page.toString());
+        assertTrue(scriptBlock(html(page), "icons").endsWith("\"app\":\"" + SVG.replace("\"", "\\\"").replace("</", "<\\/") + "\"}"));
+        api.setAppIcon(bad).generate(page.toString());
+        assertFalse(scriptBlock(html(page), "icons").contains("\"app\":"));
     }
 }

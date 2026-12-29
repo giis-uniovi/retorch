@@ -22,27 +22,17 @@ public class TargetClasspathTests {
     public TemporaryFolder tmp = new TemporaryFolder();
 
     @Test
-    public void testMissingFolderGivesNothing() throws Exception {
-        assertEquals(Collections.emptyList(), TargetClasspath.find(tmp.getRoot().toPath().resolve("target")));
-    }
+    public void testFindsTestClassesAndDependencyJarsUntilTheirDepth() throws Exception {
+        Path target = tmp.getRoot().toPath().resolve("target");
+        assertEquals("a missing folder gives nothing", Collections.emptyList(), TargetClasspath.find(target));
 
-    @Test
-    public void testNestedTestClassesAndDependencyJars() throws Exception {
-        Path target = tmp.newFolder("target").toPath();
         Path testClasses = Files.createDirectories(target.resolve("a/b/test-classes"));
         Path jar = Files.createFile(Files.createDirectories(target.resolve("a/dependency")).resolve("lib.jar"));
         Files.createFile(target.resolve("a/dependency/notes.txt"));
-
-        assertEquals(Arrays.asList(url(testClasses), url(jar)), TargetClasspath.find(target));
-    }
-
-    @Test
-    public void testFoldersBelowTheDepthLimitsAreIgnored() throws Exception {
-        Path target = tmp.newFolder("target").toPath();
+        // too deep
         Files.createDirectories(target.resolve("a/b/c/test-classes"));
         Files.createFile(Files.createDirectories(target.resolve("a/b/dependency")).resolve("lib.jar"));
-
-        assertEquals(Collections.emptyList(), TargetClasspath.find(target));
+        assertEquals(Arrays.asList(url(testClasses), url(jar)), TargetClasspath.find(target));
     }
 
     private static URL url(Path path) throws Exception {

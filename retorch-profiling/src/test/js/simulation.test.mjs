@@ -4,65 +4,52 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {load} from './helpers/load.mjs';
+import {load, plain} from './helpers/load.mjs';
 
 const {Simulation} = load(['model/simulation.js'], ['Simulation']);
-const calc = Simulation.calc;
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' != ' + b);
+const item = (object, cost) => ({object, tjob: 'a', phase: 'tjob-testexec', cost});
+const vm = {id: 'vm', kind: 'VM', hourlyPrice: 1, total: 0.5, items: [item('compute', 0.375), item('storage', 0.125)], reservations: [{termYears: 1, payment: 'ALL_UPFRONT', effectiveHourly: 0.25}]};
+const service = {id: 'service', kind: 'CONTAINER', hourlyPrice: 0, total: 0.25, items: [item('compute', 0.25)]};
+const params = (changes) => ({runs: 10, days: 20, pattern: 'perRun', hours: 10, disc: 50, buy: 'od', ...changes});
 
-const vmAlt = {id: 'vm', kind: 'VM', hourlyPrice: 1, total: 0.5, items: [
-  {object: 'compute', tjob: 'a', phase: 'tjob-testexec', cost: 0.4}, {object: 'storage', tjob: 'a', phase: 'tjob-testexec', cost: 0.1}],
-  reservations: [{termYears: 1, payment: 'ALL_UPFRONT', effectiveHourly: 0.5}]};
-const containerAlt = {id: 'c', kind: 'CONTAINER', hourlyPrice: 0, total: 0.2, items: [{object: 'compute', tjob: 'a', phase: 'tjob-testexec', cost: 0.2}], reservations: []};
-
-test('storage and compute of a run are split by cloud object', () => {
-  near(calc.storageRun(vmAlt), 0.1);
-  near(calc.computeRun(vmAlt), 0.4);
+test('the monthly cost depends on the pattern and on the reservation, and the best alternative is the cheapest that fits', () => {
+  const projected = (changes, seconds = 3600) => {
+    const [row] = Simulation.compute([vm], seconds, params(changes)).rows;
+    return [row.mode, row.monthly, row.util, row.fits, row.missing];
+  };
+  assert.deepEqual(projected({}), ['perRun', 62.5, null, true, false]); // 200 runs x (0.375 / 2 + 0.125)
+  assert.deepEqual(projected({pattern: 'always'}), ['od24', 456.25, 10 / 24, true, false]); // 730 h x (1 / 2 + 0.125)
+  assert.deepEqual(projected({pattern: 'hours'}), ['odHours', 191.25, 1, true, false]); // 200 h x 1 / 2 + 730 h x 0.125
+  assert.deepEqual(projected({pattern: 'hours', buy: '1-ALL_UPFRONT'}), ['res', 273.75, 1, true, false]); // 730 h x (0.25 + 0.125)
+  assert.deepEqual(projected({pattern: 'always', buy: '3-NO_UPFRONT'}), ['od24', 456.25, 10 / 24, true, true]);
+  assert.deepEqual(projected({pattern: 'hours', hours: 0.5}).slice(2, 4), [20, false]);
+  assert.deepEqual(projected({pattern: 'always'}, 0).slice(0, 3), ['od24', 365, 0]);
+  assert.deepEqual(['perRun', 'always'].map((pattern) => plain(Simulation.compute([vm, service], 3600, params({pattern})).rows.map((r) => [r.alt.id, r.mode, r.monthly]))),
+    [[['service', 'perRun', 25], ['vm', 'perRun', 62.5]], [['service', 'perUse', 25], ['vm', 'od24', 456.25]]]);
+  const cheapButFull = {...vm, id: 'full', hourlyPrice: 0, items: []};
+  assert.equal(Simulation.compute([cheapButFull, service], 3600, params({pattern: 'hours', hours: 1})).best.alt.id, 'service');
+  assert.equal(Simulation.compute([cheapButFull], 3600, params({pattern: 'hours', hours: 1})).best.alt.id, 'full', 'the cheapest when none fits');
 });
 
-test('per execution: runs x days x (compute x (1 - discount) + storage)', () => {
-  near(calc.perRunMonthly(0.4, 0.1, 4, 22, 0), 4 * 22 * 0.5);
-  near(calc.perRunMonthly(0.4, 0.1, 4, 22, 50), 4 * 22 * 0.3);
+test('the break-even is the runs per day that cost as much as the machine always on, if it can run them', () => {
+  const evenAt = (changes, seconds = 3600) => { const [row] = Simulation.breakEvenRows([service, vm], seconds, params(changes)); return [row.always, row.perRun, row.runs, row.max, row.priced, row.verdict]; };
+  const cheap = {buy: '1-ALL_UPFRONT', days: 30, disc: 0}; // 273.75 / (30 x 0.5)
+  assert.deepEqual(evenAt({...cheap, runs: 18.25}), [273.75, 0.5, 18.25, 24, true, 'yes']);
+  assert.deepEqual(evenAt({...cheap, runs: 18}).slice(-1), ['not']);
+  assert.deepEqual(evenAt({}).slice(2), [73, 24, true, 'never']); // 456.25 / (20 x 0.3125)
+  assert.deepEqual(evenAt({buy: '3-NO_UPFRONT'}).slice(4), [false, 'never']);
+  assert.deepEqual(evenAt({days: 0}, 0).slice(0, 4), [365, 0.3125, Infinity, Infinity]);
+  const dearer = {...vm, id: 'dearer', hourlyPrice: 3};
+  assert.deepEqual(Simulation.breakEvenRows([dearer, service, vm], 3600, params()).map((r) => r.alt.id).join(), 'vm,dearer');
 });
 
-test('always on bills 730 hours and the disk all month', () => {
-  near(calc.onDemandMonthly(1, 0, 730, 0.1, 3600), 730 + 0.1 * 730);
-  near(calc.reservedMonthly(0.5, 0.1, 3600), 0.5 * 730 + 0.1 * 730);
-});
-
-test('utilisation above 100 percent does not fit; max runs per day is floor(86400 / T)', () => {
-  assert.equal(calc.utilisation(10, 3600, 24) > 1, false);
-  assert.equal(calc.utilisation(30, 3600, 24) > 1, true);
-  assert.equal(calc.maxRuns(3600, 24), 24);
-  assert.equal(calc.maxRuns(0, 24), Infinity);
-});
-
-test('break-even runs per day = always-on monthly / (days x per-run cost)', () => {
-  near(calc.breakEven(110, 22, 0.5), 10);
-  assert.equal(calc.breakEven(110, 22, 0), Infinity);
-});
-
-test('a container service is always pay per use; the cheapest fitting alternative is the best', () => {
-  const p = {runs: 4, days: 22, pattern: 'always', hours: 10, disc: 0, buy: 'od'};
-  const result = Simulation.compute([vmAlt, containerAlt], 3600, p);
-  const byId = {};
-  result.rows.forEach((r) => { byId[r.alt.id] = r; });
-  assert.equal(byId.c.mode, 'perUse');
-  assert.equal(byId.vm.mode, 'od24');
-  assert.equal(result.best, result.rows[0]);
-  assert.ok(result.rows[0].monthly <= result.rows[1].monthly);
-});
-
-test('a reservation is applied only to the always-on patterns', () => {
-  const res = vmAlt.reservations[0];
-  const perRun = Simulation.project(vmAlt, 3600, {runs: 4, days: 22, pattern: 'perRun', hours: 10, disc: 0, buy: '1-ALL_UPFRONT'}, res);
-  assert.equal(perRun.mode, 'perRun');
-  const always = Simulation.project(vmAlt, 3600, {runs: 4, days: 22, pattern: 'always', hours: 10, disc: 0, buy: '1-ALL_UPFRONT'}, res);
-  assert.equal(always.mode, 'res');
-  near(always.monthly, 0.5 * 730 + 0.1 * 730);
-});
-
-test('reservation keys are sorted by term and payment', () => {
-  const keys = Simulation.reservationKeys([{reservations: [{termYears: 3, payment: 'ALL_UPFRONT'}, {termYears: 1, payment: 'ALL_UPFRONT'}, {termYears: 1, payment: 'NO_UPFRONT'}]}]);
-  assert.deepEqual([...keys], ['1-NO_UPFRONT', '1-ALL_UPFRONT', '3-ALL_UPFRONT']);
+test('the axis of the chart covers the runs of a day and the inputs keep their limits', () => {
+  const axis = (runs, cap) => Simulation.runAxis({runs}, cap);
+  assert.deepEqual([axis(4, 24), axis(4, 1), axis(4, 5000), axis(100, 5000), axis(101, 24), axis(1000, 24)], [24, 5, 100, 100, 122, 1000]);
+  assert.deepEqual(plain(Simulation.range(3)), [1, 2, 3]);
+  assert.deepEqual(['abc', '', '0', '2.5', 40, Infinity].map((value) => [Simulation.clamp('days', value), Simulation.inRange('days', value)]),
+    [[22, false], [22, false], [1, false], [2.5, true], [31, false], [22, false]]);
+  const offers = (...list) => ({reservations: list.map(([termYears, payment]) => ({termYears, payment}))});
+  assert.deepEqual(plain(Simulation.reservationKeys([offers([1, 'NO_UPFRONT'], [3, 'ALL_UPFRONT'], [3, 'NO_UPFRONT']), {}, offers([1, 'ALL_UPFRONT'], [3, 'ALL_UPFRONT'])])),
+    ['1-NO_UPFRONT', '1-ALL_UPFRONT', '3-NO_UPFRONT', '3-ALL_UPFRONT']);
 });

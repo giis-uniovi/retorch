@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -63,19 +64,27 @@ public class CostCalculatorTests {
         assertEquals(Collections.singletonList(first), snapshots.get(1));
     }
 
+    /** The three cheapest shapes that hold the peak (1.5 vCPU, 1.5 GB) of each region, with its cheapest storage. */
     @Test
     public void testVmCostIsFullyDistributedAndShowsOversubscription() throws IOException {
         PriceCatalog catalog = PriceCatalog.builder()
-                .addVm(vm("P", "big", 4, 8, 3.6))
-                .addVm(vm("P", "small", 2, 2, 1.8))
-                .addVm(vm("P", "tiny", 1, 1, 0.5)) // cannot hold the peak, must be discarded
-                .addStorage(new PriceCatalog.StorageRate("P", "r1", "ssd", 0.1)).build();
+                .addVm(vm("P", "low memory", 8, 1, 0.1)).addVm(vm("P", "low cpu", 1, 8, 0.1))
+                .addVm(vm("P", "huge", 16, 64, 9)).addVm(vm("P", "big", 4, 8, 3.6))
+                .addVm(vm("P", "dearer", 2, 2, 2.7)).addVm(vm("P", "small", 2, 2, 1.8))
+                .addVm(vm("P", "exact", 1.5, 1.5, 0.9)).addVm(vm("Q", "tiny", 1, 1, 0.5))
+                .addStorage(new PriceCatalog.StorageRate("P", "r1", "dearer", 0.2))
+                .addStorage(new PriceCatalog.StorageRate("P", "r1", "ssd", 0.1))
+                .addStorage(new PriceCatalog.StorageRate("P", "r1", "dearest", 0.3))
+                .addStorage(new PriceCatalog.StorageRate("P", "r2", "other region", 0.01))
+                .addStorage(new PriceCatalog.StorageRate("Q", "r1", "other provider", 0.01))
+                .addWarning("Azure prices not available").build();
 
         CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS);
 
-        assertEquals(2, report.alternatives.size());
-        AlternativeDTO small = report.alternatives.get(0);
-        assertEquals("small (2 vCPU, 2 GB)", small.label);
+        assertEquals(Arrays.asList("exact (1.5 vCPU, 1.5 GB)", "small (2 vCPU, 2 GB)", "big (4 vCPU, 8 GB)"),
+                report.alternatives.stream().map(a -> a.label).collect(Collectors.toList()));
+        assertEquals(Arrays.asList("Azure prices not available", "No Q VM in r1 is large enough for the peak usage (1.5 vCPU, 1.5 GB)"), report.warnings);
+        AlternativeDTO small = report.alternatives.get(1);
         double expectedVm = 81 * 1.8 / 3600.0;
         double expectedDisk = 0.1 * 1 / (30.0 * 86400) * 81;
         assertEquals(expectedVm + expectedDisk, small.total, 1e-9);
@@ -113,14 +122,6 @@ public class CostCalculatorTests {
     }
 
     @Test
-    public void testNoVmFitsProducesWarning() throws IOException {
-        PriceCatalog catalog = PriceCatalog.builder().addVm(vm("P", "tiny", 1, 1, 0.5)).build();
-        CostReportDTO report = new CostCalculator().calculate(timeline(), catalog, NO_BROWSERS);
-        assertTrue(report.alternatives.isEmpty());
-        assertEquals(1, report.warnings.size());
-    }
-
-    @Test
     public void testBrowserServiceAddsBrowserMinutesToTheCheapestAlternative() throws IOException {
         PriceCatalog catalog = smallCatalogBuilder()
                 .addBrowser(new PriceCatalog.BrowserRate("AWS", "us-west-2", "AWS Device Farm", "Chrome", 0.6)).build();
@@ -153,5 +154,9 @@ public class CostCalculatorTests {
         CostReportDTO noBrowsers = new CostCalculator().calculate(timeline(), catalog, new HashSet<String>());
         assertEquals(plain.alternatives.size(), noBrowsers.alternatives.size());
         assertTrue(noBrowsers.warnings.toString().contains("Browser services not calculated"));
+
+        PriceCatalog onlyBrowsers = PriceCatalog.builder()
+                .addBrowser(new PriceCatalog.BrowserRate("AWS", "us-west-2", "AWS Device Farm", "Chrome", 0.6)).build();
+        assertTrue(new CostCalculator().calculate(timeline(), onlyBrowsers, set("tjoba")).alternatives.isEmpty());
     }
 }

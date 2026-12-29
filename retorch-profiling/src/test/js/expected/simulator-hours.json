@@ -1,0 +1,78 @@
+{
+ "card": [
+  "== sim.title ==",
+  "sim.title",
+  "sim.intro",
+  "sim.runs (3)",
+  "sim.days (31)",
+  "sim.pattern",
+  "[ ] sim.pat.perRun sim.pat.perRunHint",
+  "[ ] sim.pat.always sim.pat.alwaysHint",
+  "[x] sim.pat.hours sim.pat.hoursHint",
+  "sim.hours (2.5)",
+  "sim.disc (50) sim.discHint",
+  "sim.buy {sim.buy.od*|sim.buy.res pay=sim.pay.NO_UPFRONT term=sim.year n=1|sim.buy.res pay=sim.pay.ALL_UPFRONT term=sim.years n=3} sim.buyHint",
+  "sim.results",
+  "sim.summary alt=AWS · fargate [ireland] month=$58.13 year=$697.50",
+  "sim.containerNote",
+  "sim.nofitWarn dur=1.0 unit.h h=2.5 n=4 runs=3.0",
+  "== sim.results ==",
+  "sim.cap",
+  "sim.col.alt | sim.col.mode | sim.col.month | sim.col.year | sim.col.util",
+  "!AWS · fargate [ireland]sim.cheapest | sim.mode.perUse | $58.13 | $697.50 | –!",
+  "Azure · D4 [north] | sim.mode.odHours h=2.5 | $58.13 | $697.50 | 120 % · sim.nofit",
+  "AWS · m5 [ireland] | sim.mode.odHours h=2.5 | $77.50 | $930.00 | 120 % · sim.nofit",
+  "AWS · farm [oregon] | sim.mode.perUse | $93.00 | $1,116.00 | –",
+  "IBM · bx2 [madrid] | sim.mode.odHours h=2.5 | $96.88 | $1,162.50 | 120 % · sim.nofit",
+  "Azure · D2 [west] | sim.mode.odHours h=2.5 | $130.00 | $1,560.00 | 120 % · sim.nofit",
+  "sim.be.title",
+  "sim.be.intro buy=sim.buy.od",
+  "== sim.be.title ==",
+  "sim.be.cap",
+  "sim.col.alt | sim.be.always | sim.be.perRun | sim.be.runs | sim.be.max | sim.be.verdict",
+  "Azure · D2 [west] | $456.25 | $0.438 | 33.6 | 24 | sim.be.never",
+  "Azure · D4 [north] | $547.50 | $0.750 | 23.5 | 24 | sim.be.not",
+  "AWS · m5 [ireland] | $730.00 | $0.875 | 26.9 | 24 | sim.be.never",
+  "IBM · bx2 [madrid] | $912.50 | $1.25 | 23.5 | 24 | sim.be.not",
+  "sim.chart.title",
+  "== sim.chart.title. desc.sim n=4 runs=3.0 =="
+ ],
+ "lines": [
+  [
+   "AWS · fargate [ireland] · sim.line.perRun",
+   "solid",
+   [
+    [1,19.375], [2,38.75], [3,58.125], [4,77.5], [5,96.875], [6,116.25], [7,135.625], [8,155], [9,174.375], [10,193.75], [11,213.125], [12,232.5],
+    [13,251.875], [14,271.25], [15,290.625], [16,310], [17,329.375], [18,348.75], [19,368.125], [20,387.5], [21,406.875], [22,426.25], [23,445.625],
+    [24,465]
+   ]
+  ],
+  [
+   "Azure · D4 [north] · sim.line.perRun",
+   "solid",
+   [
+    [1,23.25], [2,46.5], [3,69.75], [4,93], [5,116.25], [6,139.5], [7,162.75], [8,186], [9,209.25], [10,232.5], [11,255.75], [12,279], [13,302.25],
+    [14,325.5], [15,348.75], [16,372], [17,395.25], [18,418.5], [19,441.75], [20,465], [21,488.25], [22,511.5], [23,534.75], [24,558]
+   ]
+  ],
+  ["Azure · D4 [north] · sim.line.odHours h=2.5","dashed",[[1,58.125],[2,58.125]]],
+  [
+   "AWS · m5 [ireland] · sim.line.perRun",
+   "solid",
+   [
+    [1,27.125], [2,54.25], [3,81.375], [4,108.5], [5,135.625], [6,162.75], [7,189.875], [8,217], [9,244.125], [10,271.25], [11,298.375], [12,325.5],
+    [13,352.625], [14,379.75], [15,406.875], [16,434], [17,461.125], [18,488.25], [19,515.375], [20,542.5], [21,569.625], [22,596.75], [23,623.875],
+    [24,651]
+   ]
+  ],
+  ["AWS · m5 [ireland] · sim.line.odHours h=2.5","dashed",[[1,77.5],[2,77.5]]],
+  [
+   "AWS · farm [oregon] · sim.line.perRun",
+   "solid",
+   [
+    [1,31], [2,62], [3,93], [4,124], [5,155], [6,186], [7,217], [8,248], [9,279], [10,310], [11,341], [12,372], [13,403], [14,434], [15,465],
+    [16,496], [17,527], [18,558], [19,589], [20,620], [21,651], [22,682], [23,713], [24,744]
+   ]
+  ]
+ ]
+}

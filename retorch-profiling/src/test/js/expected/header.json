@@ -1,0 +1,24 @@
+{
+ "header": [
+  "== GIIS ==",
+  "<petclinic>",
+  "app.title",
+  "head.sut petclinic head.newTab -> https://example.org/petclinichead.branch main",
+  "app.subtitle date=app.unknownDate plan=Nightly",
+  "lang.label",
+  "== lang.label ==",
+  "[ ]ES Español [x]EN English [ ]FR Français [ ]DE Deutsch",
+  "theme.label",
+  "== theme.label ==",
+  "[x] theme.light [ ] theme.dark [ ] theme.auto"
+ ],
+ "summary": [
+  "No price for <GCP>",
+  "kpi.duration: 1.0 unit.h",
+  "kpi.peakCpu: 3.50 vCPU",
+  "kpi.peakMem: 6.00 GB",
+  "kpi.peakDisk: 12.00 GB",
+  ": kpi.peakDiskHint",
+  "kpi.alternatives: 6"
+ ]
+}

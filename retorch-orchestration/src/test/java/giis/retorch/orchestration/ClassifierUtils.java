@@ -56,10 +56,6 @@ public class ClassifierUtils extends GenericUtils {
         return expectedSystem;
     }
 
-    public SystemUnderTest generateSystemFromClass() {
-        return new SystemUnderTest("ClassifierUnitTests", getFirstClassTestCases(), Arrays.asList(this.getHeavyInelasticResource(), this.getLightElasticResource(), this.getMockElasticResource()));
-    }
-
     private List<TestCase> getFirstClassTestCases() {
 
         TestCase tCHOne = new TestCase("testOneH", SyntheticClassOneTests.class, Arrays.asList(

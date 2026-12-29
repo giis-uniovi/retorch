@@ -5,29 +5,33 @@
 package giis.retorch.orchestration;
 
 import ch.qos.logback.classic.Level;
-import giis.retorch.orchestration.model.Activity;
-import giis.retorch.orchestration.model.SystemUnderTest;
-import giis.retorch.orchestration.model.TestCase;
-import giis.retorch.orchestration.exception.SchedulingException;
-import giis.retorch.orchestration.model.TGroup;
-import giis.retorch.orchestration.model.TJob;
+
 import giis.retorch.orchestration.exception.NoTGroupsInTheSchedulerException;
 import giis.retorch.orchestration.exception.NotValidSystemException;
+import giis.retorch.orchestration.exception.SchedulingException;
+import giis.retorch.orchestration.model.AccessMode;
+import giis.retorch.orchestration.model.AccessModeTypes;
+import giis.retorch.orchestration.model.Activity;
+import giis.retorch.orchestration.model.ElasticityModel;
+import giis.retorch.orchestration.model.Resource;
+import giis.retorch.orchestration.model.SystemUnderTest;
+import giis.retorch.orchestration.model.TGroup;
+import giis.retorch.orchestration.model.TJob;
+import giis.retorch.orchestration.model.TestCase;
 import giis.retorch.orchestration.scheduler.RetorchAggregator;
 import giis.retorch.orchestration.scheduler.RetorchScheduler;
-import org.junit.Assert;
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -38,140 +42,114 @@ public class SchedulerTests {
 
     @Rule
     public final TestLog log = new TestLog(RetorchAggregator.class, RetorchScheduler.class);
-    private RetorchAggregator aggregator;
-    private RetorchScheduler scheduler;
-    private SchedulerUtils utils;
-    private SystemUnderTest baseSystem;
 
-    @Before
-    public void setUp() {
-        utils = new SchedulerUtils();
+    private final SchedulerUtils utils = new SchedulerUtils();
+
+    private static Resource resource(String id) {
+        Resource resource = new Resource(id);
+        resource.setElasticityModel(new ElasticityModel(id, 1, 0));
+        return resource;
+    }
+
+    private static TestCase testCase(String name, AccessMode... modes) {
+        return new TestCase(name, SchedulerTests.class, Arrays.asList(modes));
+    }
+
+    private static AccessMode mode(AccessModeTypes.type type, Resource resource) {
+        return new AccessMode(new AccessModeTypes(type.name()), false, 1, resource);
+    }
+
+    private static TGroup group(TestCase test, Resource... resources) {
+        return new TGroup(Collections.singletonList(test), Arrays.asList(resources));
     }
 
     @Test
     public void testUnitArchIAggValidTGroup() throws Exception {
-        baseSystem = utils.generateSystemAggregator();
-        aggregator = new RetorchAggregator(baseSystem);
-        List<TGroup> tGroupsOutputAggregator = aggregator.generateTGroups();
-        List<TGroup> expectedTGroups = utils.getExpectedTGroups();
-        Assert.assertEquals(expectedTGroups, tGroupsOutputAggregator);
+        RetorchAggregator aggregator = new RetorchAggregator(utils.generateSystemAggregator());
+        List<TGroup> tGroups = aggregator.generateTGroups();
+        assertEquals("the generation can be repeated", utils.getExpectedTGroups(), aggregator.generateTGroups());
+        assertEquals("the first groups do not change", utils.getExpectedTGroups(), tGroups);
     }
 
     @Test
-    public void testActivityOrderPreservesPrefixNames() throws Exception {
-        TGroup first = new TGroup();
-        first.addTestCase(new TestCase("test1", getClass()));
-        TGroup second = new TGroup();
-        second.addTestCase(new TestCase("test10", getClass()));
-        List<Activity> activities = new RetorchScheduler(Arrays.asList(first, second)).generateActivities();
-        List<String> names = activities.stream().map(a -> a.getTJob().getListTestCases().get(0).getName())
-                .collect(Collectors.toList());
-        assertEquals(Arrays.asList("test10", "test1"), names);
+    public void testResourcesThatAreNotConfiguredAreLeftOut() throws Exception {
+        Resource configured = resource("configured");
+        Resource unknown = resource("unknown");
+        TestCase writer = testCase("t1", mode(AccessModeTypes.type.WRITEONLY, configured),
+                mode(AccessModeTypes.type.READONLY, unknown));
+        TestCase reader = testCase("t2", mode(AccessModeTypes.type.READONLY, configured));
+        SystemUnderTest system = new SystemUnderTest("s", Arrays.asList(writer, reader), Arrays.asList(configured, unknown));
+
+        List<TGroup> tGroups = new RetorchAggregator(system, Collections.singletonMap("configured", configured))
+                .generateTGroups();
+        assertEquals("tests that write and tests that read are not grouped",
+                Arrays.asList(group(writer, configured), group(reader, configured)), tGroups);
+        assertEquals(Collections.singletonList("The resource with id unknown is not configured"), log.messages(Level.ERROR));
+    }
+
+    /** The strict mode fails with every problem and the lenient one logs them and continues without the system. */
+    private void assertInvalidSystem(SystemUnderTest system, String... problems) throws Exception {
+        NotValidSystemException error = assertThrows(NotValidSystemException.class, () -> new RetorchAggregator(system));
+        assertEquals(Arrays.asList(problems), error.getProblems());
+        int logged = log.messages(Level.ERROR).size();
+        assertTrue(new RetorchAggregator(system, null, true).generateTGroups().isEmpty());
+        List<String> messages = log.messages(Level.ERROR);
+        assertEquals(Arrays.asList(problems), messages.subList(logged, messages.size()));
     }
 
     @Test
-    public void testGenerateTGroupsCanBeRepeated() throws Exception {
-        RetorchAggregator reusable = new RetorchAggregator(utils.generateSystemAggregator());
-        List<TGroup> first = reusable.generateTGroups();
-        String original = first.toString();
-        List<TGroup> second = reusable.generateTGroups();
-        assertEquals(original, first.toString());
-        assertEquals(original, second.toString());
+    public void testUnitArchAggInvalidSystemsListEveryProblem() throws Exception {
+        assertInvalidSystem(new SystemUnderTest("EmptySystem"),
+                "The number of resources in the system EmptySystem is zero",
+                "The number of test cases in the system EmptySystem is zero");
+
+        assertInvalidSystem(new SystemUnderTest("s", Collections.singletonList(new TestCase("t", getClass(), null)),
+                        Collections.singletonList(resource("orphan"))),
+                "Resource orphan not required by any test case",
+                "The test case t has no access mode list");
+
+        assertInvalidSystem(utils.getInvalidSystemAggregator(),
+                "There are several repeated Test Cases in the System InvalidSystem:[tSevenAgg]",
+                "The test case  TCNoRequired requires the resources: [res{InventedResourceID', p=[elasticParent], r=[lightInElasticResource], elas{'elasModelLightElasticResource', e=35, cost=15.0}, LOGICAL,[{name:memory, quantity:1.0}, {name:processor, quantity:0.5}]}] any of them doesn't exist in the system");
     }
 
     @Test
-    public void testNullAccessModesAreReportedWithOtherValidationProblems() throws Exception {
-        SystemUnderTest invalid = new SystemUnderTest("MissingAccess");
-        invalid.getTestCases().add(new TestCase("MissingModes", getClass(), null));
-        try {
-            new RetorchAggregator(invalid);
-            Assert.fail("the system is not valid");
-        } catch (NotValidSystemException e) {
-            assertEquals(Arrays.asList("The number of resources in the system MissingAccess is zero",
-                    "The test case MissingModes has no access mode list"), e.getProblems());
+    public void testActivitiesAreSortedByTestNamesAndResources() throws Exception {
+        Resource a = resource("a");
+        Resource b = resource("b");
+        List<Activity> activities = new RetorchScheduler(Arrays.asList(
+                group(testCase("test1", mode(AccessModeTypes.type.READONLY, b)), b),
+                group(testCase("test1", mode(AccessModeTypes.type.READONLY, a)), a),
+                group(testCase("test10")))).generateActivities();
+
+        List<String> described = new ArrayList<>();
+        for (Activity activity : activities) {
+            TJob tJob = activity.getTJob();
+            described.add(tJob.getIdTJob() + " " + tJob.getListTestCases().get(0).getName() + " "
+                    + tJob.getListResourceClasses().stream().map(Resource::getResourceID).collect(Collectors.toList()));
         }
+        assertEquals("the ids follow the groups until the plan numbers the TJobs", Arrays.asList(
+                "TJobPriorSch2 test10 []", "TJobPriorSch1 test1 [a]", "TJobPriorSch0 test1 [b]"), described);
     }
 
     @Test
-    public void testLenientSchedulerReturnsEmptyWhenNoJobsCanBePlaced() throws Exception {
-        RetorchScheduler lenient = new RetorchScheduler(
-                Collections.singletonList(utils.getUnplaceableTGroup()), true);
-        assertTrue(lenient.generateActivities().isEmpty());
-        List<String> warnings = log.messages(Level.WARN);
-        assertEquals(1, warnings.size());
-        assertTrue(warnings.get(0).contains("cannot be placed"));
-    }
-
-    @Test
-    public void testUnitArchAggInvalidTGroup() throws Exception {
-        baseSystem = utils.getInvalidSystemAggregator();
-        aggregator = new RetorchAggregator(baseSystem, null, true);
-        List<String> listMessages = log.messages(Level.ERROR);
-        //Checks that all the resources provided are required by a test case and  that all test cases have the required resources in the system
-        assertEquals("The test case  TCNoRequired requires the resources: [res{InventedResourceID', p=[elasticParent], r=[lightInElasticResource], elas{'elasModelLightElasticResource', e=35, cost=15.0}, LOGICAL,[{name:memory, quantity:1.0}, {name:processor, quantity:0.5}]}] any of them doesn't exist in the system", listMessages.get(1));
-        //Checks a repeated resource (invalid)
-        assertEquals("There are several repeated Test Cases in the System " +
-                "InvalidSystem:[tSevenAgg]", listMessages.get(0));
-    }
-
-    @Test
-    public void testUnitArchAggInvalidSystemFailsListingEveryProblem() throws Exception {
-        try {
-            new RetorchAggregator(utils.getInvalidSystemAggregator());
-            org.junit.Assert.fail("the system is not valid");
-        } catch (NotValidSystemException e) {
-            assertEquals(2, e.getProblems().size());
-            assertTrue(e.getProblems().get(0).startsWith("There are several repeated Test Cases in the System InvalidSystem"));
-            assertTrue(e.getProblems().get(1).startsWith("The test case  TCNoRequired requires the resources"));
-        }
-    }
-
-    @Test
-    public void testUnitArchAggEmptySystemFails() throws Exception {
-        try {
-            new RetorchAggregator(new SystemUnderTest("EmptySystem"));
-            org.junit.Assert.fail("the system is empty");
-        } catch (NotValidSystemException e) {
-            assertEquals(Arrays.asList("The number of resources in the system EmptySystem is zero",
-                    "The number of test cases in the system EmptySystem is zero"), e.getProblems());
-        }
-    }
-
-    @Test
-    public void testUnitArchSchTJobThatCannotBePlacedFails() throws Exception {
-        // the TGroup resource is not among the (elastic) base resources the scheduler computes: give it zero instances
-        TGroup unplaceable = utils.getUnplaceableTGroup();
-        try {
-            new RetorchScheduler(Collections.singletonList(unplaceable)).generateActivities();
-            org.junit.Assert.fail("the TJob cannot be placed");
-        } catch (SchedulingException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("cannot be placed"));
-        }
-    }
-
-    @Test
-    public void testUnitArchSchLenientDropsTheTJobThatCannotBePlaced() throws Exception {
+    public void testUnitArchSchTJobsThatCannotBePlaced() throws Exception {
         TGroup unplaceable = utils.getUnplaceableTGroup();
         TGroup valid = utils.getNoRepeatedExpectedTGroups().get(2);
-        List<Activity> activities = new RetorchScheduler(Arrays.asList(valid, unplaceable), true).generateActivities();
-        assertEquals(1, activities.size());
-    }
+        String problem = "The TJob with the test cases [tUnplaceable] cannot be placed: "
+                + "its resources [noInstancesRes] are not all available";
+        SchedulingException error = assertThrows(SchedulingException.class,
+                () -> new RetorchScheduler(Arrays.asList(valid, unplaceable)).generateActivities());
+        assertEquals(Collections.singletonList(problem), error.getProblems());
 
-    @Test
-    public void testUnitArchAggInvalidEmptyTGroups() throws Exception {
-        baseSystem = utils.generateSystemAggregator();
-        new RetorchAggregator(new SystemUnderTest("EmptySystem"), null, true);
-        List<String> listMessages = log.messages(Level.ERROR);
-        assertEquals(2, listMessages.size());
-        assertEquals("The number of resources in the system EmptySystem is zero", listMessages.get(0));
-        assertEquals("The number of test cases in the system EmptySystem is zero", listMessages.get(1));
+        assertEquals(1, new RetorchScheduler(Arrays.asList(valid, unplaceable), true).generateActivities().size());
+        assertTrue(new RetorchScheduler(Collections.singletonList(unplaceable), true).generateActivities().isEmpty());
+        assertEquals(Arrays.asList(problem, problem), log.messages(Level.WARN));
     }
 
     @Test
     public void testUnitArchSchValidTGroupRepeated() throws Exception {
-        List<TGroup> initialTGroups = utils.getExpectedSchedulerTGroups();
-        scheduler = new RetorchScheduler(initialTGroups);
-        List<Activity> listActivities = scheduler.generateActivities();
+        List<Activity> listActivities = new RetorchScheduler(utils.getExpectedSchedulerTGroups()).generateActivities();
         List<Activity> expectedActivities =
                 utils.getExpectedActivities().stream().sorted(Comparator.comparing(Activity::toString)).collect(Collectors.toList());
         assertEquals(expectedActivities.toString(), listActivities.toString());
@@ -179,24 +157,16 @@ public class SchedulerTests {
 
     @Test
     public void testUnitArchSchValidTGroupNoRepeated() throws Exception {
-        List<TGroup> initialTGroups = utils.getNoRepeatedExpectedTGroups();
-        scheduler = new RetorchScheduler(initialTGroups);
-        List<Activity> listActivities = scheduler.generateActivities();
-        List<Activity> expectedActivities = utils.getExpectedNonRepeatedActivities();
-        assertEquals(expectedActivities, listActivities);
-    }
-
-    @Test(expected = NoTGroupsInTheSchedulerException.class)
-    public void testUnitArchSchInvalidEmptyTGroup() throws Exception {
-        scheduler = new RetorchScheduler(new LinkedList<>());
-        scheduler.generateActivities();
+        List<Activity> listActivities = new RetorchScheduler(utils.getNoRepeatedExpectedTGroups()).generateActivities();
+        assertEquals(utils.getExpectedNonRepeatedActivities(), listActivities);
     }
 
     @Test
-    public void testUnitArchSchInvalidDuplicatedResources() throws Exception {
-        List<TGroup> initialTGroups = utils.getInvalidTGroups();
-        scheduler = new RetorchScheduler(initialTGroups);
-        List<String> listMessages = log.messages(Level.ERROR);
-        Assert.assertEquals("There are repeated resources in one of the providedTGroups", listMessages.get(0));
+    public void testUnitArchSchInvalidTGroups() throws Exception {
+        assertThrows(NoTGroupsInTheSchedulerException.class,
+                () -> new RetorchScheduler(Collections.<TGroup>emptyList()));
+        new RetorchScheduler(utils.getInvalidTGroups());
+        assertEquals(Collections.singletonList("There are repeated resources in one of the providedTGroups"),
+                log.messages(Level.ERROR));
     }
 }

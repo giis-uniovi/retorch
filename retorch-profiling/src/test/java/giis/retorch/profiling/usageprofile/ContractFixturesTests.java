@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
 import giis.retorch.profiling.usageprofile.measurement.TJobMetrics;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
@@ -17,8 +18,12 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import static giis.retorch.profiling.Base.MAPPER;
 import static giis.retorch.profiling.Base.fixture;
+import static giis.retorch.profiling.Base.names;
+import static giis.retorch.profiling.Base.set;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * The profiling side of the two contracts shared with the orchestration module: the execution plan written by the
@@ -27,6 +32,16 @@ import static org.junit.Assert.assertEquals;
  * that its writers produce exactly the same fields and columns.
  */
 public class ContractFixturesTests {
+
+    @Test
+    public void testThePlanFixtureHasExactlyTheFieldsTheReaderExpects() throws Exception {
+        JsonNode plan = MAPPER.readTree(fixture("executionplan.json").toFile());
+        assertEquals(set("tjobs"), names(plan));
+        assertTrue(plan.get("tjobs").size() > 0);
+        for (JsonNode node : plan.get("tjobs")) {
+            assertEquals(new HashSet<>(ExecutionPlanReader.NODE_FIELDS), names(node));
+        }
+    }
 
     @Test
     public void testThePlanFixtureAndTheUsageFixtureDescribeTheSameTJobs() throws Exception {

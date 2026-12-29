@@ -24,8 +24,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.Assert.assertThrows;
 
 /**
  * Validation, stages and numbering of the {@code ExecutionPlan}.
@@ -86,52 +85,34 @@ public class ExecutionPlanTests {
         assertEquals("TJobAB", activities.get(27).getTJob().getIdTJob());
     }
 
-    @Test(expected = EmptyInputException.class)
-    public void testEmptyPlanFails() throws Exception {
-        ExecutionPlan.fromActivities(new LinkedList<Activity>());
+    private static void assertInvalid(String problem, Activity... activities) {
+        InvalidPlanException error = assertThrows(problem, InvalidPlanException.class,
+                () -> ExecutionPlan.fromActivities(Arrays.asList(activities)));
+        assertEquals("The execution plan is not valid (1 problem):\n  - " + problem, error.getMessage());
     }
 
     @Test
-    public void testCycleFails() throws Exception {
+    public void testInvalidPlansAreRejected() {
+        assertThrows(EmptyInputException.class, () -> ExecutionPlan.fromActivities(null));
+        assertThrows(EmptyInputException.class, () -> ExecutionPlan.fromActivities(new LinkedList<Activity>()));
+
         Activity start = activity("t0");
         Activity one = after(start, "t1");
-        Activity two = after(one, "t2");
-        one.addPredecessor(two);
-        try {
-            ExecutionPlan.fromActivities(Arrays.asList(start, one, two));
-            fail("t1 and t2 wait for each other");
-        } catch (InvalidPlanException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("cycle") && e.getMessage().contains("[t1]")
-                    && e.getMessage().contains("[t2]"));
-        }
-    }
+        Activity gateway = after(one, null);
+        one.addPredecessor(gateway);
+        assertInvalid("The activities form a cycle or depend on one: the activity with the tests [t1], "
+                + "the gateway activity of the resources [res]", start, one, gateway);
 
-    @Test
-    public void testNoInitialActivityFails() throws Exception {
-        Activity one = activity("t1");
-        Activity two = after(one, "t2");
-        one.addPredecessor(two);
-        try {
-            ExecutionPlan.fromActivities(Arrays.asList(one, two));
-            fail("every activity has predecessors");
-        } catch (InvalidPlanException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("no initial activity"));
-        }
-    }
+        Activity two = activity("t2");
+        Activity three = after(two, "t3");
+        two.addPredecessor(three);
+        assertInvalid("There is no initial activity (every activity has predecessors)", two, three);
 
-    @Test
-    public void testUnknownPredecessorFails() throws Exception {
+        // an activity equal to one of the plan is not part of it
         Activity outsider = activity("t0");
-        Activity start = activity("t0");
         assertEquals(start, outsider);
-        Activity dependent = after(outsider, "t1");
-        try {
-            ExecutionPlan.fromActivities(Arrays.asList(start, dependent));
-            fail("the predecessor is not in the plan");
-        } catch (InvalidPlanException e) {
-            assertEquals(1, e.getProblems().size());
-            assertTrue(e.getMessage(), e.getMessage().contains("[t1]") && e.getMessage().contains("[t0]"));
-        }
+        assertInvalid("the activity with the tests [t1] has the predecessor the activity with the tests [t0] "
+                + "that is not part of the plan", start, after(outsider, "t1"));
     }
 
     @Test

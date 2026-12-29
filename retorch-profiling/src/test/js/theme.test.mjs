@@ -30,26 +30,21 @@ const luminance = (hex) => {
 };
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
-test('Theme.colors() reads the text colours and the chart palettes from the CSS custom properties', () => {
-  const {Theme} = load(['theme.js'], ['Theme'], {vars: light});
-  const c = Theme.colors();
-  assert.equal(c.fg, light['--fg']);
-  assert.equal(c.card, light['--card']);
-  assert.equal(c.phase['tjob-testexec'], light['--phase-tjob-testexec']);
-  assert.equal(c.object.browser, light['--object-browser']);
-  assert.equal(c.series.over, light['--series-over']);
-  assert.equal(c.cycle.length, 10);
-  assert.equal(c.cycle[3], light['--cycle-3']);
-});
-
-test('the colours are cached until the theme changes', () => {
-  const vars = Object.assign({}, light);
+test('the colours of the charts are the custom properties of the CSS, read again when the theme changes', () => {
+  const vars = Object.fromEntries(Object.entries(light).map(([name, value]) => [name, ' ' + value]));
   const {Theme} = load(['theme.js'], ['Theme'], {vars});
-  assert.equal(Theme.colors().fg, light['--fg']);
+  const {cycle, phase, object, series, ...texts} = Theme.colors();
+  const read = {...Object.fromEntries(Object.entries(texts).map(([name, value]) => ['--' + name, value])), ...Object.fromEntries(cycle.map((value, i) => ['--cycle-' + i, value]))};
+  for (const [palette, colours] of Object.entries({phase, object, series})) { for (const key of Object.keys(colours)) { read[`--${palette}-${key}`] = colours[key]; } }
+  const used = Object.keys(light).filter((name) => /^--((phase|object|series|cycle)-.*|fg|muted|line|card|accent)$/.test(name));
+  assert.deepEqual(read, Object.fromEntries(used.map((name) => [name, light[name]])));
+  assert.deepEqual([Theme.cycleColor(1), Theme.cycleColor(12)], [light['--cycle-1'], light['--cycle-2']]);
   vars['--fg'] = '#000000';
-  assert.equal(Theme.colors().fg, light['--fg'], 'cached');
+  assert.equal(Theme.colors().fg, light['--fg'], 'the colours are cached');
   Theme.set('dark', false);
-  assert.equal(Theme.colors().fg, '#000000', 'read again after a change of theme');
+  assert.equal(Theme.colors().fg, '#000000');
+  Theme.set('blue', false);
+  assert.equal(Theme.mode(), 'auto');
 });
 
 test('every palette colour keeps 3:1 against the card in both themes (WCAG 1.4.11)', () => {
@@ -60,17 +55,6 @@ test('every palette colour keeps 3:1 against the card in both themes (WCAG 1.4.1
       assert.ok(contrast(values[name], values['--card']) >= 3, `${name} in ${theme}: ${contrast(values[name], values['--card']).toFixed(2)}`);
     }
   }
-});
-
-test('the palettes Theme reads and the ones the CSS declares are the same', () => {
-  const declared = Object.keys(light).filter((k) => /^--(phase|object|series|cycle)-/.test(k)).sort();
-  const {Theme} = load(['theme.js'], ['Theme'], {vars: Object.fromEntries(Object.entries(light).map(([k, v]) => [k, v]))});
-  const c = Theme.colors();
-  const read = [];
-  for (const [palette, map] of [['phase', c.phase], ['object', c.object], ['series', c.series]]) { for (const k of Object.keys(map)) { read.push(`--${palette}-${k}`); } }
-  c.cycle.forEach((v, i) => read.push(`--cycle-${i}`));
-  assert.deepEqual(read.sort(), declared);
-  for (const k of read) { assert.ok(light[k], k + ' is empty'); }
 });
 
 test('the CSS keeps the tokens one per line and has no !important', () => {

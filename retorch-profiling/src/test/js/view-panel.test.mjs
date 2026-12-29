@@ -4,30 +4,32 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {load} from './helpers/load.mjs';
+import {assertExpected, drawn, openPage} from './helpers/page.mjs';
 
-test('panel uses prepared measurements and cost, including partial cost render', () => {
-  const box = {};
-  const root = {querySelectorAll: () => []};
-  const {PanelView} = load(['html.js', 'views/panel.js'], ['PanelView'], {globals: {
-    View: {$: (el, id) => id === 'graphCost' ? box : null},
-    I18n: {t: (key, vars) => key + (vars ? JSON.stringify(vars) : '')},
-    Fmt: {num: String, usd: v => '$' + v, dur: v => v + 's', orDash: (v, fn) => v == null ? '-' : fn(v)},
-    Theme: {colors: () => ({phase: {setup: 'red'}})}, Icons: {both: () => ''},
-    Charts: {dispose() {}, resize() {}}
-  }});
-  const model = {node: {id: 'job', stage: 1, predecessors: [], resources: [], tests: [],
-    containers: [{name: 'c', peakCpu: 1, peakMemGb: 2, storageGb: 3}]},
-    cost: {total: 9, rows: [{phase: 'setup', cost: 9}, {phase: 'empty', cost: 0}]},
-    duration: 42, measured: false, containerTotals: {peakCpu: 11, peakMemGb: 12, storageGb: 13}};
-  PanelView.mount(root);
-  PanelView.render(model);
-  assert.match(root.innerHTML, /42s/);
-  assert.match(root.innerHTML, /graph.noData/);
-  assert.match(root.innerHTML, /11 vCPU/);
-  assert.match(root.innerHTML, /13 GB/);
-  assert.match(root.innerHTML, /\$9/);
-  assert.doesNotMatch(root.innerHTML, /phase.empty/);
-  PanelView.renderCost({...model, cost: {total: 0, rows: []}});
-  assert.match(box.innerHTML, /graph.noCost/);
+test('the panel of a TJob shows its tests, containers, measurements and cost', () => {
+  const page = openPage({hash: '#node=login'});
+  assertExpected('panel', {panel: page.outline('#graphPanel'), chart: drawn(page, 'graphContChart')});
+  assert.equal(page.chart('graphContChart').option.tooltip.valueFormatter(2), '2.000 GB');
+});
+
+test('the chart per container shows the chosen resource', () => {
+  const page = openPage({hash: '#node=login'});
+  const chart = () => {
+    const {option, label, height} = drawn(page, 'graphContChart');
+    return {label, height, unit: option.xAxis.name, series: option.series.map((s) => [s.name, s.stack || 'grouped', s.color, s.itemStyle.decal.symbol, s.data])};
+  };
+  page.click('[value="mem"]');
+  const mem = chart();
+  page.click('[value="cpu"]');
+  assertExpected('panel-metrics', {mem, cpu: chart()});
+  assert.deepEqual(page.outline('.metric-pick').slice(1), ['[ ]graph.sDisk[ ]graph.sMem[x]graph.sCpu']);
+});
+
+test('the panel says what a TJob does not have', () => {
+  const page = openPage({hash: '#node=checkout&alt=ibm%2Fbx2'});
+  assert.equal(page.chart('graphContChart').node.style.height, '176px');
+  const checkout = page.outline('#graphPanel');
+  page.click('[data-node="report"]');
+  assertExpected('panel-empty', {checkout, report: page.outline('#graphPanel')});
+  assert.equal(page.chart('graphContChart'), undefined);
 });

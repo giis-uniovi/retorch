@@ -4,6 +4,7 @@
  */
 package giis.retorch.orchestration;
 
+import giis.retorch.orchestration.classifier.ResourceSerializer;
 import giis.retorch.orchestration.config.CustomHook;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
@@ -11,6 +12,7 @@ import giis.retorch.orchestration.exception.InvalidConfigurationException;
 import giis.retorch.orchestration.generator.OrchestrationGenerator;
 import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.ExecutionPlan;
+import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
 import giis.retorch.orchestration.orchestrator.OrchestrationWriter;
 import org.apache.commons.io.FileUtils;
@@ -23,16 +25,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Properties;
+import java.util.function.Consumer;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 /**
  * The workspace ({@code RetorchPaths}) and the typed configuration ({@code RetorchConfig}): the generator can run in
@@ -48,6 +50,7 @@ public class WorkspaceConfigTests {
     @Test
     public void testPathsLayout() {
         RetorchPaths paths = new RetorchPaths(Paths.get("ws"));
+        assertEquals(Paths.get("ws"), paths.root());
         assertEquals(Paths.get("ws", ".retorch", "configurations", "XSystemResources.json"), paths.resourcesFile("X"));
         assertEquals(Paths.get("ws", ".retorch", "scripts", "tjoblifecycles"), paths.tjobScriptsDir());
         assertEquals(Paths.get("ws", ".retorch", "customscriptscode", "custom.env"), paths.customFile(CustomHook.ENV));
@@ -72,314 +75,209 @@ public class WorkspaceConfigTests {
     }
 
     @Test
-    public void testProfilingOverrideFromTheGenerator() throws Exception {
+    public void testProfilingOverrideReplacesTheProperty() throws Exception {
         Path workspace = WorkspaceSupport.newWorkspace(tmp);
-        WorkspaceSupport.generate(new OrchestrationGenerator(new RetorchPaths(workspace)).withProfiling(true),
-                tmp.newFolder("out"));
-        assertTrue(Files.exists(workspace.resolve(".retorch/executionplan.json")));
-        assertTrue(Files.exists(workspace.resolve(".retorch/scripts/resourcemonitor.sh")));
-    }
+        Path plan = workspace.resolve(".retorch/executionplan.json");
+        Path monitor = workspace.resolve(".retorch/scripts/resourcemonitor.sh");
+        OrchestrationGenerator generator = new OrchestrationGenerator(new RetorchPaths(workspace));
+        WorkspaceSupport.generate(generator.withProfiling(true), tmp.newFolder());
+        assertTrue(Files.exists(plan) && Files.exists(monitor));
 
-    @Test
-    public void testProfilingCanBeForcedOffOverTheProperty() throws Exception {
-        Path workspace = WorkspaceSupport.newWorkspace(tmp);
         WorkspaceSupport.addProperties(workspace, "profiling=true");
-        WorkspaceSupport.generate(new OrchestrationGenerator(new RetorchPaths(workspace)).withProfiling(false),
-                tmp.newFolder("out"));
-        assertFalse(Files.exists(workspace.resolve(".retorch/executionplan.json")));
-        assertFalse(Files.exists(workspace.resolve(".retorch/scripts/resourcemonitor.sh")));
+        WorkspaceSupport.generate(generator.withProfiling(false), tmp.newFolder());
+        assertFalse("the files of the previous generation are removed", Files.exists(plan) || Files.exists(monitor));
     }
 
-    @Test
-    public void testMissingPropertyNamesTheProperty() {
+    private static RetorchConfig config(String... namesAndValues) {
         Properties props = new Properties();
-        props.setProperty("agentCIName", "any");
-        RetorchConfig config = new RetorchConfig(props, "somefile.properties");
-        assertEquals("any", config.agentCIName());
-        try {
-            config.appUrl("tjoba");
-            fail("app-url is required");
-        } catch (IllegalStateException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("'app-url'")
-                    && e.getMessage().contains("somefile.properties"));
+        for (int i = 0; i < namesAndValues.length; i += 2) {
+            props.setProperty(namesAndValues[i], namesAndValues[i + 1]);
         }
+        return new RetorchConfig(props, "f.properties");
     }
 
     @Test
-    public void testAppUrlAndProfilingOverride() {
-        Properties props = new Properties();
-        props.setProperty("app-url", "http://sut-$TJOB_NAME:80");
-        props.setProperty("profiling", "false");
-        RetorchConfig config = new RetorchConfig(props, "x");
+    public void testAppUrlAndProfilingAreRead() {
+        RetorchConfig config = config("app-url", "http://sut-$TJOB_NAME:80", "profiling", "false");
         assertEquals("http://sut-tjoba:80", config.appUrl("TJobA"));
         assertFalse(config.profiling());
         assertTrue(config.withProfiling(true).profiling());
         assertFalse("the original is not modified", config.profiling());
         assertFalse(config.withProfiling(null).profiling());
+        assertEquals("The required property 'agentCIName' is missing in f.properties",
+                assertThrows(IllegalStateException.class, config::agentCIName).getMessage());
     }
 
     @Test
-    public void testMissingConfigurationFile() throws Exception {
-        try {
-            RetorchConfig.load(new RetorchPaths(tmp.newFolder("empty").toPath()));
-            fail("the file does not exist");
-        } catch (InvalidConfigurationException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("retorchCI.properties"));
-        }
+    public void testInvalidConfigurationFilesListEveryProblem() throws Exception {
+        RetorchPaths paths = new RetorchPaths(tmp.newFolder().toPath());
+        Path file = paths.ciPropertiesFile();
+        assertEquals("The configuration file " + file + " does not exist",
+                assertThrows(InvalidConfigurationException.class, () -> RetorchConfig.load(paths)).getMessage());
+
+        Files.createDirectories(paths.configurationsDir());
+        Files.write(file, Arrays.asList("agentCIName=any", "sut-location=x", "sut-wait-interval=two", "sut-wait-limit=0",
+                "price-providers=oracle", "browser-container-images=a;b", "browser-resource-pattern=(a"));
+        InvalidConfigurationException error =
+                assertThrows(InvalidConfigurationException.class, () -> RetorchConfig.load(paths));
+        assertEquals(Arrays.asList(
+                "The required property 'app-url' is missing",
+                "The required property 'sut-wait-html' is missing",
+                "The required property 'testsBasePath' is missing",
+                "The property 'sut-wait-interval' must be a positive integer but is 'two' in " + file,
+                "The property 'sut-wait-limit' must be a positive integer but is '0' in " + file,
+                "The property 'price-providers' must be a list of id=region1,region2 separated by ';' "
+                        + "(e.g. oracle=global;ibm=us-south) but has 'oracle' in " + file,
+                "The property 'browser-container-images' must be a regular expression over the image names with only letters, "
+                        + "digits and _ . / : | ( ) ? * + ^ [ ] { } , - but is 'a;b' in " + file,
+                "The property 'browser-resource-pattern' must be a regular expression over the resource ids with only letters, "
+                        + "digits and _ . / : | ( ) ? * + ^ [ ] { } , - but is '(a' in " + file), error.getProblems());
     }
 
     @Test
-    public void testLoadListsAllTheMissingProperties() throws Exception {
-        Path workspace = tmp.newFolder("incomplete").toPath();
-        Files.createDirectories(workspace.resolve(".retorch/configurations"));
-        Files.write(workspace.resolve(".retorch/configurations/retorchCI.properties"),
-                ("agentCIName=any" + System.lineSeparator() + "sut-location=x").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        try {
-            RetorchConfig.load(new RetorchPaths(workspace));
-            fail("three required properties are missing");
-        } catch (InvalidConfigurationException e) {
-            assertEquals(3, e.getProblems().size());
-            assertTrue(e.getMessage(), e.getMessage().contains("'app-url'")
-                    && e.getMessage().contains("'sut-wait-html'") && e.getMessage().contains("'testsBasePath'"));
-        }
+    public void testInvalidResourceDefinitionsFailTheGeneration() throws Exception {
+        assertInvalidResources("someplaceholder2;heavyInElasticResource.someImage", "noplaceholder",
+                "The dockerImage of resource heavyInElasticResource must be 'PLACEHOLDER;image' but is 'noplaceholder'");
+        assertInvalidResources("\"heavyInElasticResource\":", "\"heavy\":",
+                "The key heavy of the resources file must be the resourceID of its resource, heavyInElasticResource");
+
+        Resource noImage = new Resource("a");
+        Resource noPlaceholder = new Resource("b");
+        noPlaceholder.setDockerImage(" ;image");
+        Resource noName = new Resource("c");
+        noName.setDockerImage("PLACEHOLDER; ");
+        Resource valid = new Resource("d");
+        valid.setDockerImage("PLACEHOLDER;image");
+        assertEquals(Arrays.asList("The dockerImage of resource a must be 'PLACEHOLDER;image' but is 'null'",
+                "The dockerImage of resource b must be 'PLACEHOLDER;image' but is ' ;image'",
+                "The dockerImage of resource c must be 'PLACEHOLDER;image' but is 'PLACEHOLDER; '"),
+                ResourceSerializer.dockerImageProblems(Arrays.asList(noImage, noPlaceholder, noName, valid)));
     }
 
-    @Test
-    public void testInvalidDockerImageFailsTheGeneration() throws Exception {
+    /** Replaces a text of the resources file and checks the only problem of the generation, also in the lenient mode. */
+    private void assertInvalidResources(String text, String replacement, String problem) throws Exception {
         Path workspace = WorkspaceSupport.newWorkspace(tmp);
         Path json = new RetorchPaths(workspace).resourcesFile(SYSTEM);
-        Files.write(json, GenericUtils.read(json)
-                .replace("someplaceholder2;heavyInElasticResource.someImage", "noplaceholder")
-                .getBytes(StandardCharsets.UTF_8));
-        try {
-            WorkspaceSupport.generate(workspace, tmp.newFolder("out"));
-            fail("a docker image without placeholder is invalid");
-        } catch (InvalidConfigurationException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("heavyInElasticResource")
-                    && e.getMessage().contains("noplaceholder"));
-        }
-    }
-
-    @Test
-    public void testResourceKeyDifferentFromItsIdFailsTheGeneration() throws Exception {
-        Path workspace = WorkspaceSupport.newWorkspace(tmp);
-        Path json = new RetorchPaths(workspace).resourcesFile(SYSTEM);
-        Files.write(json, GenericUtils.read(json).replaceFirst("\"heavyInElasticResource\"\\s*:", "\"heavy\":").getBytes(StandardCharsets.UTF_8));
+        String resources = GenericUtils.read(json);
+        assertTrue(resources, resources.contains(text));
+        Files.write(json, resources.replace(text, replacement).getBytes(StandardCharsets.UTF_8));
         for (boolean lenient : new boolean[] {false, true}) {
-            OrchestrationGenerator generator = new OrchestrationGenerator(new RetorchPaths(workspace))
-                    .withLenient(lenient);
-            InvalidConfigurationException e = assertThrows(InvalidConfigurationException.class,
+            OrchestrationGenerator generator = new OrchestrationGenerator(new RetorchPaths(workspace)).withLenient(lenient);
+            InvalidConfigurationException error = assertThrows(InvalidConfigurationException.class,
                     () -> WorkspaceSupport.generate(generator, tmp.newFolder()));
-            assertTrue(e.getMessage(), e.getMessage().contains("The key heavy of")
-                    && e.getMessage().contains("heavyInElasticResource"));
+            assertEquals(Collections.singletonList(problem), error.getProblems());
         }
     }
 
     @Test
-    public void testWaitForSutLimitAndIntervalAreProperties() throws Exception {
-        Path workspace = WorkspaceSupport.newWorkspace(tmp);
-        WorkspaceSupport.addProperties(workspace, "sut-wait-limit=7", "sut-wait-interval=2");
-        WorkspaceSupport.generate(workspace, tmp.newFolder("out"));
-        String script = GenericUtils.read(workspace.resolve(".retorch/scripts/waitforSUT.sh"));
-        assertTrue(script, script.contains("WAIT_LIMIT=7") && script.contains("WAIT_INTERVAL=2"));
-        String coiSetup = GenericUtils.read(workspace.resolve(".retorch/scripts/coilifecycles/coi-setup.sh"));
-        assertTrue("the images are built with the env file of the first TJob", coiSetup.contains("/envfiles/tjoba.env"));
-    }
-
-    @Test
-    public void testInvalidWaitPropertiesAreRejected() throws Exception {
-        Path workspace = tmp.newFolder("bad").toPath();
-        Files.createDirectories(workspace.resolve(".retorch/configurations"));
-        Files.write(workspace.resolve(".retorch/configurations/retorchCI.properties"),
-                ("agentCIName=a" + System.lineSeparator() + "sut-location=b" + System.lineSeparator() + "app-url=c"
-                        + System.lineSeparator() + "sut-wait-html=d" + System.lineSeparator() + "testsBasePath=e"
-                        + System.lineSeparator() + "sut-wait-limit=0").getBytes(StandardCharsets.UTF_8));
-        try {
-            RetorchConfig.load(new RetorchPaths(workspace));
-            fail("the limit must be positive");
-        } catch (InvalidConfigurationException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("sut-wait-limit"));
-        }
-    }
-    @Test
-    public void testPriceProvidersPropertyIsOptionalAndParsed() {
-        assertTrue(new RetorchConfig(new Properties(), "x").priceProviders().isEmpty());
-        Properties props = new Properties();
-        props.setProperty("price-providers", " ");
-        assertTrue(new RetorchConfig(props, "x").priceProviders().isEmpty());
-        props.setProperty("price-providers", "oracle=global; ibm=us-south, eu-de ;");
-        java.util.Map<String, String> providers = new RetorchConfig(props, "x").priceProviders();
-        assertEquals("[oracle, ibm]", providers.keySet().toString());
-        assertEquals("global", providers.get("oracle"));
-        assertEquals("us-south,eu-de", providers.get("ibm"));
-    }
-
-    @Test
-    public void testInvalidPriceProvidersAreRejectedByTheValidation() {
+    public void testPriceProvidersAreParsedAndValidated() {
+        assertTrue(config().priceProviders().isEmpty());
+        assertTrue(config("price-providers", " ").priceProviders().isEmpty());
+        assertEquals("{oracle=global, ibm=us-south,eu-de}",
+                config("price-providers", "oracle=global; ibm=us-south, eu-de ;").priceProviders().toString());
         for (String bad : new String[] {"oracle", "oracle=", "=global", "ibm=us-south;rm -rf", "Ibm=eu-de",
                 "ibm=eu-de$(x)", "ibm=a,,b"}) {
-            Properties props = new Properties();
-            props.setProperty("price-providers", bad);
-            try {
-                new RetorchConfig(props, "f.properties").priceProviders();
-                fail("must be rejected: " + bad);
-            } catch (IllegalStateException e) {
-                assertTrue(e.getMessage(), e.getMessage().contains("price-providers") && e.getMessage().contains("f.properties"));
-            }
+            assertRejected("price-providers", bad, RetorchConfig::priceProviders);
         }
     }
 
+    private static void assertRejected(String property, String bad, Consumer<RetorchConfig> reader) {
+        IllegalStateException error = assertThrows("must be rejected: " + bad, IllegalStateException.class,
+                () -> reader.accept(config(property, bad)));
+        assertTrue(error.getMessage(), error.getMessage().contains("'" + property + "'")
+                && error.getMessage().endsWith(" in f.properties"));
+    }
+
     @Test
-    public void testBrowserContainerImagesAreValidatedAndOptional() {
-        Properties props = new Properties();
-        assertFalse(new RetorchConfig(props, "f").browserContainerImages().isPresent());
-        props.setProperty("browser-container-images", "  ");
-        assertFalse(new RetorchConfig(props, "f").browserContainerImages().isPresent());
-        props.setProperty("browser-container-images", "selenium/(standalone-|video)|my.registry/browser-[a-z]+");
-        assertEquals("selenium/(standalone-|video)|my.registry/browser-[a-z]+",
-                new RetorchConfig(props, "f").browserContainerImages().get());
+    public void testBrowserPatternsAreValidatedAndHaveDefaults() {
+        assertFalse(config().browserContainerImages().isPresent());
+        assertFalse(config("browser-container-images", "  ").browserContainerImages().isPresent());
+        String images = "selenium/(standalone-|video)|my.registry/browser-[a-z]+";
+        assertEquals(images, config("browser-container-images", images).browserContainerImages().get());
+
+        assertEquals("browser", config().browserResourcePattern().pattern());
+        assertEquals("browser", config("browser-resource-pattern", "  ").browserResourcePattern().pattern());
+        assertTrue("case-insensitive",
+                config("browser-resource-pattern", "web|chrome").browserResourcePattern().matcher("CHROME-x").find());
+
         for (String bad : new String[] {"a'b", "a b", "a;rm", "$(x)", "a`b`", "a\\b", "selenium/(unclosed", "a\"b"}) {
-            props.setProperty("browser-container-images", bad);
-            try {
-                new RetorchConfig(props, "f.properties").browserContainerImages();
-                fail("must be rejected: " + bad);
-            } catch (IllegalStateException e) {
-                assertTrue(e.getMessage(), e.getMessage().contains("browser-container-images")
-                        && e.getMessage().contains("f.properties"));
-            }
+            assertRejected("browser-container-images", bad, RetorchConfig::browserContainerImages);
+            assertRejected("browser-resource-pattern", bad, RetorchConfig::browserResourcePattern);
         }
     }
 
-    @Test
-    public void testBrowserResourcePatternIsValidatedAndHasADefault() {
-        Properties props = new Properties();
-        assertEquals("browser", new RetorchConfig(props, "f").browserResourcePattern().pattern());
-        props.setProperty("browser-resource-pattern", "  ");
-        assertEquals("browser", new RetorchConfig(props, "f").browserResourcePattern().pattern());
-        props.setProperty("browser-resource-pattern", "web|chrome");
-        assertTrue(new RetorchConfig(props, "f").browserResourcePattern().matcher("WebBrowser").find());
-        assertTrue("case-insensitive", new RetorchConfig(props, "f").browserResourcePattern().matcher("CHROME-x").find());
-        for (String bad : new String[] {"a'b", "a b", "a;rm", "$(x)", "(unclosed", "a\"b"}) {
-            props.setProperty("browser-resource-pattern", bad);
-            try {
-                new RetorchConfig(props, "f.properties").browserResourcePattern();
-                fail("must be rejected: " + bad);
-            } catch (IllegalStateException e) {
-                assertTrue(e.getMessage(), e.getMessage().contains("browser-resource-pattern")
-                        && e.getMessage().contains("f.properties"));
-            }
-        }
-    }
-
-    @Test
-    public void testTJobsWithBrowserResourcesAreListedInTheMonitorScript() throws Exception {
-        String none = generatedScript("", "resourcemonitor.sh");
-        assertTrue(none, none.contains("\nBROWSER_TJOBS=''\n"));
-        assertEquals("the default pattern matches no resource of this system", none,
-                generatedScript("browser-resource-pattern=browser", "resourcemonitor.sh"));
-        String with = generatedScript("browser-resource-pattern=mock|heavyin", "resourcemonitor.sh");
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^BROWSER_TJOBS='([^']+)'$").matcher(with);
-        assertTrue(with, m.find());
-        for (String id : m.group(1).split(" ")) {
-            assertTrue("TJob id as in the stages: " + id, id.matches("tjob[a-z0-9]*"));
-        }
-    }
-
-    @Test
-    public void testGatewayOnlyPlanPreservesExistingArtifacts() throws Exception {
-        String oldScript = usageProfileScript("");
-        RetorchPaths paths = new RetorchPaths(lastWorkspace);
-        byte[] oldPlan = Files.readAllBytes(paths.executionPlanFile());
-        ExecutionPlan gatewayOnly = ExecutionPlan.fromActivities(
-                Collections.singletonList(new Activity(new TJob())));
-        RetorchConfig config = RetorchConfig.load(paths);
-        OrchestrationWriter writer = new OrchestrationWriter(paths);
-
-        assertThrows(IllegalArgumentException.class, () -> writer.generate(gatewayOnly, config));
-        assertArrayEquals(oldPlan, Files.readAllBytes(paths.executionPlanFile()));
-        assertEquals(oldScript, GenericUtils.read(paths.scriptsDir().resolve("generateusageprofile.sh")));
-    }
-
-    @Test
-    public void testInvalidBrowserResourcePatternPreservesExistingScripts() throws Exception {
-        String oldScript = usageProfileScript("");
-        RetorchPaths paths = new RetorchPaths(lastWorkspace);
-        Files.write(paths.ciPropertiesFile(), "\nbrowser-resource-pattern=a;b\n".getBytes(StandardCharsets.UTF_8),
-                StandardOpenOption.APPEND);
-        try {
-            WorkspaceSupport.generate(new OrchestrationGenerator(paths), tmp.newFolder());
-            fail("an invalid resource pattern must be rejected by the validation of the configuration");
-        } catch (InvalidConfigurationException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("browser-resource-pattern"));
-        }
-        assertEquals(oldScript, GenericUtils.read(paths.scriptsDir().resolve("generateusageprofile.sh")));
-    }
-
-    private String generatedScript(String extraProperties, String script) throws Exception {
-        usageProfileScript(extraProperties);
-        return GenericUtils.read(lastWorkspace.resolve(".retorch/scripts/" + script));
-    }
-
-    private Path lastWorkspace;
-
-    @Test
-    public void testBrowserContainerImagesOverrideTheScriptOnlyWhenConfigured() throws Exception {
-        String without = generatedScript("", "resourcemonitor.sh");
-        assertFalse(without, without.contains("BROWSER_IMAGES_CONFIGURED="));
-        assertEquals(without, generatedScript("browser-container-images=", "resourcemonitor.sh"));
-        String with = generatedScript("browser-container-images=my/(chrome|firefox)", "resourcemonitor.sh");
-        assertTrue(with, with.contains("\nBROWSER_IMAGES_CONFIGURED='my/(chrome|firefox)'\n"));
-        assertTrue("defined before it is used", with.indexOf("BROWSER_IMAGES_CONFIGURED='") < with.indexOf("BROWSER_IMAGES=\""));
-        assertEquals("only that line is added", without.length() + "BROWSER_IMAGES_CONFIGURED='my/(chrome|firefox)'".length() + 1,
-                with.length());
-        assertTrue(generatedScript("", "coilifecycles/coi-setup.sh").contains("resourcemonitor.sh\" startbrowsers"));
-        assertTrue(generatedScript("", "coilifecycles/coi-teardown.sh").contains("resourcemonitor.sh\" stopbrowsers"));
-    }
-
-    private String usageProfileScript(String extraProperties) throws Exception {
+    /** Generates the pipeline with profiling in a new workspace with these properties and returns its scripts folder. */
+    private Path generateScripts(String... properties) throws Exception {
         Path workspace = WorkspaceSupport.newWorkspace(tmp);
-        lastWorkspace = workspace;
-        WorkspaceSupport.addProperties(workspace, "profiling=true", extraProperties);
+        WorkspaceSupport.addProperties(workspace, "profiling=true");
+        WorkspaceSupport.addProperties(workspace, properties);
         WorkspaceSupport.generate(workspace, tmp.newFolder());
-        return GenericUtils.read(workspace.resolve(".retorch/scripts/generateusageprofile.sh"));
+        return new RetorchPaths(workspace).scriptsDir();
     }
 
     @Test
-    public void testBrowserResourcePatternIsForwardedToTheUsageProfileScriptOnlyWhenCustomized() throws Exception {
-        String without = usageProfileScript("");
-        assertEquals("the default is not forwarded", without, usageProfileScript("browser-resource-pattern=browser"));
-        String with = usageProfileScript("browser-resource-pattern=web|chrome");
-        assertTrue(with, with.contains("java() { command java -Dusageprofile-browser-resources='web|chrome' \"$@\"; }"));
+    public void testOptionalPropertiesOnlyChangeTheirLinesOfTheScripts() throws Exception {
+        Path scripts = generateScripts("sut-wait-limit=7", "sut-wait-interval=2", "price-providers=oracle=global;ibm=us-south,eu-de",
+                "browser-container-images=my/(chrome|firefox)", "browser-resource-pattern=mock|heavyin");
+        Path defaults = generateScripts();
+        Path empty = generateScripts("price-providers=", "browser-container-images=", "browser-resource-pattern=browser");
+
+        String waitScript = GenericUtils.read(scripts.resolve("waitforSUT.sh"));
+        assertTrue(waitScript, waitScript.contains("\nWAIT_LIMIT=7\nWAIT_INTERVAL=2\n"));
+
+        String monitor = GenericUtils.read(defaults.resolve("resourcemonitor.sh"));
+        assertEquals("an empty property is the same as no property", monitor, GenericUtils.read(empty.resolve("resourcemonitor.sh")));
+        assertTrue(monitor, monitor.contains("\nBROWSER_TJOBS=''\n"));
+        assertEquals(monitor.replace("\nBROWSER_IMAGES_DEFAULT=",
+                "\nBROWSER_IMAGES_CONFIGURED='my/(chrome|firefox)'\nBROWSER_IMAGES_DEFAULT=")
+                .replace("\nBROWSER_TJOBS=''\n", "\nBROWSER_TJOBS='tjoba tjobc tjobf tjobg'\n"),
+                GenericUtils.read(scripts.resolve("resourcemonitor.sh")));
+
+        String profile = GenericUtils.read(defaults.resolve("generateusageprofile.sh"));
+        assertEquals("an empty property is the same as no property", profile,
+                GenericUtils.read(empty.resolve("generateusageprofile.sh")));
+        assertEquals(profile.replace("\njava -jar ",
+                "\n# Extra price providers (price-providers in retorchCI.properties): their regions go to the profiling tool\n"
+                        + "# Browser resources (browser-resource-pattern in retorchCI.properties)\n"
+                        + "java() { command java -Dusageprofile-regions-oracle=global -Dusageprofile-regions-ibm=us-south,eu-de"
+                        + " -Dusageprofile-browser-resources='mock|heavyin' \"$@\"; }\njava -jar "),
+                GenericUtils.read(scripts.resolve("generateusageprofile.sh")));
     }
 
     @Test
-    public void testPriceProvidersAreForwardedToTheUsageProfileScriptOnlyWhenConfigured() throws Exception {
-        String without = usageProfileScript("price-providers=");
-        assertFalse(without, without.contains("usageprofile-regions") || without.contains("java()"));
-        assertEquals("a property that is absent is the same as an empty one", without, usageProfileScript(""));
-
-        String with = usageProfileScript("price-providers=oracle=global;ibm=us-south,eu-de");
-        assertTrue(with, with.contains("java() { command java -Dusageprofile-regions-oracle=global "
-                + "-Dusageprofile-regions-ibm=us-south,eu-de \"$@\"; }"));
-        assertTrue("defined before the java call", with.indexOf("java() {") < with.indexOf("java -jar"));
-        int start = with.indexOf("# Extra price providers");
-        int end = with.indexOf("java -jar");
-        assertEquals("only that block is added", without, with.substring(0, start) + with.substring(end));
-    }
-
-    @Test
-    public void testCustomJenkinsPostStepsIgnoreTheFinalLineBreakAndTheLineEndings() throws Exception {
-        String expected = pipelineWithPostSteps("echo one\necho two\n");
-        assertTrue(expected, expected.contains("echo one\necho two\n"));
-        assertEquals(expected, pipelineWithPostSteps("echo one\necho two"));
-        assertEquals(expected, pipelineWithPostSteps("echo one\r\necho two\r\n"));
-    }
-
-    private String pipelineWithPostSteps(String steps) throws Exception {
+    public void testCustomHooksAreInsertedInTheScriptsAndThePipeline() throws Exception {
         Path workspace = WorkspaceSupport.newWorkspace(tmp);
-        Path hook = new RetorchPaths(workspace).customFile(CustomHook.JENKINS_POST);
-        Files.createDirectories(hook.getParent());
-        Files.write(hook, steps.getBytes(StandardCharsets.UTF_8));
-        return WorkspaceSupport.generate(workspace, tmp.newFolder());
+        RetorchPaths paths = new RetorchPaths(workspace);
+        Files.createDirectories(paths.customScriptsDir());
+        Files.write(paths.customFile(CustomHook.COI_TEARDOWN), "echo coverage-report".getBytes(StandardCharsets.UTF_8));
+        Files.write(paths.customFile(CustomHook.USAGE_PROFILE), "echo prepare-the-jar".getBytes(StandardCharsets.UTF_8));
+        // the line endings and the final line break do not matter, the indentation is the user's
+        Files.write(paths.customFile(CustomHook.JENKINS_POST), "echo one\r\n  echo two\r\n".getBytes(StandardCharsets.UTF_8));
+
+        String pipeline = WorkspaceSupport.generate(new OrchestrationGenerator(paths).withProfiling(true), tmp.newFolder());
+        assertTrue(pipeline, pipeline.contains(
+                "\necho one\n  echo two\n      archiveArtifacts artifacts: 'artifacts/debug/**/*.*"));
+        assertTrue(GenericUtils.read(paths.coiScriptsDir().resolve("coi-teardown.sh")).contains("\necho coverage-report\n"));
+        String profile = GenericUtils.read(paths.scriptsDir().resolve("generateusageprofile.sh"));
+        assertTrue("the hook runs before the jar is looked for", profile.contains("\necho prepare-the-jar\n")
+                && profile.indexOf("prepare-the-jar") < profile.indexOf("Downloading the profiling tool"));
+    }
+
+    @Test
+    public void testAFailedGenerationPreservesTheExistingArtifacts() throws Exception {
+        RetorchPaths paths = new RetorchPaths(generateScripts().getParent().getParent());
+        Path script = paths.scriptsDir().resolve("generateusageprofile.sh");
+        byte[] oldPlan = Files.readAllBytes(paths.executionPlanFile());
+        String oldScript = GenericUtils.read(script);
+
+        ExecutionPlan gatewayOnly = ExecutionPlan.fromActivities(Collections.singletonList(new Activity(new TJob())));
+        RetorchConfig config = RetorchConfig.load(paths);
+        assertThrows(IllegalArgumentException.class, () -> new OrchestrationWriter(paths).generate(gatewayOnly, config));
+        WorkspaceSupport.addProperties(paths.root(), "browser-resource-pattern=a;b");
+        assertThrows(InvalidConfigurationException.class,
+                () -> WorkspaceSupport.generate(paths.root(), tmp.newFolder()));
+
+        assertArrayEquals(oldPlan, Files.readAllBytes(paths.executionPlanFile()));
+        assertEquals(oldScript, GenericUtils.read(script));
     }
 }

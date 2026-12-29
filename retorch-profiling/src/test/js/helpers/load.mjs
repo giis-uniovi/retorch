@@ -29,7 +29,7 @@ export function load(files, names, options) {
     window: {matchMedia: null, innerWidth: 1300, devicePixelRatio: 1, localStorage: {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }},
       addEventListener() {}, location: {hash: ''}, history: {replaceState() {}}},
     document: documentStub,
-    navigator: {language: opts.language || 'en'},
+    navigator: {language: 'en'},
     // options.vars: the CSS custom properties the page would have {'--fg': '#000', ...}
     getComputedStyle: () => ({fontSize: '16px', getPropertyValue: (name) => (opts.vars && opts.vars[name]) || ''}),
     console, URLSearchParams, encodeURIComponent, decodeURIComponent

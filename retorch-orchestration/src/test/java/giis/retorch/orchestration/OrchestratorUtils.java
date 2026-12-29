@@ -76,16 +76,4 @@ public class OrchestratorUtils extends GenericUtils {
 
         return listOutputActivities;
     }
-
-    public List<Activity> getNotValidActivities() {
-        List<Activity> listOutputActivities = new LinkedList<>();
-        Activity actOne = this.getFullFillActivity("ActNotValidOne");
-        Activity actTwo = this.getFullFillActivity("ActNotValidOne");
-        actOne.addPredecessor(actTwo);
-        actTwo.addPredecessor(actOne);
-        listOutputActivities.add(actOne);
-        listOutputActivities.add(actTwo);
-
-        return listOutputActivities;
-    }
 }

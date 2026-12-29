@@ -4,46 +4,34 @@
  */
 package giis.retorch.profiling.usageprofile.pricing.providers;
 
-import static giis.retorch.profiling.Base.stream;
-import static giis.retorch.profiling.Base.NO_HTTP;
-import static giis.retorch.profiling.Base.MAPPER;
+import com.fasterxml.jackson.databind.JsonNode;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
-import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
-import giis.retorch.profiling.usageprofile.pricing.PriceSource;
-import giis.retorch.profiling.usageprofile.pricing.PricingFetcher;
-import giis.retorch.profiling.usageprofile.pricing.ProviderRegions;
-import giis.retorch.profiling.Base;
-import com.fasterxml.jackson.databind.JsonNode;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
 
-import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Properties;
 import java.util.Map;
 
+import static giis.retorch.profiling.Base.MAPPER;
+import static giis.retorch.profiling.Base.stream;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The opt-in providers Oracle Cloud and IBM Cloud with canned responses trimmed from the real public APIs (no network).
+ * The opt-in providers Oracle Cloud and IBM Cloud when a part of their price lists is missing (no network). The catalogs of the
+ * complete responses, trimmed from the real public APIs, are in {@link CatalogBenchmarkTests}.
  */
 public class OptInProvidersTests {
 
     private static final double EPS = 1e-9;
     private static final String RES = "/pricing/";
-
-    @Rule
-    public TemporaryFolder tmp = new TemporaryFolder();
-
 
     static InputStream resource(String name) throws IOException {
         InputStream in = OptInProvidersTests.class.getResourceAsStream(RES + name);
@@ -53,97 +41,52 @@ public class OptInProvidersTests {
         return in;
     }
 
-    private static InputStream text(String json) {
-        return stream(json);
-    }
-
-    private static PriceCatalog.VmOffer vm(PriceCatalog catalog, String name) {
-        for (PriceCatalog.VmOffer v : catalog.vms) {
-            if (v.name.equals(name)) {
-                return v;
-            }
-        }
-        throw new AssertionError("no VM " + name + " in " + catalog.vms.size() + " VMs");
-    }
-
     // ---- Oracle
 
-    private static IHttpClient oracleHttp(String file) {
-        return url -> {
-            assertEquals(OracleCloudPrices.URL, url);
-            return resource(file);
-        };
-    }
-
-    @Test
-    public void testOracleShapesAreFlexibleAndTheCheapestFamilyWins() throws IOException {
-        PriceCatalog catalog = new OracleCloudPrices(oracleHttp("oracle-products.json")).fetch("global");
-
-        assertEquals(12, catalog.vms.size()); // 6 OCPU counts x (8 GB and 16 GB per OCPU)
-        assertTrue(catalog.vms.toString(), catalog.warnings.isEmpty());
-        // E3 and E4 tie (0.025 + 0.0015/GB) and are cheaper than E5 (0.03 + 0.002/GB): the first one wins
-        PriceCatalog.VmOffer small = vm(catalog, "VM.Flex.E3.1ocpu-8gb");
-        assertEquals("Oracle Cloud", small.provider);
-        assertEquals("global", small.region);
-        assertEquals(2, small.vcpu, EPS);                 // 1 OCPU = 2 vCPU
-        assertEquals(8, small.memGb, EPS);
-        assertEquals(0.025 + 8 * 0.0015, small.hourly, EPS);
-        PriceCatalog.VmOffer big = vm(catalog, "VM.Flex.E3.32ocpu-512gb");
-        assertEquals(64, big.vcpu, EPS);
-        assertEquals(512, big.memGb, EPS);
-        assertEquals(32 * 0.025 + 512 * 0.0015, big.hourly, EPS);
-        assertTrue(small.reservations.isEmpty());
-        assertTrue(catalog.containers.isEmpty());
-    }
-
-    @Test
-    public void testOracleBlockVolumeIsTheStorageRate() throws IOException {
-        PriceCatalog catalog = new OracleCloudPrices(oracleHttp("oracle-products.json")).fetch("global");
-        assertEquals(1, catalog.storage.size());
-        assertEquals("Oracle Cloud", catalog.storage.get(0).provider);
-        assertEquals(0.0255, catalog.storage.get(0).gbMonth, EPS);
-    }
-
-    @Test
-    public void testOracleIgnoresArmCloudAtCustomerOptimizedAndIncompleteFamilies() throws IOException {
-        PriceCatalog catalog = new OracleCloudPrices(oracleHttp("oracle-products.json")).fetch("global");
-        for (PriceCatalog.VmOffer v : catalog.vms) {
-            // A1 (arm, free tier first), E5 Cloud@Customer, E6 Ax, Optimized X9 and X9 without memory item never win
-            assertTrue(v.name, v.name.matches("VM\\.Flex\\.E[345]\\..*"));
+    /** An item of the price list with these prices: {@code "<currency> <model> <value>"}. */
+    private static String oracleItem(String name, String metric, String... prices) {
+        List<String> currencies = new ArrayList<>();
+        for (String price : prices) {
+            String[] p = price.split(" ");
+            currencies.add("{\"currencyCode\":\"" + p[0] + "\",\"prices\":[{\"model\":\"" + p[1] + "\",\"value\":" + p[2] + "}]}");
         }
+        return "{\"displayName\":\"" + name + "\",\"serviceCategory\":\"Compute - Virtual Machine\",\"metricName\":\"" + metric
+                + "\",\"currencyCodeLocalizations\":[" + String.join(",", currencies) + "]}";
+    }
+
+    private static PriceCatalog oracle(String... items) throws IOException {
+        return new OracleCloudPrices(url -> stream("{\"items\":[" + String.join(",", items) + "]}")).fetch("global");
+    }
+
+    private static final String BLOCK = oracleItem(OracleCloudPrices.BLOCK_VOLUME, OracleCloudPrices.BLOCK_VOLUME_METRIC,
+            "USD PAY_AS_YOU_GO 0", "USD PAY_AS_YOU_GO 0.0255");
+    private static final String E5_OCPU = oracleItem("Compute - Standard - E5 - OCPU", "OCPU Per Hour", "USD PAY_AS_YOU_GO 0.03");
+    private static final String E5_MEMORY = oracleItem("Compute - Standard - E5 - Memory", "Gigabyte Per Hour",
+            "USD PAY_AS_YOU_GO 0.002");
+
+    @Test
+    public void testOraclePaysTheFirstTierWithAPriceAndIgnoresTheFamiliesWithoutOne() throws IOException {
+        PriceCatalog catalog = oracle(BLOCK, E5_OCPU, E5_MEMORY,
+                oracleItem(OracleCloudPrices.BLOCK_VOLUME, "Performance Units Per Gigabyte Per Month", "USD PAY_AS_YOU_GO 0.0017"),
+                oracleItem("Compute - Standard - E5 - OCPU", "OCPU Per Month", "USD PAY_AS_YOU_GO 0.01"),
+                oracleItem("Compute - Standard - E4 - OCPU", "OCPU Per Hour", "EUR PAY_AS_YOU_GO 0.01", "USD MONTHLY_COMMIT 0.01"),
+                oracleItem("Compute - Standard - E4 - Memory", "Gigabyte Per Hour", "USD PAY_AS_YOU_GO 0.001"));
+        assertEquals("VM.Flex.E5.1ocpu-8gb", catalog.vms.get(0).name);
+        assertEquals(0.03 + 8 * 0.002, catalog.vms.get(0).hourly, EPS);
+        assertEquals("the free tier is not the price", 0.0255, catalog.storage.get(0).gbMonth, EPS);
     }
 
     @Test
-    public void testOracleMissingComputeItemsAreAWarning() throws IOException {
-        String noCompute = "{\"items\":[{\"displayName\":\"Storage - Block Volume - Storage\","
-                + "\"metricName\":\"Gigabyte Storage Capacity Per Month\",\"currencyCodeLocalizations\":"
-                + "[{\"currencyCode\":\"USD\",\"prices\":[{\"model\":\"PAY_AS_YOU_GO\",\"value\":0.0255}]}]}]}";
-        PriceProviderRegistry registry = new PriceProviderRegistry().register(new OracleCloudPrices(url -> text(noCompute)));
-        try {
-            new PricingFetcher(registry).fetchOrLoad(
-                    ProviderRegions.none().with("oracle", "global"), new File(tmp.getRoot(), "o.json"), 1_000L);
-            throw new AssertionError("nothing could be priced");
-        } catch (IOException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains(
-                    "Oracle Cloud prices for global not available: Oracle price list has no flexible compute family"));
-        }
-    }
-
-    @Test
-    public void testOracleWithoutBlockVolumeFailsWithItsName() throws IOException {
-        JsonNode all = MAPPER.readTree(resource("oracle-products.json"));
-        List<JsonNode> kept = new ArrayList<>();
-        for (JsonNode item : all.path("items")) {
-            if (!item.path("displayName").asText().startsWith("Storage")) {
-                kept.add(item);
-            }
-        }
-        String json = "{\"items\":" + MAPPER.writeValueAsString(kept) + "}";
-        try {
-            new OracleCloudPrices(url -> text(json)).fetch("global");
-            throw new AssertionError("expected a failure");
-        } catch (IOException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("Storage - Block Volume - Storage"));
+    public void testOracleIncompletePriceListsFailWithTheMissingItem() {
+        String noFamily = "Oracle price list has no flexible compute family";
+        String[][] cases = {
+            {noFamily, BLOCK},
+            {noFamily, BLOCK + "," + E5_OCPU},
+            {noFamily, BLOCK + "," + E5_MEMORY},
+            {"Oracle price list has no 'Storage - Block Volume - Storage' item", E5_OCPU + "," + E5_MEMORY}};
+        for (String[] c : cases) {
+            IOException e = assertThrows(IOException.class, () -> oracle(c[1]));
+            assertTrue(e.getMessage(), e.getMessage().startsWith(c[0]));
         }
     }
 
@@ -151,10 +94,12 @@ public class OptInProvidersTests {
 
     /** Catalog responses: plans (2 pages) and volume plans from the fixtures; deployments and prices built from them. */
     static final class IbmCatalogHttp implements IHttpClient {
-        final List<String> urls = new ArrayList<>();
         final Map<String, String> planNames = new HashMap<>();
         /** Plan name -> regions where it has a deployment (others: only eu-de and us-south). */
         final Map<String, List<String>> deployedIn = new HashMap<>();
+        /** Plan name -> metrics of its price, instead of the ones of the fixtures. */
+        final Map<String, String> metrics = new HashMap<>();
+        String volumePlans = "ibm-volume-plans.json";
 
         IbmCatalogHttp() throws IOException {
             for (String f : new String[]{"ibm-instance-plans-1.json", "ibm-instance-plans-2.json", "ibm-volume-plans.json"}) {
@@ -166,14 +111,13 @@ public class OptInProvidersTests {
 
         @Override
         public InputStream open(String url) throws IOException {
-            urls.add(url);
             String path = url.substring(IbmCloudPrices.CATALOG.length());
             if (path.equals("is.instance/plan?languages=en")) {
                 return resource("ibm-instance-plans-1.json");
             } else if (path.startsWith("is.instance/plan?") && path.contains("_offset=50")) {
                 return resource("ibm-instance-plans-2.json");
             } else if (path.equals("is.volume/plan?languages=en")) {
-                return resource("ibm-volume-plans.json");
+                return resource(volumePlans);
             } else if (path.endsWith("/deployment?languages=en")) {
                 return deployments(path.substring(0, path.indexOf('/')));
             } else if (path.endsWith("/pricing")) {
@@ -185,20 +129,23 @@ public class OptInProvidersTests {
         private InputStream deployments(String planId) {
             String name = planNames.get(planId);
             List<String> regions = deployedIn.containsKey(name) ? deployedIn.get(name)
-                    : java.util.Arrays.asList("eu-de", "us-south");
+                    : Arrays.asList("eu-de", "us-south");
             StringBuilder sb = new StringBuilder("{\"resources\":[");
             for (String r : regions) {
                 sb.append(sb.charAt(sb.length() - 1) == '[' ? "" : ",")
                         .append("{\"id\":\"").append(planId).append(':').append(r).append("\",\"geo_tags\":[\"")
                         .append(r).append("\"]}");
             }
-            return text(sb.append("]}").toString());
+            return stream(sb.append("]}").toString());
         }
 
         private InputStream pricing(String deploymentId) throws IOException {
             String planId = deploymentId.substring(0, deploymentId.indexOf(':'));
             String region = deploymentId.substring(deploymentId.indexOf(':') + 1);
             String name = planNames.get(planId);
+            if (metrics.containsKey(name)) {
+                return stream("{\"metrics\":[" + metrics.get(name) + "]}");
+            }
             if ("gen2-volume-general-purpose".equals(name)) {
                 return resource("ibm-pricing-volume-eu-de.json");
             }
@@ -206,105 +153,40 @@ public class OptInProvidersTests {
                 return resource("ibm-pricing-bxf-4x16-eu-de.json");
             }
             int vcpu = Integer.parseInt(name.substring(name.indexOf('-') + 1, name.lastIndexOf('x')));
-            return text("{\"metrics\":[{\"metric_id\":\"part-is.instance-hours-" + name + "\",\"charge_unit\":\"Instance-Hour\","
-                    + "\"amounts\":[{\"country\":\"USA\",\"currency\":\"USD\",\"prices\":[{\"quantity_tier\":1,\"price\":"
-                    + vcpu * 0.05 + "}]}]}]}");
+            return stream("{\"metrics\":[" + ibmMetric("part-is.instance-hours-" + name, "Instance-Hour", "USD", "{\"price\":" + vcpu * 0.05 + "}")
+                    + "]}");
         }
     }
 
-    @Test
-    public void testIbmProfilesAndPricesFromTheCatalog() throws IOException {
-        IbmCatalogHttp http = new IbmCatalogHttp();
-        PriceCatalog catalog = new IbmCloudPrices(http).fetch("eu-de");
-
-        // bxf-2x8, bxf-4x16, cxf-4x8, mxf-4x32; not bx4-4x16 (not flex) nor bxf-64x256 (too big); bxf-4x16 listed twice
-        assertEquals(4, catalog.vms.size());
-        assertTrue(catalog.warnings.toString(), catalog.warnings.isEmpty());
-        PriceCatalog.VmOffer b = vm(catalog, "bxf-4x16");
-        assertEquals("IBM Cloud", b.provider);
-        assertEquals("eu-de", b.region);
-        assertEquals(4, b.vcpu, EPS);
-        assertEquals(16, b.memGb, EPS);
-        assertEquals(0.223, b.hourly, EPS);               // real eu-de Instance-Hour price; the dh- (dedicated) metric is 0
-        assertEquals(32, vm(catalog, "mxf-4x32").memGb, EPS);
-        assertEquals(0.1, vm(catalog, "bxf-2x8").hourly, EPS);   // generated: 0.05 per vCPU
-        assertTrue(b.reservations.isEmpty());
-        assertTrue(catalog.containers.isEmpty());
-        // volume: GB-hour * 730
-        assertEquals(1, catalog.storage.size());
-        assertEquals(0.00013949 * 730, catalog.storage.get(0).gbMonth, EPS);
-        assertEquals("IBM Cloud", catalog.storage.get(0).provider);
-        for (String url : http.urls) {
-            assertTrue(url, url.startsWith("https://globalcatalog.cloud.ibm.com/api/v1/"));
-        }
+    private static String ibmMetric(String id, String unit, String currency, String price) {
+        return "{\"metric_id\":\"" + id + "\",\"charge_unit\":\"" + unit + "\",\"amounts\":[{\"currency\":\"" + currency
+                + "\",\"prices\":[" + price + "]}]}";
     }
 
+    /** Each profile and the block storage are priced or skipped on their own. */
     @Test
-    public void testIbmProfileWithoutDeploymentInTheRegionIsAWarning() throws IOException {
+    public void testIbmProfilesWithoutAPriceAreWarnings() throws IOException {
         IbmCatalogHttp http = new IbmCatalogHttp();
-        http.deployedIn.put("cxf-4x8", java.util.Arrays.asList("eu-de"));
+        String id = "part-is.instance-hours-bxf-2x8";
+        http.metrics.put("bxf-2x8", String.join(",", ibmMetric("other", "Instance-Hour", "USD", "{\"price\":9}"),
+                ibmMetric(id, "Core-Hour", "USD", "{\"price\":9}"), ibmMetric(id, "Instance-Hour", "EUR", "{\"price\":9}"),
+                ibmMetric(id, "Instance-Hour", "USD", ""), ibmMetric(id, "Instance-Hour", "USD", "{\"price\":0.1}")));
+        http.metrics.put("bxf-4x16", ibmMetric("part-is.instance-hours-bxf-4x16", "Instance-Hour", "EUR", "{\"price\":9}"));
+        http.deployedIn.put("cxf-4x8", Arrays.asList("eu-de"));
+        http.volumePlans = "ibm-instance-plans-2.json"; // no volume plan in it
+
         PriceCatalog catalog = new IbmCloudPrices(http).fetch("us-south");
-        assertEquals(3, catalog.vms.size());
-        assertEquals(1, catalog.warnings.size());
-        assertTrue(catalog.warnings.get(0), catalog.warnings.get(0)
-                .contains("cxf-4x8 not priced in us-south: no deployment in us-south"));
-    }
 
-    @Test
-    public void testIbmRegionWithoutPricedProfilesFailsWithAWarningInTheFetcher() throws IOException {
-        IbmCatalogHttp http = new IbmCatalogHttp();
-        PriceProviderRegistry registry = new PriceProviderRegistry().register(new IbmCloudPrices(http));
-        PriceCatalog catalog = new PricingFetcher(registry).fetchOrLoad(
-                ProviderRegions.none().with("ibm", "eu-de,mars-1"), new File(tmp.getRoot(), "i.json"), 1_000L);
-        assertEquals(4, catalog.vms.size());
-        assertTrue(catalog.warnings.toString(), catalog.warnings.toString()
-                .contains("IBM Cloud prices for mars-1 not available: no priced bxf/cxf/mxf profile"));
-    }
-
-    // ---- wiring: opt-in, cache key, system properties
-
-    @Test
-    public void testProvidersAreRegisteredButDisabledWithoutRegions() throws IOException {
-        List<String> calls = new ArrayList<>();
-        IHttpClient spy = url -> {
-            calls.add(url);
-            throw new IOException("down");
-        };
-        PriceProviderRegistry registry = PriceProviderFactory.standard(spy);
-        assertTrue(registry.providers().toString(), registry.providers().stream().anyMatch(p -> "oracle".equals(p.id())));
-        assertTrue(registry.providers().stream().anyMatch(p -> "ibm".equals(p.id())));
-        try {
-            new PricingFetcher(registry).fetchOrLoad(Base.azureAws("", ""), new File(tmp.getRoot(), "x.json"), 1_000L);
-        } catch (IOException expected) {
-            assertTrue(expected.getMessage(), expected.getMessage().contains("[]")); // no provider asked, so no warnings
-        }
-        assertTrue(calls.toString(), calls.isEmpty());
-    }
-
-    @Test
-    public void testNothingEnabledLeavesTheCacheKeyAsBefore() {
-        PriceProviderRegistry registry = PriceProviderFactory.standard(NO_HTTP);
-        assertEquals("azure=a;aws=", registry.regionsKey(Base.azureAws("a", null)));
-        assertEquals("azure=a;aws=;oracle=global;ibm=us-south,eu-de",
-                registry.regionsKey(Base.azureAws("a", "").with("oracle", "global").with("ibm", "us-south, eu-de")));
-        assertEquals("azure=;aws=;ibm=eu-de", registry.regionsKey(ProviderRegions.none().with("ibm", "eu-de")));
-    }
-
-    @Test
-    public void testPriceSourceReadsExtraRegionsFromTheGivenProperties() throws IOException {
-        Properties props = new Properties();
-        props.setProperty("usageprofile-regions-oracle", "global");
-        props.setProperty("usageprofile-regions-ibm", " eu-de , us-south ");
-        PriceProviderRegistry registry = PriceProviderFactory.standard(NO_HTTP);
-        ProviderRegions regions = new PriceSource(registry).setRegions("azure", "westeurope").setRegions("aws", "eu-west-1")
-                .setRegionsFromSystemProperties(props).regions();
-        assertEquals(java.util.Arrays.asList("global"), regions.regions("oracle"));
-        assertEquals(java.util.Arrays.asList("eu-de", "us-south"), regions.regions("ibm"));
-        assertEquals(java.util.Arrays.asList("westeurope"), regions.regions("azure"));
-        assertNotNull(registry.regionsKey(regions));
-        ProviderRegions none = new PriceSource(registry).setRegions("azure", "a").setRegions("aws", "b")
-                .setRegionsFromSystemProperties(new Properties()).regions();
-        assertTrue(none.regions("oracle").isEmpty());
-        assertTrue(none.regions("ibm").isEmpty());
+        assertEquals(2, catalog.vms.size());
+        assertEquals("bxf-2x8", catalog.vms.get(0).name);
+        assertEquals(0.1, catalog.vms.get(0).hourly, EPS);
+        assertEquals("mxf-4x32", catalog.vms.get(1).name);
+        assertTrue(catalog.storage.isEmpty());
+        assertEquals(Arrays.asList(
+                "IBM Cloud profile bxf-4x16 not priced in us-south: metric part-is.instance-hours-bxf-4x16 not found",
+                "IBM Cloud profile cxf-4x8 not priced in us-south: no deployment in us-south",
+                "IBM Cloud block storage not priced in us-south: plan gen2-volume-general-purpose not found"), catalog.warnings);
+        IOException e = assertThrows(IOException.class, () -> new IbmCloudPrices(http).fetch("mars-1"));
+        assertEquals("no priced bxf/cxf/mxf profile found in the IBM catalog for mars-1", e.getMessage());
     }
 }

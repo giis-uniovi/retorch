@@ -7,34 +7,25 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {JS_DIR, load} from './helpers/load.mjs';
-
 import {LANGS, RESOURCES, texts} from './helpers/texts.mjs';
 
 const placeholders = (s) => (String(s).match(/\{[A-Za-z]+\}/g) || []).sort().join(',');
 
-test('every language has exactly the keys of English, with a text and the same placeholders', () => {
-  const english = Object.keys(texts.en);
-  assert.ok(english.length > 100);
+test('the languages are the ones of the page and all have the keys of English, with a text and the same placeholders', () => {
+  const {I18n} = load(['i18n.js'], ['I18n']);
+  assert.deepEqual([...I18n.LANGS], LANGS);
+  assert.deepEqual([...LANGS].sort(), fs.readdirSync(path.join(RESOURCES, 'i18n')).map((f) => f.replace('.json', '')).sort());
   for (const lang of LANGS) {
-    const keys = Object.keys(texts[lang]);
-    assert.deepEqual(english.filter((k) => !keys.includes(k)), [], lang + ' lacks keys');
-    assert.deepEqual(keys.filter((k) => !english.includes(k)), [], lang + ' has keys that English does not have');
-    for (const key of english) {
-      assert.ok(String(texts[lang][key]).trim() !== '', lang + ' has an empty text for ' + key);
-      assert.equal(placeholders(texts[lang][key]), placeholders(texts.en[key]), lang + ' changes the placeholders of ' + key);
+    assert.deepEqual(Object.keys(texts[lang]).sort(), Object.keys(texts.en).sort(), lang);
+    for (const [key, text] of Object.entries(texts[lang])) {
+      assert.notEqual(String(text).trim(), '', lang + ' has an empty text for ' + key);
+      assert.equal(placeholders(text), placeholders(texts.en[key]), lang + ' changes the placeholders of ' + key);
     }
   }
 });
 
-test('the language files are the ones I18n lists', () => {
-  const {I18n} = load(['i18n.js'], ['I18n']);
-  assert.deepEqual([...I18n.LANGS].sort(), fs.readdirSync(path.join(RESOURCES, 'i18n')).map((f) => f.replace('.json', '')).sort());
-});
-
 test('every key the scripts and the page use literally exists in English', () => {
-  const sources = [path.join(RESOURCES, 'usageprofile.html')];
-  const walk = (dir) => fs.readdirSync(dir, {withFileTypes: true}).forEach((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : sources.push(path.join(dir, e.name))));
-  walk(JS_DIR);
+  const sources = [path.join(RESOURCES, 'usageprofile.html'), ...fs.readdirSync(JS_DIR, {recursive: true}).filter((f) => f.endsWith('.js')).map((f) => path.join(JS_DIR, f))];
   const used = new Set();
   for (const file of sources) {
     const code = fs.readFileSync(file, 'utf8');
@@ -46,24 +37,14 @@ test('every key the scripts and the page use literally exists in English', () =>
   assert.deepEqual([...used].filter((k) => !(k in texts.en)), []);
 });
 
-test('t() uses the current language, then English, then the key, and replaces {params}', () => {
+test('a text is taken from the current language, then from English, and then it is the key', () => {
   const {I18n} = load(['i18n.js'], ['I18n']);
-  I18n.load({en: {a: 'A {x}', b: 'B'}, es: {a: 'AA {x}'}});
+  assert.equal(I18n.t('a', {x: 1}), 'a');
+  I18n.load({en: {a: 'A {x}', b: 'B'}, es: {a: 'AA {x}{x}'}});
   I18n.set('es', false);
-  assert.equal(I18n.t('a', {x: 1}), 'AA 1');
-  assert.equal(I18n.t('b'), 'B');
-  assert.equal(I18n.t('missing.key'), 'missing.key');
+  assert.deepEqual([I18n.t('a', {x: 1}), I18n.t('b'), I18n.t('missing.key')], ['AA 11', 'B', 'missing.key']);
   I18n.set('xx', false);
   assert.equal(I18n.lang(), 'en');
-});
-
-test('with the real texts every language translates the title and the phases', () => {
-  const {I18n} = load(['i18n.js'], ['I18n']);
-  I18n.load(texts);
-  for (const lang of LANGS) {
-    I18n.set(lang, false);
-    assert.equal(I18n.t('app.title'), 'RETORCH Resource Usage Profile');
-    assert.notEqual(I18n.t('phase.tjob-testexec'), 'phase.tjob-testexec');
-    assert.notEqual(I18n.t('kind.VM'), 'kind.VM');
-  }
+  const detected = (language) => load(['i18n.js'], ['I18n'], {globals: {navigator: {language}}}).I18n.detect();
+  assert.deepEqual(['ES-mx', 'fr', 'it-IT', undefined].map(detected), ['es', 'fr', 'en', 'en']);
 });

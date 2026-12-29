@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -17,51 +18,33 @@ import static org.junit.Assert.assertTrue;
  */
 public class TemplateEngineTests {
 
-    private Map<String, String> values(String... keyValues) {
-        Map<String, String> map = new HashMap<>();
+    private static void assertRender(String message, String expected, String template, String... keyValues) {
+        Map<String, String> values = new HashMap<>();
         for (int i = 0; i < keyValues.length; i += 2) {
-            map.put(keyValues[i], keyValues[i + 1]);
+            values.put(keyValues[i], keyValues[i + 1]);
         }
-        return map;
+        assertEquals(message, expected, TemplateEngine.render(template, values));
     }
 
     @Test
-    public void testInlineReplacementOfEveryOccurrence() {
-        assertEquals("a-1-b-1", TemplateEngine.render("a-${X}-b-${X}", values("${X}", "1")));
+    public void testTokensInsideALine() {
+        assertRender("every occurrence is replaced", "a-1-b-1", "a-${X}-b-${X}", "${X}", "1");
+        assertRender("unknown tokens are kept", "echo ${BUILD_NUMBER} 1", "echo ${BUILD_NUMBER} ${X}", "${X}", "1");
+        assertRender("the values are not scanned again", "${Y} ${X}", "${X} ${Y}", "${X}", "${Y}", "${Y}", "${X}");
+        assertRender("a value with its own token", "a ${X} b", "${X}", "${X}", "a ${X} b");
+        assertRender("a token nested in a shell default", "R=\"${A:-x}\"", "R=\"${A:-${B}}\"", "${B}", "x");
     }
 
     @Test
-    public void testIndentedTokenIndentsEveryLineOfTheValue() {
-        assertEquals("  begin\n    one\n    two\n\n    three\n  end",
-                TemplateEngine.render("  begin\n    ${BLOCK}\n  end", values("${BLOCK}", "one\ntwo\n\nthree")));
-    }
-
-    @Test
-    public void testTokenAtColumnZeroIsInsertedVerbatim() {
-        assertEquals("x\n  keeps\n    its indentation\ny",
-                TemplateEngine.render("x\n${BLOCK}\ny", values("${BLOCK}", "  keeps\n    its indentation")));
-    }
-
-    @Test
-    public void testEmptyOptionalLinesDisappearButOtherEmptyLinesStay() {
-        assertEquals("a\n\nb", TemplateEngine.render("a\n  ${PROFILING_X}\n\n${OPTIONAL_Y}\nb",
-                values("${PROFILING_X}", "", "${OPTIONAL_Y}", "")));
-        assertEquals("a\n\nb", TemplateEngine.render("a\n${CUSTOM}\nb", values("${CUSTOM}", "")));
-    }
-
-    @Test
-    public void testUnknownTokensAreKept() {
-        assertEquals("echo ${BUILD_NUMBER} 1", TemplateEngine.render("echo ${BUILD_NUMBER} ${X}", values("${X}", "1")));
-    }
-
-    @Test
-    public void testInsertedValuesAreNotScannedAgain() {
-        assertEquals("${Y} ${X}", TemplateEngine.render("${X} ${Y}", values("${X}", "${Y}", "${Y}", "${X}")));
-    }
-
-    @Test
-    public void testValueWithItsOwnTokenIsInsertedLiterally() {
-        assertEquals("a ${X} b", TemplateEngine.render("${X}", values("${X}", "a ${X} b")));
+    public void testTokensAloneInTheirLine() {
+        assertRender("every line of the value is indented", "  begin\n    one\n    two\n\n    three\n  end",
+                "  begin\n    ${BLOCK}\n  end", "${BLOCK}", "one\ntwo\n\nthree");
+        assertRender("also when its first line is empty", "\n    one", "    ${BLOCK}", "${BLOCK}", "\none");
+        assertRender("without indentation it is verbatim", "x\n  keeps\n    its indentation\ny",
+                "x\n${BLOCK}\ny", "${BLOCK}", "  keeps\n    its indentation");
+        assertRender("only the empty optional lines disappear", "a\n\nb",
+                "a\n  ${PROFILING_X}\n\n${OPTIONAL_Y}\nb", "${PROFILING_X}", "", "${OPTIONAL_Y}", "");
+        assertRender("other empty lines stay", "a\n\nb", "a\n${CUSTOM}\nb", "${CUSTOM}", "");
     }
 
     @Test
@@ -71,10 +54,6 @@ public class TemplateEngineTests {
         String text = TemplateEngine.withoutHeader(loaded);
         assertTrue(text, text.startsWith("pipeline {\n  agent {label '${AGENT_LABEL}'}"));
         assertTrue(text, text.endsWith("} // EndPipeline"));
-    }
-
-    @Test
-    public void testTokenNestedInAShellDefaultIsReplaced() {
-        assertEquals("R=\"${A:-x}\"", TemplateEngine.render("R=\"${A:-${B}}\"", values("${B}", "x")));
+        assertThrows(IllegalStateException.class, () -> TemplateEngine.load("generictemplates/missing.tmpl"));
     }
 }

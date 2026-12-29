@@ -1,0 +1,90 @@
+{
+ "panel": [
+  "== graph.panel ==",
+  "login",
+  "[graph.close]",
+  "graph.stage n=1",
+  "graph.resources",
+  "mysql web",
+  "graph.tests (2)",
+  "== graph.tests (2) ==",
+  "Login#ok",
+  "Login#ko",
+  "graph.cChart",
+  "== graph.mLabel ==",
+  "[x]graph.sDisk[ ]graph.sMem[ ]graph.sCpu",
+  "== graph.cChart. desc.containers gb=4.10 GB name=web n=2 ==",
+  "graph.measures",
+  "graph.start: 1.0 unit.min",
+  "graph.setup: 2.0 unit.min",
+  "graph.exec: 20.0 unit.min",
+  "graph.teardown: 30 unit.s",
+  "graph.duration: 22.5 unit.min",
+  "graph.peakCpu: 3.00 vCPU",
+  "graph.peakMem: 5.00 GB",
+  "graph.containers",
+  "graph.cPeaks cpu=3.00 vCPU mem=8.00 GB tcpu=3.00 vCPU tmem=5.00 GB",
+  "graph.cStorageTotal gb=7.15 GB",
+  "== graph.containers ==",
+  "dbgraph.sCpu 1.00 vCPU · graph.sMem 4.00 GB · graph.sDisk 3.05 GB",
+  "graph.cImage: mysql:8",
+  "graph.cCpuPeak: 1.00 vCPU",
+  "graph.cCpuAvg: 0.05 vCPU",
+  "graph.cMemPeak: 4.00 GB",
+  "graph.cMemAvg: 3.00 GB",
+  "graph.layer: 0.050 GB",
+  "graph.imageSize: 2.00 GB",
+  "graph.volumes: 1.00 GB",
+  "graph.cStorage: 3.05 GB",
+  "webgraph.sCpu 2.00 vCPU · graph.sMem 4.00 GB · graph.sDisk 4.10 GB",
+  "graph.cCpuPeak: 2.00 vCPU",
+  "graph.cCpuAvg: 1.50 vCPU",
+  "graph.cMemPeak: 4.00 GB",
+  "graph.cMemAvg: 0.50 GB",
+  "graph.layer: 0.10 GB",
+  "graph.imageSize: 4.00 GB",
+  "graph.volumes: 0.00 GB",
+  "graph.cStorage: 4.10 GB",
+  "<Azure><vm>graph.cost alt=Azure · D2 [west]",
+  "graph.cost alt=Azure · D2 [west]",
+  "(--phase-tjob-setup)phase.tjob-setup | $0.125",
+  "(--phase-tjob-testexec)phase.tjob-testexec | $0.375",
+  "graph.total | $0.500"
+ ],
+ "chart": {
+  "label": "graph.cChart. desc.containers gb=4.10 GB name=web n=2", "height": "188.8px",
+  "option": {
+   "backgroundColor": "transparent", "textStyle": {"color":"--muted","fontSize":14}, "animation": false,
+   "tooltip": {
+    "backgroundColor": "--card", "borderColor": "--line", "confine": true, "textStyle": {"color":"--fg","fontSize":15}, "trigger": "axis",
+    "axisPointer": {"type":"shadow"}
+   },
+   "aria": {"enabled":true,"label":{"enabled":false},"decal":{"show":true}},
+   "legend": {"textStyle":{"color":"--muted","fontSize":14},"type":"scroll","itemWidth":22.4,"itemHeight":14.4,"itemGap":12,"pageIconColor":"--muted","top":0},
+   "grid": {"left":10,"right":20,"top":38.4,"bottom":35.2,"containLabel":true},
+   "xAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}}, "axisLabel": {"color":"--muted","fontSize":14,"hideOverlap":true},
+    "splitLine": {"lineStyle":{"color":"--line"}}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "value", "name": "GB",
+    "nameLocation": "middle", "nameGap": 28.8
+   },
+   "yAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}},
+    "axisLabel": {"color":"--muted","fontSize":14,"width":352,"overflow":"truncate","hideOverlap":false}, "splitLine": {"show":false},
+    "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "category", "data": ["db","web"], "inverse": true
+   },
+   "series": [
+    {"name":"graph.layer","type":"bar","stack":"cost","color":"--cycle-0","itemStyle":{"decal":{"symbol":"none"}},"data":[0.05,0.1]},
+    {
+     "name": "graph.imageSize", "type": "bar", "stack": "cost", "color": "--cycle-3",
+     "itemStyle": {"decal":{"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+     "data": [2,4]
+    },
+    {
+     "name": "graph.volumes", "type": "bar", "stack": "cost", "color": "--cycle-2",
+     "itemStyle": {"decal":{"symbol":"circle","symbolSize":1,"dashArrayX":[[8,8],[0,8,8,0]],"dashArrayY":[6,0],"color":"rgba(0,0,0,0.38)"}},
+     "data": [1,0]
+    }
+   ]
+  }
+ }
+}

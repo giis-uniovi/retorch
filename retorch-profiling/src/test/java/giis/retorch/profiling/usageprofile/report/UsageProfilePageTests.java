@@ -92,16 +92,29 @@ public class UsageProfilePageTests {
 
     @Test
     public void testFixturePageForTheBrowserSmokeTestIsWritten() throws IOException {
-        Path page = writeFixturePage(Paths.get(SMOKE_PAGE));
-        String html = html(page);
+        String html = html(writeFixturePage(Paths.get(SMOKE_PAGE)));
         assertTrue(html.contains("\"plan\":\"FixturePlan\""));
         assertTrue(html.contains("BROWSER_SERVICE"));
         assertTrue(html.contains("\"reservations\":[{"));
         assertFalse(html.contains("\"graph\":null"));
         assertEquals(1, html.split("<\\/script>\\s*</body>", -1).length - 1);
-        assertTrue(iconsOf(html).has("app"));
+        assertEquals(set("providers", "kinds", "app"), names(iconsOf(html)));
+
         String plain = html(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null));
-        assertFalse(iconsOf(plain).has("app"));
+        JsonNode icons = iconsOf(plain);
+        assertEquals(set("providers", "kinds"), names(icons));
+        // only the icons of the alternatives of the report, BROWSER_SERVICE has none
+        assertEquals(set("AWS", "AWS Device Farm", "Azure"), names(icons.get("providers")));
+        assertEquals(set("VM", "CONTAINER"), names(icons.get("kinds")));
+        for (JsonNode svg : icons.findValues("VM")) {
+            assertTrue(svg.asText().startsWith("<svg"));
+        }
+
+        JsonNode translations = MAPPER.readTree(scriptBlock(html, "i18n").replace("<\\/", "</"));
+        assertEquals(new HashSet<>(PageResources.LANGUAGES), names(translations));
+        for (String language : PageResources.LANGUAGES) {
+            assertEquals(translations(language), translations.get(language));
+        }
     }
 
     // ---- translations: one JSON per language, the same keys as English ----
@@ -138,30 +151,15 @@ public class UsageProfilePageTests {
 
     @Test
     public void testEveryLanguageHasExactlyTheKeysOfEnglish() throws IOException {
-        JsonNode english = translations("en");
-        assertTrue(english.size() > 100);
-        for (String language : PageResources.LANGUAGES) {
-            assertSameKeysAsEnglish(language, english, translations(language));
-        }
-    }
-
-    @Test
-    public void testTheLanguageFilesAreTheListedLanguages() {
         Set<String> files = new TreeSet<>();
         for (String name : new java.io.File(I18N_DIR).list()) {
             files.add(name.replace(".json", ""));
         }
-        assertEquals(new TreeSet<>(PageResources.LANGUAGES), files);
-    }
-
-    @Test
-    public void testThePageCarriesTheTranslationsOfEveryLanguageUnderOnePlaceholder() throws IOException {
-        String html = html(writeFixturePage(Paths.get(SMOKE_PAGE)));
-        assertFalse(html.contains("/*I18N*/"));
-        JsonNode inlined = MAPPER.readTree(scriptBlock(html, "i18n").replace("<\\/", "</"));
-        assertEquals(new TreeSet<>(PageResources.LANGUAGES), names(inlined));
+        assertEquals("the files are the listed languages", new TreeSet<>(PageResources.LANGUAGES), files);
+        JsonNode english = translations("en");
+        assertTrue(english.size() > 100);
         for (String language : PageResources.LANGUAGES) {
-            assertEquals(translations(language), inlined.get(language));
+            assertSameKeysAsEnglish(language, english, translations(language));
         }
     }
 
@@ -171,32 +169,6 @@ public class UsageProfilePageTests {
 
     private static JsonNode iconsOf(String html) throws IOException {
         return MAPPER.readTree(scriptBlock(html, "icons").replace("<\\/", "</"));
-    }
-
-    @Test
-    public void testThePageCarriesTheIconsOfTheProvidersAndKindsOfItsAlternativesOnly() throws IOException {
-        String html = html(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null));
-        assertFalse(html.contains("/*ICONS*/"));
-        JsonNode icons = iconsOf(html);
-        assertEquals(new TreeSet<>(Arrays.asList("providers", "kinds")), names(icons));
-        Set<String> providers = new TreeSet<>();
-        Set<String> kinds = new TreeSet<>();
-        for (JsonNode alternative : MAPPER.readTree(scriptBlock(html, "data")).get("alternatives")) {
-            providers.add(alternative.get("provider").asText());
-            kinds.add(alternative.get("kind").asText());
-        }
-        assertEquals(new TreeSet<>(Arrays.asList("AWS", "AWS Device Farm", "Azure")), providers);
-        assertEquals(providers, names(icons.get("providers")));
-        assertEquals("BROWSER_SERVICE has no icon", new TreeSet<>(Arrays.asList("VM", "CONTAINER")), names(icons.get("kinds")));
-        assertTrue(kinds.contains("BROWSER_SERVICE"));
-        for (String group : new String[]{"providers", "kinds"}) {
-            for (JsonNode svg : icons.get(group)) {
-                assertTrue(svg.asText().startsWith("<svg"));
-                assertFalse(svg.asText().contains("<?xml"));
-                assertFalse(svg.asText().contains("<!DOCTYPE"));
-            }
-        }
-        assertFalse("GCP is not in the report", icons.get("providers").has("GCP"));
     }
 
     @Test
@@ -214,6 +186,8 @@ public class UsageProfilePageTests {
         assertFalse(kinds.containsKey("BROWSER_SERVICE"));
         assertWellFormedAndAllUsed("providers/", files);
         assertWellFormedAndAllUsed("kinds/", kinds);
+        assertEquals("the lines that are not <name>=<file> are ignored", "{A=a.svg, X=Y=z.svg}",
+                PageResources.iconFiles("inp/icons.txt").toString());
     }
 
     private static void assertWellFormedAndAllUsed(String dir, java.util.Map<String, String> mapping) throws Exception {
@@ -229,15 +203,6 @@ public class UsageProfilePageTests {
         for (String file : new java.io.File(RESOURCES + dir).list()) {
             assertTrue(dir + file + " is not used by icons.txt", file.equals("icons.txt") || used.contains(file));
         }
-    }
-
-    @Test
-    public void testOnlyTheRequestedNamesGetAnIconAndUnknownOnesNone() throws IOException {
-        JsonNode icons = MAPPER.readTree(PageResources.icons(new TreeSet<>(Arrays.asList("GCP", "Nobody")),
-                new TreeSet<>(Arrays.asList("CONTAINER", "BROWSER_SERVICE")), null));
-        assertEquals(new TreeSet<>(Arrays.asList("GCP")), names(icons.get("providers")));
-        assertEquals(new TreeSet<>(Arrays.asList("CONTAINER")), names(icons.get("kinds")));
-        assertEquals("{\"providers\":{},\"kinds\":{}}", PageResources.icons(new TreeSet<String>(), new TreeSet<String>(), null));
     }
 
     // ---- the list of scripts ----

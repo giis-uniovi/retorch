@@ -1,0 +1,206 @@
+{
+ "list": [
+  "== graph.list ==",
+  "[login · graph.stage n=1 · 22.5 unit.min*]",
+  "[search · graph.stage n=1 · 6.5 unit.min]",
+  "[checkout · graph.stage n=2 · 11.0 unit.min]",
+  "[report · graph.stage n=3 · –]"
+ ],
+ "chart": {
+  "label": "graph.title. desc.graph dur=36.0 unit.min n=4 stages=3", "height": "284px",
+  "option": {
+   "backgroundColor": "transparent", "textStyle": {"color":"--muted","fontSize":14}, "animation": false,
+   "tooltip": {"backgroundColor":"--card","borderColor":"--line","confine":true,"textStyle":{"color":"--fg","fontSize":15},"trigger":"item"},
+   "aria": {"enabled":true,"label":{"enabled":false},"decal":{"show":true}},
+   "legend": {
+    "textStyle": {"color":"--muted","fontSize":14}, "type": "scroll", "itemWidth": 22.4, "itemHeight": 14.4, "itemGap": 12,
+    "pageIconColor": "--muted", "top": 0, "selectedMode": false, "data": ["graph.setup","graph.exec","graph.teardown"]
+   },
+   "grid": {"left":208,"right":57.6,"top":38.4,"bottom":64},
+   "xAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}}, "axisLabel": {"color":"--muted","fontSize":14,"hideOverlap":true},
+    "splitLine": {"lineStyle":{"color":"--line"}}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "value", "min": 0, "max": 3600,
+    "name": "graph.time", "nameLocation": "middle", "nameGap": 28.8
+   },
+   "yAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}}, "axisLabel": {"color":"--muted","fontSize":14,"width":196,"overflow":"truncate"},
+    "splitLine": {"show":false}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "category", "inverse": true,
+    "data": ["login","search","checkout","report"]
+   },
+   "dataZoom": [
+    {
+     "type": "inside", "xAxisIndex": 0, "start": 0, "end": 100, "filterMode": "none", "zoomOnMouseWheel": "ctrl", "moveOnMouseWheel": false,
+     "preventDefaultMouseMove": false
+    },
+    {
+     "type": "slider", "xAxisIndex": 0, "start": 0, "end": 100, "height": 16, "bottom": 4, "filterMode": "none", "borderColor": "--line",
+     "textStyle": {"color":"--muted","fontSize":14}
+    }
+   ],
+   "series": [
+    {
+     "name": "graph.setup", "type": "bar", "data": [], "color": "--phase-tjob-setup",
+     "itemStyle": {"decal":{"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+     "markArea": {
+      "silent": true,
+      "data": [
+       [
+        {
+         "yAxis": "login", "name": "graph.stage n=1", "itemStyle": {"color":"rgba(128,128,128,0.04)"},
+         "label": {"position":"insideRight","color":"--muted","fontSize":14}
+        },
+        {"yAxis":"search"}
+       ],
+       [
+        {
+         "yAxis": "checkout", "name": "graph.stage n=2", "itemStyle": {"color":"rgba(128,128,128,0.10)"},
+         "label": {"position":"insideRight","color":"--muted","fontSize":14}
+        },
+        {"yAxis":"checkout"}
+       ],
+       [
+        {
+         "yAxis": "report", "name": "graph.stage n=3", "itemStyle": {"color":"rgba(128,128,128,0.04)"},
+         "label": {"position":"insideRight","color":"--muted","fontSize":14}
+        },
+        {"yAxis":"report"}
+       ]
+      ]
+     }
+    },
+    {"name":"graph.exec","type":"bar","data":[],"color":"--phase-tjob-testexec","itemStyle":{"decal":{"symbol":"none"}}},
+    {
+     "name": "graph.teardown", "type": "bar", "data": [], "color": "--phase-tjob-teardown",
+     "itemStyle": {"decal":{"rotation":-0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}}
+    },
+    {
+     "type": "custom", "name": "tjobs", "encode": {"x":[1,4],"y":0}, "z": 4,
+     "data": [
+      [0,60,180,1380,1410,"login",false], [1,90,120,420,480,"search",false], [2,1500,1560,2160,2160,"checkout",false],
+      [3,2160,2160,2160,2224.8,"report",true]
+     ]
+    }
+   ]
+  }
+ },
+ "bars": [
+  {
+   "type": "group",
+   "children": [
+    {
+     "type": "rect", "shape": {"x":60,"y":-31,"width":120,"height":62},
+     "style": {
+      "fill": {
+       "image": {
+        "drawing": [
+         "scale 1 1",
+         "fillRect 0 0 8 8 --phase-tjob-setup",
+         "beginPath",
+         "moveTo 0 8",
+         "lineTo 8 0",
+         "moveTo -1 1",
+         "lineTo 1 -1",
+         "moveTo 7 9",
+         "lineTo 9 7",
+         "stroke 1.6px rgba(0,0,0,0.38)"
+        ],
+        "height": 8, "width": 8
+       },
+       "repeat": "repeat", "scaleX": 1, "scaleY": 1
+      }
+     }
+    },
+    {"type":"rect","shape":{"x":180,"y":-31,"width":1200,"height":62},"style":{"fill":"--phase-tjob-testexec"}},
+    {
+     "type": "rect", "shape": {"x":1380,"y":-31,"width":30,"height":62},
+     "style": {
+      "fill": {
+       "image": {
+        "drawing": [
+         "scale 1 1",
+         "fillRect 0 0 8 8 --phase-tjob-teardown",
+         "beginPath",
+         "moveTo 0 0",
+         "lineTo 8 8",
+         "moveTo -1 7",
+         "lineTo 1 9",
+         "moveTo 7 -1",
+         "lineTo 9 1",
+         "stroke 1.6px rgba(0,0,0,0.38)"
+        ],
+        "height": 8, "width": 8
+       },
+       "repeat": "repeat", "scaleX": 1, "scaleY": 1
+      }
+     }
+    },
+    {"type":"rect","shape":{"x":60,"y":-34,"width":1350,"height":68},"style":{"fill":"none","stroke":"--fg","lineWidth":2.5}}
+   ]
+  },
+  {
+   "type": "group",
+   "children": [
+    {
+     "type": "rect", "shape": {"x":90,"y":69,"width":30,"height":62},
+     "style": {
+      "fill": {
+       "image": {
+        "drawing": [
+         "scale 1 1",
+         "fillRect 0 0 8 8 --phase-tjob-setup",
+         "beginPath",
+         "moveTo 0 8",
+         "lineTo 8 0",
+         "moveTo -1 1",
+         "lineTo 1 -1",
+         "moveTo 7 9",
+         "lineTo 9 7",
+         "stroke 1.6px rgba(0,0,0,0.38)"
+        ],
+        "height": 8, "width": 8
+       },
+       "repeat": "repeat", "scaleX": 1, "scaleY": 1
+      }
+     }
+    },
+    {"type":"rect","shape":{"x":120,"y":69,"width":300,"height":62},"style":{"fill":"--phase-tjob-testexec"}},
+    {
+     "type": "rect", "shape": {"x":420,"y":69,"width":60,"height":62},
+     "style": {
+      "fill": {
+       "image": {
+        "drawing": [
+         "scale 1 1",
+         "fillRect 0 0 8 8 --phase-tjob-teardown",
+         "beginPath",
+         "moveTo 0 0",
+         "lineTo 8 8",
+         "moveTo -1 7",
+         "lineTo 1 9",
+         "moveTo 7 -1",
+         "lineTo 9 1",
+         "stroke 1.6px rgba(0,0,0,0.38)"
+        ],
+        "height": 8, "width": 8
+       },
+       "repeat": "repeat", "scaleX": 1, "scaleY": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "children": [
+    {
+     "type": "rect", "shape": {"x":2160,"y":269,"width":64.80000000000018,"height":62},
+     "style": {"fill":"--line","stroke":"--muted","lineDash":[4,3],"lineWidth":1}
+    }
+   ]
+  }
+ ],
+ "tooltips": [
+  "<b>login</b> · graph.stage n=1<br>graph.start: 1.0 unit.min<br>graph.setup: 2.0 unit.min<br>graph.exec: 20.0 unit.min<br>graph.teardown: 30 unit.s<br><b>graph.duration: 22.5 unit.min</b>",
+  "<b>report</b> · graph.stage n=3<br><i>graph.noData</i>"
+ ]
+}

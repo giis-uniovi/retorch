@@ -9,7 +9,6 @@ import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.SystemUnderTest;
 import giis.retorch.orchestration.model.TGroup;
 import giis.retorch.orchestration.model.Resource;
-import giis.retorch.orchestration.generator.OrchestrationGenerator;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.model.ExecutionPlan;
@@ -65,16 +64,14 @@ public class OrchestrationIntegrationTests {
                 utils.getListExpectedActivities().stream().sorted(Comparator.comparing(Activity::toString)).collect(Collectors.toList());
         assertEquals(listExpectedActivities.toString(), listActivities.toString());
         RetorchPaths paths = new RetorchPaths();
-        String executionPipeline = new OrchestrationWriter(paths).generate(
-                ExecutionPlan.fromActivities(listActivities), RetorchConfig.load(paths));
+        ExecutionPlan plan = ExecutionPlan.fromActivities(listActivities);
+        String executionPipeline = new OrchestrationWriter(paths).generate(plan, RetorchConfig.load(paths));
         testStringAgainstPath(EXPECTED_OUTPUT_PATH+"outputTestIntegration", executionPipeline);
         utils.checkTJobEnvFiles("int-", 7);
+        checkNoStageUsesAResourceMoreTimesThanItsElasticity(plan);
     }
 
-    @Test
-    public void testNoStageUsesAResourceMoreTimesThanItsElasticity() throws Exception {
-        ExecutionPlan plan = new OrchestrationGenerator().getExecutionPlan(
-                "giis.retorch.orchestration.testdata.integration", "SyntheticIntegration");
+    private void checkNoStageUsesAResourceMoreTimesThanItsElasticity(ExecutionPlan plan) {
         for (List<Activity> stage : plan.getSortedActivities().values()) {
             Map<String, Long> uses = stage.stream().flatMap(activity -> activity.getTJob().getListResourceClasses().stream())
                     .collect(Collectors.groupingBy(Resource::getResourceID, Collectors.counting()));
@@ -83,5 +80,4 @@ public class OrchestrationIntegrationTests {
                             uses.get(resource.getResourceID()) <= resource.getElasticityModel().getElasticity()));
         }
     }
-
 }

@@ -4,6 +4,9 @@
  */
 package giis.retorch.profiling;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
@@ -36,6 +39,8 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import org.slf4j.LoggerFactory;
 
 /** Common utilities of the tests: input data, expected files (benchmarks) and where the actual output is written. */
 public class Base {
@@ -84,6 +89,20 @@ public class Base {
     public static final IHttpClient NO_HTTP = url -> {
         throw new IOException("no network in tests");
     };
+
+    /** The messages that {@code source} logs while {@code action} runs. */
+    public static List<String> logged(Class<?> source, Runnable action) {
+        Logger logger = (Logger) LoggerFactory.getLogger(source);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            action.run();
+        } finally {
+            logger.detachAppender(appender);
+        }
+        return appender.list.stream().map(ILoggingEvent::getFormattedMessage).collect(Collectors.toList());
+    }
 
     /** The canned body of an HTTP response. */
     public static InputStream stream(String text) {

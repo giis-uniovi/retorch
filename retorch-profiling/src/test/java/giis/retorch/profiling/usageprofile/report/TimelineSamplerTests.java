@@ -45,62 +45,33 @@ public class TimelineSamplerTests {
         return ExecutionMeasurements.read(usage).toTimeline();
     }
 
-    private static boolean hasAtMost3Decimals(double v) {
-        return v == ProfilingUtil.round(v, 3);
-    }
-
+    /** One point per second up to 600 seconds; a longer timeline is averaged into at most 600 points. */
     @Test
-    public void testAShortTimelineKeepsOnePointPerSecond() throws IOException {
-        Timeline t = timeline(200);
-        assertTrue(t.slices.size() <= TimelineSampler.MAX_POINTS);
-        TimelineSeriesDTO series = TimelineSampler.sample(t);
-        assertEquals(t.slices.size(), series.t.size());
-        for (int i = 0; i < t.slices.size(); i++) {
-            assertEquals(Integer.valueOf(i), series.t.get(i));
-            double cpu = 0;
-            double mem = 0;
-            for (Load l : t.slices.get(i).loads) {
-                cpu += l.cpu;
-                mem += l.memGb;
-            }
-            assertEquals(ProfilingUtil.round(cpu, 3), series.cpu.get(i), 0);
-            assertEquals(ProfilingUtil.round(mem, 3), series.memGb.get(i), 0);
-            assertEquals(ProfilingUtil.round(t.slices.get(i).globalDiskGb, 3), series.diskGb.get(i), 0);
-        }
-    }
-
-    @Test
-    public void testALongTimelineIsAveragedIntoAtMost600PointsRoundedToThreeDecimals() throws IOException {
-        Timeline t = timeline(2500);
-        int n = t.slices.size();
-        assertTrue(n > 1200);
-        int bucket = (int) Math.ceil(n / (double) TimelineSampler.MAX_POINTS);
-        TimelineSeriesDTO series = TimelineSampler.sample(t);
-        assertTrue(series.t.size() <= TimelineSampler.MAX_POINTS);
-        assertEquals((n + bucket - 1) / bucket, series.t.size());
-        assertEquals(series.t.size(), series.cpu.size());
-        assertEquals(series.t.size(), series.memGb.size());
-        assertEquals(series.t.size(), series.diskGb.size());
-        for (int p = 0; p < series.t.size(); p++) {
-            int from = p * bucket;
-            int to = Math.min(n, from + bucket);
-            assertEquals(Integer.valueOf(from), series.t.get(p));
-            double cpu = 0;
-            double mem = 0;
-            double disk = 0;
-            List<Slice> bucketSlices = t.slices.subList(from, to);
-            for (Slice s : bucketSlices) {
-                for (Load l : s.loads) {
-                    cpu += l.cpu;
-                    mem += l.memGb;
+    public void testTheSeriesHasTheAveragesOfAtMost600PointsRoundedToThreeDecimals() throws IOException {
+        for (int[] expected : new int[][]{{200, 1}, {2500, 5}}) { // seconds of the timeline, seconds of each point
+            Timeline t = timeline(expected[0]);
+            int n = t.slices.size();
+            int bucket = expected[1];
+            TimelineSeriesDTO series = TimelineSampler.sample(t);
+            assertEquals((n + bucket - 1) / bucket, series.t.size());
+            assertTrue(series.t.size() <= TimelineSampler.MAX_POINTS);
+            for (int p = 0; p < series.t.size(); p++) {
+                List<Slice> slices = t.slices.subList(p * bucket, Math.min(n, (p + 1) * bucket));
+                double cpu = 0;
+                double mem = 0;
+                double disk = 0;
+                for (Slice s : slices) {
+                    for (Load l : s.loads) {
+                        cpu += l.cpu;
+                        mem += l.memGb;
+                    }
+                    disk += s.globalDiskGb;
                 }
-                disk += s.globalDiskGb;
+                assertEquals(Integer.valueOf(p * bucket), series.t.get(p));
+                assertEquals(ProfilingUtil.round(cpu / slices.size(), 3), series.cpu.get(p), 0);
+                assertEquals(ProfilingUtil.round(mem / slices.size(), 3), series.memGb.get(p), 0);
+                assertEquals(ProfilingUtil.round(disk / slices.size(), 3), series.diskGb.get(p), 0);
             }
-            assertEquals(ProfilingUtil.round(cpu / bucketSlices.size(), 3), series.cpu.get(p), 0);
-            assertEquals(ProfilingUtil.round(mem / bucketSlices.size(), 3), series.memGb.get(p), 0);
-            assertEquals(ProfilingUtil.round(disk / bucketSlices.size(), 3), series.diskGb.get(p), 0);
-            assertTrue(hasAtMost3Decimals(series.cpu.get(p)) && hasAtMost3Decimals(series.memGb.get(p))
-                    && hasAtMost3Decimals(series.diskGb.get(p)));
         }
     }
 }

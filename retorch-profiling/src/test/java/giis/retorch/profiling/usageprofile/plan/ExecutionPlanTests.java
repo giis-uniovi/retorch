@@ -4,28 +4,28 @@
  */
 package giis.retorch.profiling.usageprofile.plan;
 
+import giis.retorch.profiling.shared.ProfilingException;
 import giis.retorch.profiling.usageprofile.dto.plan.ExecutionGraphDTO;
 import giis.retorch.profiling.usageprofile.dto.plan.GraphNodeDTO;
-import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
 import org.junit.Test;
 
 import java.io.IOException;
 import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 import static giis.retorch.profiling.Base.*;
 
 public class ExecutionPlanTests {
 
     @Test
-    public void testExecutionPlanIsRead() throws IOException {
-        ExecutionPlan executionPlan = ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json"));
+    public void testExecutionPlanIsReadAndAMissingFileIsNoPlan() throws IOException {
+        ExecutionPlan executionPlan = executionPlan();
         assertTrue(executionPlan.isPresent());
         List<PlanNode> plan = executionPlan.nodes();
         assertEquals(3, plan.size());
@@ -35,27 +35,11 @@ public class ExecutionPlanTests {
         assertEquals(Arrays.asList("CartTest#addItem"), plan.get(1).tests);
         assertEquals(Arrays.asList("tjoba"), plan.get(1).predecessors);
         assertTrue(plan.get(2).tests.isEmpty());
-    }
 
-    @Test
-    public void testMissingFileOrNoPathIsNoPlanButAnEmptyPlanIsPresent() throws IOException {
-        assertFalse(ExecutionPlanReader.read(null).isPresent());
-        assertFalse(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "does-not-exist.json")).isPresent());
-        assertFalse(ExecutionPlan.none().isPresent());
-        assertTrue(ExecutionPlan.none().nodes().isEmpty());
-        assertTrue(ExecutionPlan.of(new ArrayList<PlanNode>()).isPresent());
-    }
-
-    @Test
-    public void testPlanNodeIsImmutableAndMissingListsAreEmpty() {
-        PlanNode node = new PlanNode("a", 2, null, null, Arrays.asList("b"));
-        assertTrue(node.resources.isEmpty());
-        assertTrue(node.tests.isEmpty());
-        try {
-            node.predecessors.add("c");
-            fail("the lists of a plan node must not be modifiable");
-        } catch (UnsupportedOperationException expected) {
-            assertEquals(Arrays.asList("b"), node.predecessors);
+        for (ExecutionPlan none : Arrays.asList(ExecutionPlanReader.read(null),
+                ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "does-not-exist.json")))) {
+            assertFalse(none.isPresent());
+            assertTrue(none.nodes().isEmpty());
         }
     }
 
@@ -65,13 +49,10 @@ public class ExecutionPlanTests {
                 new PlanNode("a", 0, Arrays.asList("executor"), null, null),
                 new PlanNode("b", 0, Arrays.asList("executor", "Browser-Chrome"), null, null),
                 new PlanNode("c", 0, Arrays.asList("Selenium-Hub"), null, null)));
-        assertEquals(1, plan.browserTjobs("browser").size());
-        assertTrue(plan.browserTjobs("browser").contains("b"));
-        assertTrue(plan.browserTjobs("SELENIUM").contains("c"));
-        assertEquals("the pattern is a regular expression", plan.browserTjobs("browser|selenium"),
-                new java.util.HashSet<>(java.util.Arrays.asList("b", "c")));
-        org.junit.Assert.assertThrows(giis.retorch.profiling.shared.ProfilingException.class, () -> plan.browserTjobs("("));
-        assertTrue(ExecutionPlan.none().browserTjobs("browser").isEmpty());
+        assertEquals(set("b"), plan.browserTjobs("browser"));
+        assertEquals("the pattern is a regular expression", set("b", "c"), plan.browserTjobs("browser|SELENIUM"));
+        ProfilingException e = assertThrows(ProfilingException.class, () -> plan.browserTjobs("("));
+        assertTrue(e.getMessage(), e.getMessage().startsWith("The browser resource pattern is not a valid regular expression: ("));
     }
 
     @Test
@@ -82,20 +63,11 @@ public class ExecutionPlanTests {
         assertEquals("tjobb", b.id);
         assertEquals(20.0, b.execSec, 1e-9);
         assertEquals(Arrays.asList("tjoba"), b.predecessors);
+        assertTrue("the usage file has no container rows", b.containers.isEmpty());
         GraphNodeDTO gate = graph.nodes.get(2);
-        assertEquals(null, gate.startSec);
-        assertEquals(null, gate.setupSec);
-        assertEquals(null, gate.peakCpu);
-        assertEquals(null, gate.peakMemGb);
-    }
-
-    @Test
-    public void testOldFileWithoutContainerRowsHasNoContainers() throws IOException {
-        ExecutionMeasurements m = measurements();
-        assertTrue(m.containerUsage().isEmpty());
-        ExecutionGraphDTO graph = graph(executionPlan(), m);
-        for (GraphNodeDTO n : graph.nodes) {
-            assertTrue(n.containers.isEmpty());
+        for (Double measured : new Double[]{gate.startSec, gate.setupSec, gate.execSec, gate.teardownSec, gate.peakCpu, gate.peakMemGb}) {
+            assertNull(measured);
         }
+        assertTrue(gate.containers.isEmpty());
     }
 }

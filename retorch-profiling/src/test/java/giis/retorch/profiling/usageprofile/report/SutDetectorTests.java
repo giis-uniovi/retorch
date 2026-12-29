@@ -40,6 +40,8 @@ public class SutDetectorTests {
         sut = SutDetector.detect(env, tmp.getRoot().toPath());
         assertEquals("https://github.com/giis-uniovi/retorch-st-fullteaching", sut.url);
         assertEquals("main", sut.branch);
+        env.put("GIT_BRANCH", "develop");
+        assertEquals("develop", SutDetector.detect(env, tmp.getRoot().toPath()).branch);
     }
 
     @Test
@@ -49,8 +51,9 @@ public class SutDetectorTests {
                 {"ssh://git@host.com:2222/org/repo.git/", "https://host.com/org/repo"},
                 {"https://user:token@host.com:8443/org/repo.git", "https://host.com/org/repo"},
                 {"http://host/org/repo", "https://host/org/repo"},
-                {" git://h/x.git ", "https://h/x"},
-                {"ftp://host/x", ""}, {"file:///x", ""}, {"git@host:", ""}, {"user@host", ""}, {"", ""}};
+                {" git://h/x.git ", "https://h/x"}, {"https://host/", "https://host"},
+                {"https:///x", "https:///x"}, // without host: only the scheme is checked
+                {"ftp://host/x", ""}, {"file:///x", ""}, {"git@host:", ""}, {"user@host", ""}, {"", ""}, {null, ""}};
         for (String[] url : cases) {
             assertEquals(url[0], url[1], SutDetector.normalizeUrl(url[0]));
         }
@@ -59,7 +62,7 @@ public class SutDetectorTests {
     @Test
     public void testSutAndBranchComeFromTheWorkspaceGitFilesWhenThereIsNoEnvironment() throws IOException {
         File git = tmp.newFolder("ws", ".git");
-        Files.write(new File(git, "config").toPath(), ("[core]\n\tbare = false\n[remote \"origin\"]\n\turlAlias = ignored\n"
+        Files.write(new File(git, "config").toPath(), ("[core]\n\tbare = false\n[remote \"origin\"]\n\turlAlias = ignored\n\tprune\n"
                 + "\turl = ssh://git@github.com:22/giis-uniovi/shop.git\n"
                 + "\tfetch = +refs/heads/*:refs/remotes/origin/*\n").getBytes(StandardCharsets.UTF_8));
         Files.write(new File(git, "HEAD").toPath(), "ref: refs/heads/dev\n".getBytes(StandardCharsets.UTF_8));
@@ -67,9 +70,13 @@ public class SutDetectorTests {
         assertEquals("shop", sut.name);
         assertEquals("https://github.com/giis-uniovi/shop", sut.url);
         assertEquals("dev", sut.branch);
-        // unknown values are empty, never null, and a local path is not turned into a link
+        // a detached HEAD has no branch
+        Files.write(new File(git, "HEAD").toPath(), "3f2a1b\n".getBytes(StandardCharsets.UTF_8));
+        assertEquals("", SutDetector.detect(new HashMap<String, String>(), git.getParentFile().toPath()).branch);
+        // unknown values are empty, never null
         SutInfoDTO none = SutDetector.detect(new HashMap<String, String>(), tmp.newFolder("empty").toPath());
         assertEquals("", none.name + none.url + none.branch);
-        assertEquals("", new SutInfoDTO("x", "/local/path", null).branch);
+        SutInfoDTO nulls = new SutInfoDTO(null, null, null);
+        assertEquals("", nulls.name + nulls.url + nulls.branch);
     }
 }
