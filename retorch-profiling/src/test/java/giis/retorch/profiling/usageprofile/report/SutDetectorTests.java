@@ -52,7 +52,7 @@ public class SutDetectorTests {
                 {"https://user:token@host.com:8443/org/repo.git", "https://host.com/org/repo"},
                 {"http://host/org/repo", "https://host/org/repo"},
                 {" git://h/x.git ", "https://h/x"}, {"https://host/", "https://host"},
-                {"https:///x", "https:///x"}, // without host: only the scheme is checked
+                {"https:///x", ""}, {"https://user@/x", ""},
                 {"ftp://host/x", ""}, {"file:///x", ""}, {"git@host:", ""}, {"user@host", ""}, {"", ""}, {null, ""}};
         for (String[] url : cases) {
             assertEquals(url[0], url[1], SutDetector.normalizeUrl(url[0]));

@@ -5,10 +5,10 @@
   "filter.provider[ ] <Azure>Azure [x] <AWS>AWS [x] IBM",
   "filter.type {filter.all|kind.VM*|kind.CONTAINER|kind.BROWSER_SERVICE} filter.region {filter.all*|ireland|madrid|north|oregon|west}",
   "[ ] ctl.showOver ctl.metric {metric.usd|metric.pct*} ctl.sort {sort.cost|sort.provider*|sort.over} alt.hint",
-  "== alt.title. desc.compare max=133 % min=0 % n=2 =="
+  "== alt.title. desc.compare max=133 % min=100 % n=2 =="
  ],
  "chart": {
-  "label": "alt.title. desc.compare max=133 % min=0 % n=2", "height": "256px",
+  "label": "alt.title. desc.compare max=133 % min=100 % n=2", "height": "256px",
   "option": {
    "backgroundColor": "transparent", "textStyle": {"color":"--muted","fontSize":14}, "animation": false,
    "tooltip": {

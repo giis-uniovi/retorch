@@ -37,7 +37,9 @@ const ExecutionGraph = (function () {
       r.start = Math.max.apply(null, ends.concat([0]));
       r.end = r.start + longest * MIN_NO_DATA;
     });
-    return {rows: rows.map(function (n) { return byId[n.id]; }), byId: byId, longest: longest};
+    // the time axis must also hold the placeholders, which may end after the last measured TJob
+    const span = Math.max.apply(null, rows.map(function (n) { return byId[n.id].end; }).concat([longest]));
+    return {rows: rows.map(function (n) { return byId[n.id]; }), byId: byId, longest: longest, span: span};
   }
 
   /* Sum of the measured phase durations of a TJob, or null when it has none. */

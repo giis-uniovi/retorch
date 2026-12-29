@@ -52,7 +52,8 @@ test('the execution graph orders the TJobs by stage and start, and one without m
   assert.deepEqual(plain(p.ganttLayout().rows.map((r) => [r.row, r.node.id, r.start, r.end, r.noData, r.duration])),
     [[0, 'a', 3, 10, false, 7], [1, 'z', 3, 10, false, 7], [2, 'half', 0, 1.5, true, null], [3, 'b', 10, 50, false, 40], [4, 'c', 0, 5, false, 5], [5, 'none', 50, 51.5, true, null],
       [6, 'alone', 0, 1.5, true, 9], [7, 'bee', 0, 1.5, true, 9]]);
-  assert.equal(p.span(), 50);
+  assert.equal(p.span(), 51.5, 'the placeholder after the last TJob is inside the axis');
+  assert.equal(p.ganttLayout().longest, 50);
   assert.deepEqual([p.node('b').execSec, p.node('gone'), nodes[0].id], [40, null, 'none']);
   assert.deepEqual([null, {nodes: []}].map((graph) => Profile.create({meta, alternatives: [], graph}).span()), [0, 1]);
 });

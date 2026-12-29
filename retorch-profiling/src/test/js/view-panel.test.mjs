@@ -5,11 +5,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assertExpected, drawn, openPage} from './helpers/page.mjs';
+import {report} from './helpers/report.mjs';
 
 test('the panel of a TJob shows its tests, containers, measurements and cost', () => {
   const page = openPage({hash: '#node=login'});
   assertExpected('panel', {panel: page.outline('#graphPanel'), chart: drawn(page, 'graphContChart')});
   assert.equal(page.chart('graphContChart').option.tooltip.valueFormatter(2), '2.000 GB');
+  const [login] = report.graph.nodes;
+  const [db, web] = login.containers;
+  const volumes = openPage({hash: '#node=login', report: {graph: {nodes: [{...login, containers: [{...db, storageGb: 9}, web]}]}}});
+  assert.match(volumes.chart('graphContChart').node.getAttribute('aria-label'), /gb=9\.00 GB name=db /, 'the largest total storage, not the largest layer');
 });
 
 test('the chart per container shows the chosen resource', () => {

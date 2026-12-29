@@ -63,7 +63,7 @@ public final class SutDetector {
         String host = slash < 0 ? rest : rest.substring(0, slash);
         String path = slash < 0 ? "" : rest.substring(slash);
         host = host.substring(host.lastIndexOf('@') + 1).replaceFirst(":\\d+$", "");
-        return HTTPS + host + stripGitSuffix(path);
+        return host.isEmpty() ? "" : HTTPS + host + stripGitSuffix(path);
     }
 
     /** The URL with its scheme (ssh, git, http or https) replaced by https, or null if it has another scheme or none. */

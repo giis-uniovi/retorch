@@ -13,6 +13,7 @@ test('the alternatives card, the table and the comparison show the same alternat
   const {tooltip, yAxis} = page.chart('compare').option;
   assert.equal(tooltip.valueFormatter(2), '$2.00');
   assert.equal(yAxis.axisLabel.formatter('D2', 0), '{i_0|} {k_0|} D2');
+  assert.match(page.chart('compare').node.getAttribute('aria-label'), / min=\$0\.750 /);
 });
 
 test('the filters, the metric, the order and the grouping change what is shown', () => {

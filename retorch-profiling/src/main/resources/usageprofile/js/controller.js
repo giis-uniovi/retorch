@@ -148,7 +148,7 @@ const Controller = (function () {
     data = pageData;
     profile = Profile.create(data);
     I18n.init();
-    Theme.init(function () { renderUnits(RenderPlan.everything); });
+    Theme.init(function () { Accessibility.keepFocus(function () { renderUnits(RenderPlan.everything); }); });
     const context = {
       langs: I18n.LANGS, themes: Theme.MODES, altIds: data.alternatives.map(function (a) { return a.id; }),
       nodeIds: profile.nodes().map(function (n) { return n.id; }), providers: profile.providers(), kinds: profile.kinds(), regions: profile.regions(),

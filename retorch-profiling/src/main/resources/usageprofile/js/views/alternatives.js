@@ -47,7 +47,7 @@ const AlternativesView = (function () {
       categories: rows.map(function (r) { return r.label; }), providers: rows.map(function (r) { return r.provider; }),
       kinds: rows.map(function (r) { return r.kind; }), stacks: stacks, horizontal: true, format: formatter,
       axisName: I18n.t(pct ? 'alt.axisPct' : 'alt.axisUsd'),
-      description: I18n.t('alt.title') + '. ' + I18n.t('desc.compare', {n: rows.length, min: formatter(Math.min.apply(null, totals.concat([0]))),
+      description: I18n.t('alt.title') + '. ' + I18n.t('desc.compare', {n: rows.length, min: formatter(totals.length ? Math.min.apply(null, totals) : 0),
         max: formatter(Math.max.apply(null, totals.concat([0])))})
     });
     chart.on('click', function (p) { vm.onSelect(vm.ids[p.dataIndex]); });

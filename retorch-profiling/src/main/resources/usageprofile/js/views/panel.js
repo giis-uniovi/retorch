@@ -122,7 +122,7 @@ const PanelView = (function () {
     const list = vm.node.containers;
     const f = Charts.fonts('graphContChart');
     const m = METRICS.filter(function (x) { return x.id === vm.contMetric; })[0];
-    const key = m.series[0].figure;
+    const key = m.stacked ? 'storageGb' : m.series[0].figure;
     const largest = list.reduce(function (best, c) { return c[key] > best[key] ? c : best; }, list[0]);
     const top = m.stacked ? gb(largest.storageGb) + ' GB' : Fmt.num(largest[key], 3) + ' ' + m.unit;
     Charts.setHeight('graphContChart', Math.max(f.root * 11, list.length * f.root * (m.stacked ? 2.4 : 3.2) + f.root * 7));

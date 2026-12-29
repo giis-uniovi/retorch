@@ -170,6 +170,10 @@ test('a render keeps the keyboard focus on the control in use, created again or 
   for (const control of ['#metric', '[data-act="provider"][value="AWS"]']) { check(control, false); }
   assert.equal(page.find('#metric option'), option);
   assert.deepEqual(page.document.querySelectorAll('#cmpTabs .on').map((tab) => tab.textContent), ['cmp.byPhase']);
+  const row = '#table [data-select="az/D2"]';
+  page.find(row).focus();
+  page.systemTheme(true);
+  assert.ok(page.document.activeElement === page.find(row), 'a change of the system theme');
 });
 
 test('hiding every alternative keeps the last breakdown and showing some again selects one of them', () => {

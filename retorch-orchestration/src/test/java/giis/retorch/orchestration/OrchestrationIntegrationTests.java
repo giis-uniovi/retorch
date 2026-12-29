@@ -17,8 +17,6 @@ import giis.retorch.orchestration.scheduler.RetorchAggregator;
 import giis.retorch.orchestration.scheduler.RetorchScheduler;
 import org.junit.Before;
 import org.junit.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.Comparator;
@@ -40,7 +38,6 @@ public class OrchestrationIntegrationTests {
     protected static final String EXPECTED_OUTPUT_PATH = "src/test/resources/expected_out/";
     private RetorchClassifier classifier;
     private IntegrationUtils utils;
-    private static final Logger log = LoggerFactory.getLogger(OrchestrationIntegrationTests.class);
 
     @Before
     public void setUp() throws IOException {

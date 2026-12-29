@@ -58,7 +58,7 @@ const Profile = (function () {
       node: function (id) { return nodeById.get(id) || null; },
       ganttLayout: function () { return layout || ExecutionGraph.ganttLayout(graphNodes); },
       /* Seconds the execution graph spans (0 without graph). */
-      span: function () { return layout ? layout.longest : 0; },
+      span: function () { return layout ? layout.span : 0; },
       /* Cost items of the TJob in an alternative. */
       tjobItems: function (a, id) { return a ? a.items.filter(function (i) { return i.tjob === id; }) : []; }
     };
