@@ -125,10 +125,19 @@
 								</goals>
 								<configuration>
 									<executable>node</executable>
-									<workingDirectory>${js.dir}</workingDirectory>
+									<!-- run from the module so that the paths of the coverage report start with src/, as Sonar expects -->
+									<workingDirectory>${project.basedir}</workingDirectory>
 									<arguments>
 										<argument>--test</argument>
-										<argument>*.test.mjs</argument>
+										<argument>--experimental-test-coverage</argument>
+										<argument>--test-coverage-include=**/usageprofile/js/**</argument>
+										<argument>--test-reporter=spec</argument>
+										<argument>--test-reporter-destination=stdout</argument>
+										<argument>--test-reporter=lcov</argument>
+										<argument>--test-reporter-destination=${project.build.directory}/lcov.info</argument>
+										<argument>--test-reporter=junit</argument>
+										<argument>--test-reporter-destination=${project.build.directory}/TEST-js.xml</argument>
+										<argument>src/test/js/*.test.mjs</argument>
 									</arguments>
 								</configuration>
 							</execution>

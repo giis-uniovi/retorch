@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 export const JS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../main/resources/usageprofile/js');
 
@@ -38,6 +38,9 @@ export function load(files, names, options) {
   // options.globals: the stubs a test needs, over the ones above
   Object.assign(sandbox, opts.globals);
   const context = vm.createContext(sandbox);
-  const source = files.map((f) => fs.readFileSync(path.join(JS_DIR, f), 'utf8')).join('\n');
-  return vm.runInContext(source + '\n;({' + names.join(',') + '})', context, {filename: files.join('+')});
+  // one script per file, named by its URL, so that the coverage of node --test maps what runs to the source files
+  for (const file of files.map((f) => path.join(JS_DIR, f))) {
+    vm.runInContext(fs.readFileSync(file, 'utf8'), context, {filename: pathToFileURL(file).href});
+  }
+  return vm.runInContext('({' + names.join(',') + '})', context);
 }
