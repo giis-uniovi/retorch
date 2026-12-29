@@ -27,7 +27,7 @@ function fixture(count, jobs) {
     return {id: 'a' + i, label: 'a' + i, provider: 'p' + (i % 3), region: 'r', kind: 'VM',
       items, total: items.reduce((sum, item) => sum + item.cost, 0)};
   });
-  return {alternatives, graph: {nodes}, meta: {phases}};
+  return {alternatives, graph: {nodes}, meta: {phases, kinds: ['VM', 'CONTAINER', 'BROWSER_SERVICE'], objects: ['compute', 'storage', 'browser']}};
 }
 
 function query(profile) {

@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import static giis.retorch.profiling.Base.NO_HTTP;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PricingFetcher;
@@ -13,10 +14,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -33,9 +32,6 @@ public class PricingTests {
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
-    private static final IHttpClient NO_HTTP = url -> {
-        throw new IOException("no network in tests");
-    };
 
     @Test
     public void testAzureParsersIgnoreSpotAndWindows() throws IOException {
@@ -80,7 +76,7 @@ public class PricingTests {
                 "\"S3\":{\"S3.T\":{\"priceDimensions\":{\"S3.T.R\":{\"unit\":\"GB-Mo\",\"pricePerUnit\":{\"USD\":\"0.08\"}}}}}}," +
                 "\"Reserved\":{}}}";
         Map<JsonNode, Double> offer = AwsOfferReader.readOffer(
-                new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)), p -> p.path("attributes").path("operatingSystem").asText("Linux").equals("Linux"));
+                stream(json), p -> p.path("attributes").path("operatingSystem").asText("Linux").equals("Linux"));
         PriceCatalog.Builder builder = PriceCatalog.builder();
         new AwsPrices(NO_HTTP).parseEc2(offer, Collections.emptyMap(), "eu-west-1", builder);
         PriceCatalog out = builder.build();
@@ -128,7 +124,7 @@ public class PricingTests {
                 + "},\"S9\":{" + term("G", "1yr", "No Upfront", "standard", "0.1", null) + "}}}}";
         Map<JsonNode, List<ReservationOptionDTO>> reserved = new HashMap<>();
         Map<JsonNode, Double> offer = AwsOfferReader.readOffer(
-                new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
+                stream(json),
                 p -> "Linux".equals(p.path("attributes").path("operatingSystem").asText("Linux"))
                         && p.path("attributes").has("instanceType"), reserved);
         PriceCatalog.Builder builder = PriceCatalog.builder();
@@ -208,7 +204,7 @@ public class PricingTests {
                 body = "{\"Items\":[{\"skuName\":\"Standard_D2s_v5\",\"armSkuName\":\"Standard_D2s_v5\","
                         + "\"productName\":\"Virtual Machines Dsv5 Series\",\"unitOfMeasure\":\"1 Hour\",\"retailPrice\":0.1}]}";
             }
-            return new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8));
+            return stream(body);
         };
         PriceCatalog azure = new AzurePrices(http).fetch("westeurope");
         assertEquals(4, urls.size());

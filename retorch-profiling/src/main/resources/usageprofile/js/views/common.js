@@ -54,7 +54,7 @@ const View = (function () {
 
   /* Name, colour and fill pattern of a lifecycle phase. */
   function phaseStyle(phase) {
-    return {name: I18n.t('phase.' + phase), color: Theme.colors().phase[phase], pattern: Fmt.PHASE_PATTERNS[phase]};
+    return {name: I18n.t('phase.' + phase), color: Theme.colors().phase[phase], pattern: Charts.PHASE_PATTERNS[phase]};
   }
 
   /* The same for a cloud object; n is its position, which gives the pattern. */

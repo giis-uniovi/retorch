@@ -9,8 +9,7 @@ import giis.retorch.annotations.AccessMode;
 import giis.retorch.orchestration.model.ElasticityModel;
 import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.SystemUnderTest;
-import giis.retorch.orchestration.model.TestCase;
-import giis.retorch.orchestration.classifier.EmptyInputException;
+import giis.retorch.orchestration.exception.EmptyInputException;
 import giis.retorch.orchestration.exception.InvalidSystemException;
 import giis.retorch.orchestration.classifier.RetorchClassifier;
 import giis.retorch.orchestration.testdata.SyntheticInvalidClassTests;
@@ -34,7 +33,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
 
@@ -157,19 +155,6 @@ public class ClassifierTests {
         Resource resource = new Resource(id);
         resource.setElasticityModel(new ElasticityModel(id, 1, 0));
         return resource;
-    }
-
-    @Test
-    public void testSingleMethodDiagnosticsDoNotLeakIntoClassification() throws Exception {
-        Resource resource = resource("heavyInElasticResource");
-        Map<String, Resource> resources = Collections.singletonMap(resource.getResourceID(), resource);
-        RetorchClassifier reader = new RetorchClassifier(resources);
-        assertFalse(reader.getRequiredResource("unknown", resources).isPresent());
-        assertFalse(reader.validateTestCase(new TestCase("invalid", getClass(), null)));
-        assertTrue(reader.validateTestCase(reader.getTestCasesFromMethod(
-                TestWithHelper.class.getDeclaredMethod("annotated"), TestWithHelper.class, resources)));
-        assertTrue(reader.getAccessModesFromMethod(TestWithHelper.class.getDeclaredMethod("helper"), resources).isEmpty());
-        assertEquals(1, reader.getSystemFromClass(SYSTEM_NAME, TestWithHelper.class).getTestCases().size());
     }
 
     @Test

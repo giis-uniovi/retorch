@@ -5,9 +5,6 @@
 package giis.retorch.profiling.usageprofile.dto.measurement;
 
 import com.fasterxml.jackson.annotation.JsonValue;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 /**
  * The lifecycle phases a cost or a load can belong to, in display order. The label is the exact string written in the
@@ -32,14 +29,5 @@ public enum Phase {
     @JsonValue
     public String label() {
         return label;
-    }
-
-    /** The labels of all the phases in display order. */
-    public static List<String> labels() {
-        List<String> labels = new ArrayList<>();
-        for (Phase p : values()) {
-            labels.add(p.label);
-        }
-        return Collections.unmodifiableList(labels);
     }
 }

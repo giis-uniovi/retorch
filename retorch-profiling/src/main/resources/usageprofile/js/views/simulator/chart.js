@@ -22,7 +22,7 @@ const SimulatorChart = (function () {
     const series = [];
     vm.chart.series.forEach(function (entry, n) {
       entry.lines.forEach(function (line) {
-        const s = {name: vm.labelOf(entry.row.alt) + ' · ' + lineName(line), type: 'line', showSymbol: false, data: line.data, color: Fmt.cycleColor(n),
+        const s = {name: vm.labelOf(entry.row.alt) + ' · ' + lineName(line), type: 'line', showSymbol: false, data: line.data, color: Theme.cycleColor(n),
           lineStyle: {width: 2, type: LINE_STYLES[line.kind]}};
         if (!series.length) { s.markLine = markLine(vm.sim, f); }
         series.push(s);

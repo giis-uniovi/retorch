@@ -57,14 +57,13 @@ public class OrchestrationWriter {
         EnvFileWriter envFileWriter = new EnvFileWriter(paths);
         List<String> browserTJobs = new ArrayList<>();
         for (TJob tJob : jobs) {
-            envFileWriter.write(EnvFileWriter.environmentOf(tJob, config), tJob);
+            envFileWriter.write(tJob, config);
             if (usesBrowser(tJob, browserResource)) {
                 browserTJobs.add(TJobNames.idOf(tJob));
             }
         }
         ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths, systemName);
-        scriptGenerator.generateScriptsTJob(browserTJobs);
-        scriptGenerator.generateScriptsCOI(TJobNames.idOf(jobs.get(0)));
+        scriptGenerator.generateScripts(browserTJobs, TJobNames.idOf(jobs.get(0)));
         if (config.profiling()) {
             new ExecutionPlanWriter(paths).write(plan.getSortedActivities());
         }

@@ -2,9 +2,8 @@
 # Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
 # All intellectual property rights on this file belong to GIIS.
 # The tjob-setup.sh script provides all the necessary commands to set up each TJob's resources before executing
-# the TJobs. It includes a placeholder {CUSTOM_SETUP_COMMANDS} where the commands from the custom-tjob-setup file
-# are inserted. The script deploys the required test Resources using Docker Compose and waits for the SUT to be ready
-# by invoking the waitforSUT.sh script.
+# the TJobs. It includes the commands of the custom-tjob-setup file. The script deploys the required test Resources
+# using Docker Compose and waits for the SUT to be ready by invoking the waitforSUT.sh script.
 
 if [ "$#" -ne 3 ]; then
     "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "TJob-set-up" "Usage: $0 <TJobName> <Stage> <SUTUrl>"

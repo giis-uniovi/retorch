@@ -4,18 +4,14 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
-import {JS_DIR} from './helpers/load.mjs';
-import path from 'node:path';
+import {load} from './helpers/load.mjs';
 
 test('engine replaces instances, preserves tooltip defaults and disposes safely', () => {
   const charts = [];
   const node = {clientWidth: 800, style: {}, setAttribute() {}};
-  const context = vm.createContext({document: {documentElement: {}, getElementById: () => node}, window: {innerWidth: 800},
-    getComputedStyle: () => ({fontSize: '16px'}), Theme: {colors: () => ({muted: 'muted', card: 'card', line: 'line', fg: 'fg'})}});
-  const source = ['charts/style.js', 'charts/engine.js'].map(f => fs.readFileSync(path.join(JS_DIR, f), 'utf8')).join('\n');
-  const {ChartEngine} = vm.runInContext(source + '\n;({ChartEngine})', context);
+  const {ChartEngine} = load(['charts/style.js', 'charts/engine.js'], ['ChartEngine'], {globals: {
+    document: {documentElement: {}, getElementById: () => node}, window: {innerWidth: 800},
+    Theme: {colors: () => ({muted: 'muted', card: 'card', line: 'line', fg: 'fg'})}}});
   const engine = ChartEngine.create({init() {
     const chart = {actions: [], dispatchAction(action) { this.actions.push(action.type); }, dispose() { this.disposed = true; },
       setOption(option) { this.option = option; }, resize() { this.resized = true; }};

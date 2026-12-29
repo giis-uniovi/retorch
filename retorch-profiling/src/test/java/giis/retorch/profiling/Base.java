@@ -4,31 +4,38 @@
  */
 package giis.retorch.profiling;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostItemDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
 import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
+import giis.retorch.profiling.usageprofile.dto.plan.ExecutionGraphDTO;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
 import giis.retorch.profiling.usageprofile.measurement.Timeline;
+import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
+import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
+import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
+import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.ProviderRegions;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 
 /** Common utilities of the tests: input data, expected files (benchmarks) and where the actual output is written. */
 public class Base {
@@ -73,9 +80,43 @@ public class Base {
         return Paths.get(Base.class.getClassLoader().getResource("contract/" + name).toURI());
     }
 
-    /** The timeline of {@code usage.csv} (two TJobs, 81 seconds). */
+    /** A price provider cannot reach anything. */
+    public static final IHttpClient NO_HTTP = url -> {
+        throw new IOException("no network in tests");
+    };
+
+    /** The canned body of an HTTP response. */
+    public static InputStream stream(String text) {
+        return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The measurements of {@code usage.csv} (two TJobs, 81 seconds). */
+    public static ExecutionMeasurements measurements() throws IOException {
+        return ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv"));
+    }
+
+    /** The timeline of {@code usage.csv}. */
     public static Timeline timeline() throws IOException {
-        return ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv")).toTimeline();
+        return measurements().toTimeline();
+    }
+
+    /** The execution plan of {@code executionplan.json}. */
+    public static ExecutionPlan executionPlan() throws IOException {
+        return ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json"));
+    }
+
+    /** The execution graph of a plan with these measurements, containers included. */
+    public static ExecutionGraphDTO graph(ExecutionPlan plan, ExecutionMeasurements measurements) {
+        return ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(measurements.toTimeline()),
+                measurements.containerUsage());
+    }
+
+    /** The raw text of {@code <script type="application/json" id="...">} of a page. */
+    public static String scriptBlock(String html, String id) {
+        String open = "<script type=\"application/json\" id=\"" + id + "\">";
+        int start = html.indexOf(open);
+        assertTrue("the page has the " + id + " block", start >= 0);
+        return html.substring(start + open.length(), html.indexOf("</script>", start + open.length()));
     }
 
     /** {@code usage-containers.csv}: the 12-column file with {@code container} rows. */

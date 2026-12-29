@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * The step that gives every TJob of a plan its stage and its identifier. It is the only place where an
@@ -28,7 +27,7 @@ final class PlanNumbering {
      */
     static List<TJob> assign(Map<Integer, LinkedList<Activity>> activitiesByStage) {
         List<TJob> tJobs = new ArrayList<>();
-        for (Map.Entry<Integer, LinkedList<Activity>> stage : new TreeMap<>(activitiesByStage).entrySet()) {
+        for (Map.Entry<Integer, LinkedList<Activity>> stage : activitiesByStage.entrySet()) {
             for (Activity activity : stage.getValue()) {
                 TJob tJob = activity.getTJob();
                 tJob.setStage(stage.getKey());

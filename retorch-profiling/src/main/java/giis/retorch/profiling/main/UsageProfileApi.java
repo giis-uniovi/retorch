@@ -27,7 +27,8 @@ import java.util.Map;
  */
 public class UsageProfileApi {
 
-    /** System property with the text that marks a resource of the execution plan as a browser (read by {@link UsageProfileMain}). */
+    /** System property with the case-insensitive regular expression that marks a resource of the execution plan as a browser
+     * (read by {@link UsageProfileMain}). */
     public static final String BROWSER_RESOURCES_PROPERTY = "usageprofile-browser-resources";
     /** Default of {@link #BROWSER_RESOURCES_PROPERTY}. */
     public static final String DEFAULT_BROWSER_RESOURCES = "browser";
@@ -69,7 +70,8 @@ public class UsageProfileApi {
         return this;
     }
 
-    /** Text (case-insensitive) a resource name contains to mark its TJob as one that uses a browser; blank means {@value #DEFAULT_BROWSER_RESOURCES}. */
+    /** Case-insensitive regular expression searched in the resource names: a TJob with a match uses a browser; blank means
+     * {@value #DEFAULT_BROWSER_RESOURCES}. */
     public UsageProfileApi setBrowserResourcePattern(String pattern) {
         this.browserResourcePattern = ProfilingUtil.isBlank(pattern) ? DEFAULT_BROWSER_RESOURCES : pattern.trim();
         return this;

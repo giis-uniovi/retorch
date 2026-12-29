@@ -18,11 +18,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The {@code ResourceSerializer} class provides utilities for managing Resource configurations
- * in the RETORCH orchestration generator. Supports the deserialization of the JSON files into Java objects, enabling the retrieval of Resources attributes from Resources
- * JSON configuration files.
- */
+/** Reads the resources of a system from its {@code <system>SystemResources.json} file. */
 public class ResourceSerializer {
 
     private final RetorchPaths paths;
@@ -68,6 +64,23 @@ public class ResourceSerializer {
                         resource.getResourceID(), resource.getDockerImage()));
             }
         }
+        return problems;
+    }
+
+    /**
+     * Checks that every resource is stored under its own id, because the aggregator looks the resources up by key.
+     * Resources without id are not reported here: the classifier does it.
+     *
+     * @return one message per resource whose key is not its resourceID (empty if all are valid)
+     */
+    public static List<String> keyProblems(Map<String, Resource> resources) {
+        List<String> problems = new LinkedList<>();
+        resources.forEach((key, resource) -> {
+            if (resource != null && resource.getResourceID() != null && !key.equals(resource.getResourceID())) {
+                problems.add(String.format("The key %s of the resources file must be the resourceID of its resource, %s",
+                        key, resource.getResourceID()));
+            }
+        });
         return problems;
     }
 

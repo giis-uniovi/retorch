@@ -12,7 +12,7 @@
      runs=  days=  pattern=perRun|always|hours  hours=  disc=  buy=<termYears>-<payment>|od */
 const Hash = (function () {
   const SIM_KEYS = ['runs', 'days', 'pattern', 'hours', 'disc', 'buy'];
-  const SIMPLE = [['alt', 'selectedAlt'], ['node', 'node'], ['metric', 'metric'], ['sort', 'sort'], ['cmpgroup', 'cmpGroup'], ['group', 'group'],
+  const SIMPLE = [['lang', 'lang'], ['theme', 'theme'], ['alt', 'selectedAlt'], ['node', 'node'], ['metric', 'metric'], ['sort', 'sort'], ['cmpgroup', 'cmpGroup'], ['group', 'group'],
     ['cont', 'contMetric']];
 
   /* Lists are comma separated: only '%' and ',' are escaped inside an id (the URL encoding of the whole hash does the rest). */
@@ -21,7 +21,7 @@ const Hash = (function () {
   const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
 
   function params(hash) {
-    try { return new URLSearchParams(String(hash || '').replace(/^#/, '')); } catch (e) { return new URLSearchParams(''); }
+    return new URLSearchParams(String(hash || '').replace(/^#/, ''));
   }
 
   /* Reads the keys of the link into a patch of the state (unknown or invalid values are dropped). */
@@ -29,8 +29,6 @@ const Hash = (function () {
     const p = params(hash);
     const patch = {};
     const get = function (key) { return p.has(key) ? p.get(key) : undefined; };
-    if (get('lang') !== undefined) { patch.lang = get('lang'); }
-    if (get('theme') !== undefined) { patch.theme = get('theme'); }
     SIMPLE.forEach(function (pair) { if (get(pair[0]) !== undefined) { patch[pair[1]] = get(pair[0]); } });
     if (get('over') === '0' || get('over') === '1') { patch.showOver = get('over') === '1'; }
     const cmp = get('cmp');
@@ -53,8 +51,6 @@ const Hash = (function () {
   function serialize(state, ctx) {
     const d = State.defaults(ctx);
     const out = new URLSearchParams();
-    if (state.lang !== d.lang) { out.set('lang', state.lang); }
-    if (state.theme !== d.theme) { out.set('theme', state.theme); }
     SIMPLE.forEach(function (pair) {
       const value = state[pair[1]];
       if (value !== null && value !== d[pair[1]]) { out.set(pair[0], value); }

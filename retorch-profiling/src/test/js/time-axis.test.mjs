@@ -4,10 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
-import path from 'node:path';
-import {JS_DIR} from './helpers/load.mjs';
+import {load} from './helpers/load.mjs';
 
 test('time axis links zoom, including after a dispatch throws', () => {
   const handlers = {};
@@ -16,9 +13,8 @@ test('time axis links zoom, including after a dispatch throws', () => {
   const instances = {usage: {on(name, fn) { handlers.usage = fn; }}, graphChart: {
     on(name, fn) { handlers.graph = fn; }, dispatchAction(action) { calls.push(action); if (fail) throw Error('dispatch'); }
   }};
-  const context = vm.createContext({Theme: {colors: () => ({line: 'line', muted: 'muted'})}, Fmt: {dur() {}}, ChartStyle: {axis: (f, extra) => extra}});
-  const source = fs.readFileSync(path.join(JS_DIR, 'charts/time-axis.js'), 'utf8');
-  const {ChartTimeAxis} = vm.runInContext(source + '\n;({ChartTimeAxis})', context);
+  const {ChartTimeAxis} = load(['charts/time-axis.js'], ['ChartTimeAxis'], {globals: {
+    Theme: {colors: () => ({line: 'line', muted: 'muted'})}, Fmt: {dur() {}}, ChartStyle: {axis: (f, extra) => extra}}});
   const time = ChartTimeAxis.create(id => instances[id]);
   const f = {root: 16, w: 800, narrow: false, text: 14};
   time.setTimeSpan(120);

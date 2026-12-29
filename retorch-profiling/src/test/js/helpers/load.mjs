@@ -11,6 +11,9 @@ import {fileURLToPath} from 'node:url';
 
 export const JS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../main/resources/usageprofile/js');
 
+/* A plain copy of a value built inside the vm context (it has other prototypes), so it can be compared by value. */
+export const plain = (value) => JSON.parse(JSON.stringify(value));
+
 /* files: script names relative to js/ (e.g. 'format.js'); names: the namespaces to return (e.g. ['Fmt']). */
 export function load(files, names, options) {
   const opts = options || {};
@@ -32,6 +35,8 @@ export function load(files, names, options) {
     console, URLSearchParams, encodeURIComponent, decodeURIComponent
   };
   sandbox.window.document = documentStub;
+  // options.globals: the stubs a test needs, over the ones above
+  Object.assign(sandbox, opts.globals);
   const context = vm.createContext(sandbox);
   const source = files.map((f) => fs.readFileSync(path.join(JS_DIR, f), 'utf8')).join('\n');
   return vm.runInContext(source + '\n;({' + names.join(',') + '})', context, {filename: files.join('+')});

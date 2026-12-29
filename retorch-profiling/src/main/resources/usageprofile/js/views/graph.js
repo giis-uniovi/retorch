@@ -8,6 +8,8 @@
    vm: {layout: Gantt rows with durations, nodeId: selected TJob id or null, onSelect(id|null): called when a bar or the background is clicked}. */
 const GraphView = (function () {
   const SEGMENTS = [['graph.setup', 'tjob-setup'], ['graph.exec', 'tjob-testexec'], ['graph.teardown', 'tjob-teardown']];
+  /* Positions of the data of a bar (ECharts needs an array), see value(). */
+  const DIM = {row: 0, start: 1, execStart: 2, teardownStart: 3, end: 4, id: 5, noData: 6};
   let root = null;
   let listKey = '';
 
@@ -27,11 +29,12 @@ const GraphView = (function () {
   function bar(selectedId) {
     return function (params, api) {
       const v = {
-        row: api.value(0), s: api.value(1), a: api.value(2), b: api.value(3), e: api.value(4), id: api.value(5), noData: api.value(6)
+        row: api.value(DIM.row), s: api.value(DIM.start), a: api.value(DIM.execStart), b: api.value(DIM.teardownStart), e: api.value(DIM.end),
+        id: api.value(DIM.id), noData: api.value(DIM.noData)
       };
       const h = api.size([0, 1])[1] * 0.62;
       const c = Theme.colors();
-      const fill = function (i) { return Charts.pattern(Fmt.PHASE_PATTERNS[SEGMENTS[i][1]], c.phase[SEGMENTS[i][1]]); };
+      const fill = function (i) { return Charts.pattern(Charts.PHASE_PATTERNS[SEGMENTS[i][1]], c.phase[SEGMENTS[i][1]]); };
       const children = v.noData
         ? [rect(api, v.s, v.e, v.row, h, {fill: c.line, stroke: c.muted, lineDash: [4, 3], lineWidth: 1})]
         : [rect(api, v.s, v.a, v.row, h, {fill: fill(0)}), rect(api, v.a, v.b, v.row, h, {fill: fill(1)}),
@@ -56,7 +59,7 @@ const GraphView = (function () {
   function legendSeries(rows, f) {
     const c = Theme.colors();
     return SEGMENTS.map(function (p, i) {
-      const s = {name: I18n.t(p[0]), type: 'bar', data: [], color: c.phase[p[1]], itemStyle: {decal: Charts.decal(Fmt.PHASE_PATTERNS[p[1]])}};
+      const s = {name: I18n.t(p[0]), type: 'bar', data: [], color: c.phase[p[1]], itemStyle: {decal: Charts.decal(Charts.PHASE_PATTERNS[p[1]])}};
       if (i === 0) { s.markArea = {silent: true, data: stageBands(rows, f)}; }
       return s;
     });
@@ -65,7 +68,7 @@ const GraphView = (function () {
   function tooltip(lay) {
     return function (p) {
       if (p.seriesType !== 'custom') { return ''; }
-      const r = lay.byId[p.data[5]];
+      const r = lay.byId[p.data[DIM.id]];
       const lines = [Html.t`<b>${r.node.id}</b> · ${I18n.t('graph.stage', {n: r.node.stage})}`];
       if (r.noData) { return Html.str(Html.join(lines.concat([Html.t`<i>${I18n.t('graph.noData')}</i>`]), '<br>')); }
       return Html.str(Html.join(lines.concat([
@@ -98,12 +101,12 @@ const GraphView = (function () {
         axisLabel: {color: c.muted, fontSize: f.text, width: frame.left - 12, overflow: 'truncate'}}),
       dataZoom: Charts.timeZoom(f),
       series: legendSeries(lay.rows, f).concat([
-        {type: 'custom', name: 'tjobs', renderItem: bar(vm.nodeId), encode: {x: [1, 4], y: 0}, z: 4, data: lay.rows.map(value)}])
+        {type: 'custom', name: 'tjobs', renderItem: bar(vm.nodeId), encode: {x: [DIM.start, DIM.end], y: DIM.row}, z: 4, data: lay.rows.map(value)}])
     });
     Charts.linkZoom('graphChart');
     describeChart(lay);
     // every render has a new chart instance (Charts.mk), so the handlers never accumulate
-    chart.on('click', function (p) { if (p.seriesType === 'custom') { vm.onSelect(p.data[5]); } });
+    chart.on('click', function (p) { if (p.seriesType === 'custom') { vm.onSelect(p.data[DIM.id]); } });
     chart.getZr().on('click', function (e) { if (!e.target) { vm.onSelect(null); } });
   }
 

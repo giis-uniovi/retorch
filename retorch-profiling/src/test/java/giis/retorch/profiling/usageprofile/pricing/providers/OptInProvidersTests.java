@@ -4,6 +4,8 @@
  */
 package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import static giis.retorch.profiling.Base.stream;
+import static giis.retorch.profiling.Base.NO_HTTP;
 import static giis.retorch.profiling.Base.MAPPER;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
@@ -17,12 +19,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,9 +44,6 @@ public class OptInProvidersTests {
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
-    private static final IHttpClient DOWN = url -> {
-        throw new IOException("down");
-    };
 
     static InputStream resource(String name) throws IOException {
         InputStream in = OptInProvidersTests.class.getResourceAsStream(RES + name);
@@ -57,7 +54,7 @@ public class OptInProvidersTests {
     }
 
     private static InputStream text(String json) {
-        return new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
+        return stream(json);
     }
 
     private static PriceCatalog.VmOffer vm(PriceCatalog catalog, String name) {
@@ -286,7 +283,7 @@ public class OptInProvidersTests {
 
     @Test
     public void testNothingEnabledLeavesTheCacheKeyAsBefore() {
-        PriceProviderRegistry registry = PriceProviderFactory.standard(DOWN);
+        PriceProviderRegistry registry = PriceProviderFactory.standard(NO_HTTP);
         assertEquals("azure=a;aws=", registry.regionsKey(Base.azureAws("a", null)));
         assertEquals("azure=a;aws=;oracle=global;ibm=us-south,eu-de",
                 registry.regionsKey(Base.azureAws("a", "").with("oracle", "global").with("ibm", "us-south, eu-de")));
@@ -298,7 +295,7 @@ public class OptInProvidersTests {
         Properties props = new Properties();
         props.setProperty("usageprofile-regions-oracle", "global");
         props.setProperty("usageprofile-regions-ibm", " eu-de , us-south ");
-        PriceProviderRegistry registry = PriceProviderFactory.standard(DOWN);
+        PriceProviderRegistry registry = PriceProviderFactory.standard(NO_HTTP);
         ProviderRegions regions = new PriceSource(registry).setRegions("azure", "westeurope").setRegions("aws", "eu-west-1")
                 .setRegionsFromSystemProperties(props).regions();
         assertEquals(java.util.Arrays.asList("global"), regions.regions("oracle"));

@@ -4,8 +4,6 @@
  */
 /* Wires the page and coordinates state, navigation and partial renders. */
 const Controller = (function () {
-  const SOURCE = {ui: 'ui', hash: 'hash', start: 'start'};
-
   let data = null;
   let profile = null;
   let store = null;
@@ -53,16 +51,16 @@ const Controller = (function () {
   }
 
   /* The language and the theme chosen by the user are remembered; the ones a link gives are applied only. */
-  function applyPreferences(changed, source) {
-    if (changed.indexOf('lang') >= 0) { I18n.set(state().lang, source === SOURCE.ui); I18n.apply(); }
-    if (changed.indexOf('theme') >= 0) { Theme.set(state().theme, source === SOURCE.ui); }
+  function applyPreferences(changed, remember) {
+    if (changed.indexOf('lang') >= 0) { I18n.set(state().lang, remember); I18n.apply(); }
+    if (changed.indexOf('theme') >= 0) { Theme.set(state().theme, remember); }
   }
 
   /* After a change: preferences, the hash, the views that depend on it (but not the units in skip). Returns the changed keys. */
-  function commit(changed, source, skip) {
+  function commit(changed, remember, skip) {
     const all = changed.concat(keepSelectionVisible());
     if (!all.length) { return all; }
-    applyPreferences(all, source);
+    applyPreferences(all, remember);
     navigation.write();
     Accessibility.keepFocus(function () {
       renderUnits(RenderPlan.plan(all, skip));
@@ -71,11 +69,11 @@ const Controller = (function () {
   }
 
   /* options: announce ('alt' | 'node' | 'cmp': what to tell assistive technologies), focus ('panel' | 'item': where the focus goes
-     after a TJob change), skip (units not to render: the control the user just used already shows the change), source. */
+     after a TJob change), skip (units not to render: the control the user just used already shows the change). */
   function act(patch, options) {
     const o = options || {};
     const previousNode = state().node;
-    const changed = commit(store.update(patch), o.source || SOURCE.ui, o.skip);
+    const changed = commit(store.update(patch), true, o.skip);
     if (o.announce === 'alt') {
       const alt = profile.find(state().selectedAlt);
       if (alt) { Accessibility.announce(profile.label(alt) + ': ' + Fmt.usd(alt.total)); }
@@ -115,7 +113,7 @@ const Controller = (function () {
   function onHashChange() {
     const pending = simulator.cancel();
     const patch = navigation.read({lang: state().lang, theme: state().theme});
-    const changed = commit(store.update(patch), SOURCE.hash);
+    const changed = commit(store.update(patch), false);
     if (pending && RenderPlan.plan(changed).indexOf('sim') < 0) { simulator.render(); }
   }
 
@@ -169,7 +167,7 @@ const Controller = (function () {
     const link = navigation.read({lang: I18n.lang(), theme: Theme.mode()});
     store.update(link);
     keepSelectionVisible();
-    applyPreferences(['lang', 'theme'], SOURCE.start);
+    applyPreferences(['lang', 'theme'], false);
     Charts.setTimeSpan(Math.max(data.timeline.t.length ? data.timeline.t[data.timeline.t.length - 1] : 0, profile.span()));
     renderUnits(RenderPlan.everything);
     bind();

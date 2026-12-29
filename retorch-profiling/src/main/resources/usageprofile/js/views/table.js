@@ -12,9 +12,9 @@ const TableView = (function () {
   function mount(rootEl) { root = rootEl; }
 
   function render(vm) {
-    const cols = [['table.alt'], ['table.type'], ['table.region'], ['table.total'], ['table.used'], ['table.over']];
+    const cols = ['table.alt', 'table.type', 'table.region', 'table.total', 'table.used', 'table.over'];
     const head = Html.t`<caption id="tableCaption" class="vh">${I18n.t('table.title')}</caption><thead><tr><th scope="col"><span class="vh">${I18n.t('cmp.pick')}</span></th>${
-      cols.map(function (c) { return Html.t`<th scope="col">${I18n.t(c[0])}</th>`; })}</tr></thead>`;
+      cols.map(function (c) { return Html.t`<th scope="col">${I18n.t(c)}</th>`; })}</tr></thead>`;
     const cell = function (key, text) { return Html.t`<td data-label="${I18n.t('table.' + key)}">${text}</td>`; };
     const rows = vm.rows.map(function (r) {
       return Html.t`<tr class="alt ${r.picked ? 'sel' : ''}" data-id="${r.id}"><td class="c-pick"><label class="cell-check"><input type="checkbox" data-act="pick" data-cmp="${r.id}" aria-label="${I18n.t('cmp.pick') + ' ' + r.label}"${

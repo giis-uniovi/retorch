@@ -14,7 +14,6 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -23,7 +22,7 @@ import java.util.stream.Collectors;
  * the same placeholder engine as the scripts. It is a pure function of its arguments: it only reads the templates from
  * the classpath and never touches the file system (see {@link OrchestrationWriter} for the side effects).
  */
-public class JenkinsfileRenderer implements IRetorchOrchestrator {
+public class JenkinsfileRenderer {
 
     private static final String TEMPLATES = "generictemplates/";
 
@@ -42,7 +41,13 @@ public class JenkinsfileRenderer implements IRetorchOrchestrator {
         this.customJenkinsPostSteps = customJenkinsPostSteps;
     }
 
-    @Override
+    /**
+     * Renders the whole pipeline of the plan.
+     *
+     * @param plan   plan with the activities sorted by stage
+     * @param config the CI configuration (agent, SUT location, application URL, profiling)
+     * @return the text of the pipeline file
+     */
     public String render(ExecutionPlan plan, RetorchConfig config) {
         Map<String, String> values = new HashMap<>();
         values.put("${AGENT_LABEL}", config.agentCIName());
@@ -56,7 +61,7 @@ public class JenkinsfileRenderer implements IRetorchOrchestrator {
 
     private String renderStages(ExecutionPlan plan, RetorchConfig config) {
         List<String> stages = new ArrayList<>();
-        for (Map.Entry<Integer, LinkedList<Activity>> stage : new TreeMap<>(plan.getSortedActivities()).entrySet()) {
+        for (Map.Entry<Integer, LinkedList<Activity>> stage : plan.getSortedActivities().entrySet()) {
             String tJobs = stage.getValue().stream()
                     .map(activity -> renderTJob(activity.getTJob(), stage.getKey(), config))
                     .collect(Collectors.joining("\n"));

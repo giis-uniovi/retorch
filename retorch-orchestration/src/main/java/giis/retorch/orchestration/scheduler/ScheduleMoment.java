@@ -10,28 +10,25 @@ import giis.retorch.orchestration.model.TJob;
 import java.util.LinkedList;
 import java.util.List;
 
-/**
- * The {@code ScheduleStruct}  provides a structure to store the {@code Resource}s and the  {@code TJob}s available.
- *It also provides the necessary methods to check if  {@code Resource}s and the  {@code TJob}s are already contained
- */
-public class ScheduleStruct {
+/** One moment of the schedule: the TJobs that run in it and the resources still available. */
+class ScheduleMoment {
 
     private final List<Resource> resourcesAvailable;//Resources available
     private final List<TJob> listTJobs; //List with all the TJobs contained
 
-    public ScheduleStruct(List<Resource> listResources) {
+    ScheduleMoment(List<Resource> listResources) {
         this.resourcesAvailable = listResources;
         this.listTJobs = new LinkedList<>();
     }
 
-    public List<Resource> getResourcesAvailable() {
+    List<Resource> getResourcesAvailable() {
         return resourcesAvailable;
     }
-    public List<TJob> getListTJobs() {
+    List<TJob> getListTJobs() {
         return listTJobs;
     }
 
-    public boolean addTJob(TJob tJob) {
+    boolean addTJob(TJob tJob) {
         List<Resource> resourcesRequiredByTJob = tJob.getListResourceClasses();
         if (resourcesAvailable.containsAll(resourcesRequiredByTJob)) {
             resourcesRequiredByTJob.forEach(resourcesAvailable::remove);
@@ -41,6 +38,4 @@ public class ScheduleStruct {
             return false;
         }
     }
-
-
 }

@@ -73,8 +73,4 @@ public class Capacity {
     public void setQuantity(double quantity) {
         this.quantity = quantity;
     }
-
-    public void addQuantity(double number) {
-        this.quantity += number;
-    }
 }

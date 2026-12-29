@@ -43,6 +43,20 @@ public class SutDetectorTests {
     }
 
     @Test
+    public void testUrlsAreNormalizedToHttpsWithoutCredentialsOrPort() {
+        String[][] cases = {
+                {"git@github.com:giis/retorch.git", "https://github.com/giis/retorch"},
+                {"ssh://git@host.com:2222/org/repo.git/", "https://host.com/org/repo"},
+                {"https://user:token@host.com:8443/org/repo.git", "https://host.com/org/repo"},
+                {"http://host/org/repo", "https://host/org/repo"},
+                {" git://h/x.git ", "https://h/x"},
+                {"ftp://host/x", ""}, {"file:///x", ""}, {"git@host:", ""}, {"user@host", ""}, {"", ""}};
+        for (String[] url : cases) {
+            assertEquals(url[0], url[1], SutDetector.normalizeUrl(url[0]));
+        }
+    }
+
+    @Test
     public void testSutAndBranchComeFromTheWorkspaceGitFilesWhenThereIsNoEnvironment() throws IOException {
         File git = tmp.newFolder("ws", ".git");
         Files.write(new File(git, "config").toPath(), ("[core]\n\tbare = false\n[remote \"origin\"]\n\turlAlias = ignored\n"

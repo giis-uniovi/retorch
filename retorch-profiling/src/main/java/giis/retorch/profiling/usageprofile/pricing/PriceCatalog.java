@@ -152,11 +152,6 @@ public final class PriceCatalog {
         return new Builder();
     }
 
-    /** A new catalog with the offers and warnings of both; date and regions are those of this catalog. */
-    public PriceCatalog merge(PriceCatalog other) {
-        return toBuilder().merge(other).build();
-    }
-
     /** A new catalog like this one with more warnings at the end. */
     public PriceCatalog withWarnings(List<String> more) {
         Builder b = toBuilder();

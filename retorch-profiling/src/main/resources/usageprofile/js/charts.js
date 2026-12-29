@@ -6,13 +6,6 @@
 const Charts = (function () {
   const engine = ChartEngine.create(echarts);
   const time = ChartTimeAxis.create(engine.get);
-  const mk = engine.mk, resizeAll = engine.resizeAll, dispose = engine.dispose;
-  const setHeight = engine.setHeight, describe = engine.describe;
-  const setTimeSpan = time.setTimeSpan, timeFrame = time.timeFrame, timeAxis = time.timeAxis;
-  const timeZoom = time.timeZoom, linkZoom = time.linkZoom;
-  const fonts = ChartStyle.fonts, axis = ChartStyle.axis, legend = ChartStyle.legend;
-  const ARIA_DECAL = ChartPatterns.ARIA_DECAL, decal = ChartPatterns.decal;
-  const pattern = ChartPatterns.pattern, cyclePattern = ChartPatterns.cyclePattern;
   /* Semantic table with the data of a chart, inside a keyboard-scrollable labelled region. rows: [[rowHeader, cell...]] */
   function dataTable(id, caption, head, rows) {
     const capId = id + 'Cap';
@@ -24,87 +17,19 @@ const Charts = (function () {
       caption}</caption><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`);
   }
 
-  /* ---- charts ---- */
-  const stat = function (values) {
-    const peak = values.length ? Math.max.apply(null, values) : 0;
-    return {peak: peak, avg: values.length ? values.reduce(function (s, v) { return s + v; }, 0) / values.length : 0};
-  };
-
-  function usageSummary(timeline) {
-    const rows = [['usage.cpu', timeline.cpu], ['usage.mem', timeline.memGb], ['usage.disk', timeline.diskGb]].map(function (r) {
-      const s = stat(r[1]);
-      return {name: I18n.t(r[0]), peak: s.peak, avg: s.avg};
-    });
-    const text = I18n.t('usage.title') + '. ' + I18n.t('desc.usage', {dur: Fmt.dur(timeline.t.length ? timeline.t[timeline.t.length - 1] : 0),
-      cpu: Fmt.num(rows[0].peak, 2), mem: Fmt.num(rows[1].peak, 2), disk: Fmt.num(rows[2].peak, 2)});
-    describe('usage', text);
-    dataTable('usageData', I18n.t('usage.title'), [I18n.t('data.metric'), I18n.t('data.peak'), I18n.t('data.avg')],
-      rows.map(function (r) { return [r.name, Fmt.num(r.peak, 2), Fmt.num(r.avg, 2)]; }));
-  }
-
-  function usage(timeline) {
-    const colors = Theme.colors().series;
-    const f = fonts('usage');
-    const c = Theme.colors();
-    const frame = timeFrame(f);
-    const xy = function (values) { return values.map(function (v, i) { return [timeline.t[i], v]; }); };
-    const line = function (key, nameKey, data, extra) {
-      return Object.assign({name: I18n.t(nameKey), type: 'line', showSymbol: false, data: data, color: colors[key], lineStyle: {width: 2}}, extra);
-    };
-    const chart = mk('usage', {
-      tooltip: {trigger: 'axis', valueFormatter: function (v) { return Fmt.num(v, 2); }}, legend: legend(f, {top: 0}),
-      grid: {left: frame.left, right: frame.right, top: f.root * 3, bottom: f.root * 3.4},
-      xAxis: timeAxis(f, {splitLine: {show: false}}),
-      yAxis: [axis(f, {type: 'value', name: I18n.t('usage.axisLeft'), nameGap: f.root * 0.6, nameTextStyle: {color: c.muted, fontSize: f.text, align: 'left'}}),
-        axis(f, {type: 'value', name: I18n.t('usage.axisRight'), splitLine: {show: false}, nameGap: f.root * 0.6, nameTextStyle: {color: c.muted, fontSize: f.text, align: 'right'}})],
-      // The wheel zooms only with Ctrl and touch drags are not captured, so the chart never traps page scrolling.
-      dataZoom: timeZoom(f),
-      series: [
-        line('cpu', 'usage.cpu', xy(timeline.cpu)), line('mem', 'usage.mem', xy(timeline.memGb), {lineStyle: {width: 2, type: 'dashed'}}),
-        line('disk', 'usage.disk', xy(timeline.diskGb), {yAxisIndex: 1, lineStyle: {width: 2, type: 'dotted'}})]
-    });
-    linkZoom('usage');
-    usageSummary(timeline);
-    return chart;
-  }
-
-  /* rows: [{label, provider, kind, used, over}] already sorted and converted to the metric; opts: {showOver, pct, onClick(index)}. */
-  function alternatives(rows, opts) {
-    const f = fonts('compare');
-    const formatter = opts.pct ? Fmt.pct : Fmt.usd;
-    const colors = Theme.colors().series;
-    const stacks = [{name: I18n.t('alt.used'), color: colors.used, pattern: 'solid', values: rows.map(function (r) { return r.used; })}];
-    if (opts.showOver) {
-      stacks.push({name: I18n.t('alt.over'), color: colors.over, pattern: Fmt.PHASE_PATTERNS.oversubscription,
-        values: rows.map(function (r) { return r.over; })});
-    }
-    setHeight('compare', Math.max(f.root * 16, rows.length * f.root * 2.1 + f.root * 6));
-    const totals = rows.map(function (r) { return r.used + r.over; });
-    const chart = stacked('compare', {
-      categories: rows.map(function (r) { return r.label; }), providers: rows.map(function (r) { return r.provider; }),
-      kinds: rows.map(function (r) { return r.kind; }), stacks: stacks, horizontal: true, format: formatter,
-      axisName: I18n.t(opts.pct ? 'alt.axisPct' : 'alt.axisUsd'),
-      description: I18n.t('alt.title') + '. ' + I18n.t('desc.compare', {n: rows.length, min: formatter(Math.min.apply(null, totals.concat([0]))),
-        max: formatter(Math.max.apply(null, totals.concat([0])))})
-    });
-    chart.on('click', function (p) { opts.onClick(p.dataIndex); });
-    return chart;
-  }
-
   /* entries: [{name, value, color, pattern}]; title names the chart for assistive technologies. */
   function pie(id, entries, title) {
-    const f = fonts(id);
+    const f = ChartStyle.fonts(id);
     const total = entries.reduce(function (s, e) { return s + e.value; }, 0);
     const parts = entries.map(function (e) { return e.name + ' ' + Fmt.num(total ? 100 * e.value / total : 0, 0) + ' %'; }).join(', ');
-    return mk(id, ChartOptions.pie(f, entries), title + '. ' + I18n.t('desc.pie', {parts: parts}));
+    return engine.mk(id, ChartOptions.pie(f, entries), title + '. ' + I18n.t('desc.pie', {parts: parts}));
   }
 
   function stacked(id, spec) {
-    return mk(id, ChartOptions.stacked(fonts(id), spec), spec.description);
+    return engine.mk(id, ChartOptions.stacked(ChartStyle.fonts(id), spec), spec.description);
   }
 
-  return {setTimeSpan: setTimeSpan, timeFrame: timeFrame, timeAxis: timeAxis, timeZoom: timeZoom, linkZoom: linkZoom, mk: mk, resizeAll: resizeAll, dispose: dispose, setHeight: setHeight,
-    axis: axis, legend: legend, fonts: fonts, describe: describe,
-    dataTable: dataTable, ARIA_DECAL: ARIA_DECAL, decal: decal, pattern: pattern, cyclePattern: cyclePattern,
-    usage: usage, alternatives: alternatives, pie: pie, stacked: stacked};
+  /* What the views use to draw: one facade over ChartEngine, ChartTimeAxis, ChartStyle and ChartPatterns, plus the two generic
+     charts (pie, stacked bars) and the table with the data of a chart. */
+  return Object.assign({dataTable: dataTable, pie: pie, stacked: stacked}, engine, time, ChartStyle, ChartPatterns);
 })();

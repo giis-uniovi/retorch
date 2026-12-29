@@ -53,11 +53,8 @@ public final class SutDetector {
         if (raw == null || raw.isEmpty()) {
             return "";
         }
-        String u = raw.trim();
-        if (isScpLike(u)) {
-            u = HTTPS + u.substring(u.indexOf('@') + 1).replaceFirst(":", "/");
-        }
-        u = withHttps(u);
+        // user@host:path, the short form of the ssh addresses
+        String u = withHttps(raw.trim().replaceFirst("^[\\w.-]+@([\\w.-]+):(.+)$", HTTPS + "$1/$2"));
         if (u == null) {
             return "";
         }
@@ -65,27 +62,8 @@ public final class SutDetector {
         int slash = rest.indexOf('/');
         String host = slash < 0 ? rest : rest.substring(0, slash);
         String path = slash < 0 ? "" : rest.substring(slash);
-        host = stripPort(host.substring(host.lastIndexOf('@') + 1));
+        host = host.substring(host.lastIndexOf('@') + 1).replaceFirst(":\\d+$", "");
         return HTTPS + host + stripGitSuffix(path);
-    }
-
-    /** {@code user@host:path}: word characters, dots and dashes around the {@code @}, then a colon and something else. */
-    private static boolean isScpLike(String u) {
-        int at = u.indexOf('@');
-        int colon = at < 0 ? -1 : u.indexOf(':', at + 1);
-        return at > 0 && colon > at + 1 && colon < u.length() - 1
-                && isWordDotDash(u, 0, at) && isWordDotDash(u, at + 1, colon);
-    }
-
-    private static boolean isWordDotDash(String s, int from, int to) {
-        for (int i = from; i < to; i++) {
-            char c = s.charAt(i);
-            boolean word = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_';
-            if (!word && c != '.' && c != '-') {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** The URL with its scheme (ssh, git, http or https) replaced by https, or null if it has another scheme or none. */
@@ -96,20 +74,6 @@ public final class SutDetector {
             }
         }
         return null;
-    }
-
-    /** Removes a trailing {@code :digits}. */
-    private static String stripPort(String host) {
-        int colon = host.lastIndexOf(':');
-        if (colon < 0 || colon == host.length() - 1) {
-            return host;
-        }
-        for (int i = colon + 1; i < host.length(); i++) {
-            if (host.charAt(i) < '0' || host.charAt(i) > '9') {
-                return host;
-            }
-        }
-        return host.substring(0, colon);
     }
 
     /** Removes the trailing slashes and then a {@code .git} suffix. */

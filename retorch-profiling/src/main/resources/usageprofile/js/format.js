@@ -2,15 +2,8 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-/* Locale-aware formatting helpers and the fill patterns that tell the phases apart without colour (the colours are in the CSS, see
-   Theme.colors(); the lists of phases, kinds and objects come from the model). */
+/* Locale-aware formatting helpers. */
 const Fmt = (function () {
-  /* Second, non-colour cue for every phase: a fill pattern (see Charts.decal / Charts.pattern). */
-  const PHASE_PATTERNS = {
-    'COI-setup': 'dots', 'tjob-setup': 'stripes', 'tjob-testexec': 'solid',
-    'tjob-teardown': 'backStripes', 'coi-teardown': 'horizontal', 'oversubscription': 'vertical'
-  };
-
   function lang() { return I18n.lang(); }
 
   function num(v, digits) {
@@ -39,14 +32,7 @@ const Fmt = (function () {
   }
 
 
-  /* Colour of the n-th item of a categorical series (TJobs, containers, simulator lines): the --cycle-* palette of the theme. */
-  function cycleColor(index) {
-    const cycle = Theme.colors().cycle;
-    return cycle[index % cycle.length];
-  }
-
   return {
-    PHASE_PATTERNS: PHASE_PATTERNS,
-    num: num, usd: usd, pct: pct, dur: dur, date: date, orDash: orDash, cycleColor: cycleColor
+    num: num, usd: usd, pct: pct, dur: dur, date: date, orDash: orDash
   };
 })();

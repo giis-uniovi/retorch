@@ -15,7 +15,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /** Builds activities and resource dependencies between adjacent schedule moments. */
@@ -24,13 +23,11 @@ final class ActivityBuilder {
 	private ActivityBuilder() {
 	}
 
-	static List<Activity> build(Scheduling schedule) {
+	static List<Activity> build(Schedule schedule) {
 		List<Activity> result = new ArrayList<>();
 		List<Activity> previousActivities = Collections.emptyList();
 		List<Resource> previousResources = Collections.emptyList();
-		Map<Integer, ScheduleStruct> moments = schedule.getListMoments();
-		for (int time = 1; time <= moments.size(); time++) {
-			ScheduleStruct moment = moments.get(time);
+		for (ScheduleMoment moment : schedule.getMoments()) {
 			List<Activity> currentActivities = new ArrayList<>();
 			for (TJob job : moment.getListTJobs()) {
 				Activity activity = new Activity(job);

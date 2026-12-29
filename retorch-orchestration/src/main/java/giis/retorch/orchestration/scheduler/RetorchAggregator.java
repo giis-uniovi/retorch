@@ -4,6 +4,7 @@
  */
 package giis.retorch.orchestration.scheduler;
 
+import giis.retorch.orchestration.exception.NotValidSystemException;
 import giis.retorch.orchestration.classifier.ResourceSerializer;
 import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.SystemUnderTest;
@@ -73,6 +74,4 @@ public class RetorchAggregator {
 		result.sort(Comparator.comparing(TestGrouping::resourceOrder).thenComparing(TestGrouping::testOrder));
 		return result;
 	}
-
-
 }

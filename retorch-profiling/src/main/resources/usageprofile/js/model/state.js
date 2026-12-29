@@ -5,12 +5,10 @@
 /* Model: the only mutable state of the page, one owner for what the user chose (language, theme, selected alternative and TJob,
    comparison, filters, chart options, simulator inputs). Values are plain data (strings, numbers, booleans, arrays): they are
    compared and serialised as JSON, so any state can be written to the URL and read back (model/hash.js).
-   State.create(ctx) -> {get, defaults, update, subscribe}; update(patch) validates every value (invalid ones are ignored) and
+   State.create(ctx) -> {get, update}; update(patch) validates every value (invalid ones are ignored) and
    returns the changed keys. ctx (what is valid in this page): {langs, themes, altIds, nodeIds, providers, kinds, regions,
    cheapestIds, buyKeys, lang, defaultLang}. */
 const State = (function () {
-  const LANGS = ['es', 'en', 'fr', 'de'];
-  const THEMES = ['auto', 'light', 'dark'];
   const ENUMS = {
     metric: ['usd', 'pct'], sort: ['cost', 'provider', 'over'], cmpGroup: ['phase', 'tjob'], group: ['phase', 'object'],
     contMetric: ['storage', 'mem', 'cpu']
@@ -42,8 +40,8 @@ const State = (function () {
   function sanitize(patch, ctx) {
     const out = {};
     const p = patch || {};
-    if (has(ctx.langs || LANGS, p.lang)) { out.lang = p.lang; }
-    if (has(ctx.themes || THEMES, p.theme)) { out.theme = p.theme; }
+    if (has(ctx.langs, p.lang)) { out.lang = p.lang; }
+    if (has(ctx.themes, p.theme)) { out.theme = p.theme; }
     if (has(ctx.altIds, p.selectedAlt)) { out.selectedAlt = p.selectedAlt; }
     if (p.node === null || has(ctx.nodeIds, p.node)) { out.node = p.node; }
     if (typeof p.showOver === 'boolean') { out.showOver = p.showOver; }
@@ -95,7 +93,6 @@ const State = (function () {
 
   function create(ctx) {
     let state = freezeState(Object.assign(defaults(ctx), sanitize({lang: ctx.lang}, ctx)));
-    const subscribers = [];
 
     /* Applies the valid part of a patch (filters and sim merge key by key) and returns the top level keys that changed. */
     function update(patch) {
@@ -106,22 +103,13 @@ const State = (function () {
         const value = key === 'filters' || key === 'sim' ? Object.assign({}, state[key], clean[key]) : clean[key];
         if (!sameJson(value, state[key])) { next[key] = value; changed.push(key); }
       });
-      if (changed.length) {
-        state = freezeState(next);
-        subscribers.slice().forEach(function (fn) { fn(changed.slice(), state); });
-      }
+      if (changed.length) { state = freezeState(next); }
       return changed;
     }
 
     return {
       get: function () { return state; },
-      defaults: function () { return defaults(ctx); },
       update: update,
-      /* fn(changedKeys, state) is called after every update that changes something; returns the function that unsubscribes. */
-      subscribe: function (fn) {
-        subscribers.push(fn);
-        return function () { const at = subscribers.indexOf(fn); if (at >= 0) { subscribers.splice(at, 1); } };
-      },
       ctx: ctx
     };
   }

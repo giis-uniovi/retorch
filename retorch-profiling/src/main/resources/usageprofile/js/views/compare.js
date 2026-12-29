@@ -13,7 +13,7 @@ const CompareView = (function () {
   function stacks(vm) {
     const byPhase = vm.group === 'phase';
     return vm.keys.map(function (k, n) {
-      const style = byPhase ? View.phaseStyle(k) : {name: k, color: Fmt.cycleColor(n), pattern: Charts.cyclePattern(n)};
+      const style = byPhase ? View.phaseStyle(k) : {name: k, color: Theme.cycleColor(n), pattern: Charts.cyclePattern(n)};
       return Object.assign(style, {values: vm.values[k]});
     }).filter(function (s) { return s.values.some(function (v) { return v > 0; }); });
   }

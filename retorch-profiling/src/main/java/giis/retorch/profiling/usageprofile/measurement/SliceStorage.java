@@ -19,7 +19,7 @@ final class SliceStorage {
 	double recordTJob(double layersGb, Map<String, List<Sample>> samples, Map<String, ContainerInfo> containers,
 			double sec) {
 		Map<String, Double> images = new HashMap<>();
-		double imagesAndVolumesGb = 0;
+		double volumesGb = 0;
 		for (Map.Entry<String, ContainerInfo> entry : containers.entrySet()) {
 			ContainerInfo info = entry.getValue();
 			List<Sample> history = samples.get(entry.getKey());
@@ -28,29 +28,23 @@ final class SliceStorage {
 			if (sec < firstSeen) {
 				continue;
 			}
-			imagesAndVolumesGb += info.volumeGb;
+			volumesGb += info.volumeGb;
+			images.merge(info.image, info.imageGb, Math::max);
 			globalImages.merge(info.image, info.imageGb, Math::max);
-			Double known = images.get(info.image);
-			if (known == null) {
-				imagesAndVolumesGb += info.imageGb;
-				images.put(info.image, info.imageGb);
-			} else if (info.imageGb > known) {
-				imagesAndVolumesGb += info.imageGb - known;
-				images.put(info.image, info.imageGb);
-			}
 		}
-		double tjobGb = layersGb + imagesAndVolumesGb;
-		double tjobImagesGb = 0;
-		for (double imageGb : images.values()) {
-			tjobImagesGb += imageGb;
-		}
-		ownGb += tjobGb - tjobImagesGb;
-		return tjobGb;
+		double exclusiveGb = layersGb + volumesGb;
+		ownGb += exclusiveGb;
+		return exclusiveGb + total(images);
 	}
 
 	double globalDiskGb() {
-		double total = ownGb;
-		for (double imageGb : globalImages.values()) {
+		return ownGb + total(globalImages);
+	}
+
+	/** Plain addition: DoubleStream.sum() compensates the rounding and could change the last digits. */
+	private static double total(Map<String, Double> images) {
+		double total = 0;
+		for (double imageGb : images.values()) {
 			total += imageGb;
 		}
 		return total;

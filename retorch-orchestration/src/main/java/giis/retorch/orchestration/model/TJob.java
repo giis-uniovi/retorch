@@ -21,11 +21,14 @@ public class TJob {
     /** Upper bound used when no access mode or resource limits the concurrency or the elasticity of a TJob. */
     public static final int DEFAULT_MAX_CONCURRENCY = 50;
 
+    private static final String SEQUENTIAL = "SequentialScheduling";
+    private static final String PARALLEL = "ParallelScheduling";
+
     private int stage;
     private final List<TestCase> listTestCases;
     private final List<Resource> listResourceEntities;
     private String idTJob = "Default";
-    private String intraTJobSchedule = "SequentialScheduling";
+    private String intraTJobSchedule = SEQUENTIAL;
     private int tJobConcurrency = DEFAULT_MAX_CONCURRENCY;
     private double elasticityCostResources;
 
@@ -105,21 +108,19 @@ public class TJob {
     }
 
     /**
-     * Support method that updates the intra-Schedule of the given TJob. Iterates over all the TJob test cases in order
-     * to check if any of the test case requires a sequential access mode. In the case that this kind of test case exist
-     * the TJob is updated with a sequential scheduling and a single concurrency. If there are no sequential test cases
-     * the schedule remains as parallel and the concurrency is setter to the lower access mode value.
+     * Updates the schedule of the TJob (sequential if any test case requires not sharing, parallel otherwise; kept
+     * without test cases) and lowers the concurrency to the lowest of the access modes.
      */
     public void updateIntraTestCaseSchedule() {
-        boolean thereAreAtLeastOneSequential = false;
+        boolean sequential = false;
         for (TestCase subject : this.listTestCases) {
-            for (AccessMode subjectAccessMode : subject.getAccessMode()) {
-                if (!subjectAccessMode.getSharing()) thereAreAtLeastOneSequential = true;
-                //  Checks if the given concurrency is lower than stored (if its lower overwrite the value)
-                if (subjectAccessMode.getConcurrency() < this.tJobConcurrency) this.tJobConcurrency = subjectAccessMode.getConcurrency();
+            for (AccessMode mode : subject.getAccessMode()) {
+                sequential |= !mode.getSharing();
+                this.tJobConcurrency = Math.min(this.tJobConcurrency, mode.getConcurrency());
             }
-            if (thereAreAtLeastOneSequential) {this.intraTJobSchedule = "SequentialScheduling";}
-            else {this.intraTJobSchedule = "ParallelScheduling";}
+        }
+        if (!listTestCases.isEmpty()) {
+            intraTJobSchedule = sequential ? SEQUENTIAL : PARALLEL;
         }
     }
 

@@ -9,7 +9,13 @@ import org.apache.commons.io.IOUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The placeholder engine shared by the scripts and the Jenkinsfile. A template is text with {@code ${KEY}} tokens that
@@ -24,6 +30,7 @@ import java.util.Map;
 final class TemplateEngine {
 
     private static final String[] OPTIONAL_PREFIXES = {"${PROFILING_", "${OPTIONAL_"};
+    private static final Pattern TOKEN = Pattern.compile("\\$\\{[^${}]+}");
 
     private TemplateEngine() {
     }
@@ -62,20 +69,14 @@ final class TemplateEngine {
      */
     static String render(String template, Map<String, String> values) {
         String[] lines = template.split("\n", -1);
-        StringBuilder out = new StringBuilder();
-        boolean first = true;
+        List<String> rendered = new ArrayList<>();
         for (String line : lines) {
-            String rendered = renderLine(line, values);
-            if (rendered == null) {
-                continue;
+            String result = renderLine(line, values);
+            if (result != null) {
+                rendered.add(result);
             }
-            if (!first) {
-                out.append('\n');
-            }
-            out.append(rendered);
-            first = false;
         }
-        return out.toString();
+        return String.join("\n", rendered);
     }
 
     /** The rendered line (it may contain line breaks) or null when the line must disappear. */
@@ -97,29 +98,15 @@ final class TemplateEngine {
         return rendered;
     }
 
-    /** One left to right pass: the inserted values are never scanned again. */
+    /** One left to right pass: the inserted values are never scanned again and unknown tokens (shell variables) stay. */
     private static String replaceTokens(String line, Map<String, String> values) {
-        StringBuilder out = new StringBuilder();
-        int i = 0;
-        while (i < line.length()) {
-            String key = line.startsWith("${", i) ? keyAt(line, i, values) : null;
-            if (key == null) {
-                out.append(line.charAt(i++));
-            } else {
-                out.append(values.get(key));
-                i += key.length();
-            }
+        Matcher token = TOKEN.matcher(line);
+        StringBuffer out = new StringBuffer(); // Matcher needs a StringBuffer in Java 8
+        while (token.find()) {
+            String value = values.getOrDefault(token.group(), token.group());
+            token.appendReplacement(out, Matcher.quoteReplacement(value));
         }
-        return out.toString();
-    }
-
-    private static String keyAt(String line, int start, Map<String, String> values) {
-        for (String key : values.keySet()) {
-            if (line.startsWith(key, start)) {
-                return key;
-            }
-        }
-        return null;
+        return token.appendTail(out).toString();
     }
 
     private static boolean isOptionalToken(String trimmedLine) {
@@ -132,16 +119,8 @@ final class TemplateEngine {
     }
 
     private static String indentLines(String value, String indentation) {
-        StringBuilder sb = new StringBuilder();
-        String[] lines = value.split("\n", -1);
-        for (int i = 0; i < lines.length; i++) {
-            if (i > 0) {
-                sb.append('\n');
-            }
-            if (!lines[i].isEmpty()) {
-                sb.append(indentation).append(lines[i]);
-            }
-        }
-        return sb.toString();
+        return Arrays.stream(value.split("\n", -1))
+                .map(line -> line.isEmpty() ? line : indentation + line)
+                .collect(Collectors.joining("\n"));
     }
 }

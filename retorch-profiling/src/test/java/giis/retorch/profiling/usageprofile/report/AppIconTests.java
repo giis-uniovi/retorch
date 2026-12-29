@@ -131,7 +131,7 @@ public class AppIconTests {
         new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setAppIcon(tmp.getRoot().toPath().resolve("no-such.svg")).generate(out);
         String page = html(Paths.get(out));
         assertFalse(page.contains("/*ICONS*/"));
-        assertFalse(iconsBlock(page).contains("\"app\":"));
+        assertFalse(scriptBlock(page, "icons").contains("\"app\":"));
     }
 
     @Test
@@ -139,18 +139,10 @@ public class AppIconTests {
         String out = new File(tmp.getRoot(), "page/override.html").getPath();
         Path good = write("logo/mine.svg", "<?xml version=\"1.0\"?>\n" + SVG);
         new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setAppIcon(good).generate(out);
-        assertTrue(iconsBlock(html(Paths.get(out))).contains("\"app\":\"" + SVG.replace("\"", "\\\"").replace("</", "<\\/") + "\""));
+        assertTrue(scriptBlock(html(Paths.get(out)), "icons").contains("\"app\":\"" + SVG.replace("\"", "\\\"").replace("</", "<\\/") + "\""));
 
         Path bad = write("logo/bad.svg", "<html/>");
         new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setAppIcon(bad).generate(out);
-        assertFalse(iconsBlock(html(Paths.get(out))).contains("\"app\":"));
+        assertFalse(scriptBlock(html(Paths.get(out)), "icons").contains("\"app\":"));
     }
-
-    /** The JSON of the icons block of a page. */
-    private static String iconsBlock(String page) {
-        String open = "<script type=\"application/json\" id=\"icons\">";
-        int start = page.indexOf(open) + open.length();
-        return page.substring(start, page.indexOf("</script>", start));
-    }
-
 }

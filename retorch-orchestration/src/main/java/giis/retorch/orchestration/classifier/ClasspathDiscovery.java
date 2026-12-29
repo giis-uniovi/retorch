@@ -4,6 +4,7 @@
  */
 package giis.retorch.orchestration.classifier;
 
+import giis.retorch.orchestration.exception.EmptyInputException;
 import java.io.File;
 import java.io.IOException;
 import java.net.JarURLConnection;

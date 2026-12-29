@@ -126,12 +126,8 @@ public final class AzurePrices extends AbstractPriceProvider {
             int years = Reservations.termYears(item.path("reservationTerm").asText());
             String name = item.path("armSkuName").asText();
             if (years > 0 && !item.path("productName").asText().contains("Windows")) {
-                List<ReservationOptionDTO> options = best.get(name);
-                if (options == null) {
-                    options = new ArrayList<>();
-                    best.put(name, options);
-                }
-                Reservations.addCheapest(options, ReservationOptionDTO.allUpfront(years, item.path(RETAIL_PRICE).asDouble()));
+                Reservations.addCheapest(best.computeIfAbsent(name, k -> new ArrayList<>()),
+                        ReservationOptionDTO.allUpfront(years, item.path(RETAIL_PRICE).asDouble()));
             }
         }
         for (List<ReservationOptionDTO> options : best.values()) {

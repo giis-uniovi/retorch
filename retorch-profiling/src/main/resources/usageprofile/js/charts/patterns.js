@@ -6,6 +6,11 @@ const ChartPatterns = (function () {
   const ARIA_DECAL = {enabled: true, label: {enabled: false}, decal: {show: true}};
   const DECAL_COLOR = 'rgba(0,0,0,0.38)';
   const PATTERN_CYCLE = ['solid', 'stripes', 'dots', 'backStripes', 'horizontal', 'vertical'];
+  /* Second, non-colour cue for every phase: a fill pattern (see decal / pattern). The colours are in the CSS (Theme.colors()). */
+  const PHASE_PATTERNS = {
+    'COI-setup': 'dots', 'tjob-setup': 'stripes', 'tjob-testexec': 'solid',
+    'tjob-teardown': 'backStripes', 'coi-teardown': 'horizontal', 'oversubscription': 'vertical'
+  };
   /* ---- non-colour cues: the same pattern as ECharts decal (legend, bars) and as canvas pattern (custom Gantt bars) ---- */
   function decal(kind) {
     const stripes = {symbol: 'rect', symbolSize: 1, dashArrayX: [1, 0], dashArrayY: [2, 5], color: DECAL_COLOR};
@@ -62,5 +67,5 @@ const ChartPatterns = (function () {
     return patternCache[key];
   }
 
-  return {ARIA_DECAL: ARIA_DECAL, decal: decal, pattern: pattern, cyclePattern: cyclePattern};
+  return {ARIA_DECAL: ARIA_DECAL, PHASE_PATTERNS: PHASE_PATTERNS, decal: decal, pattern: pattern, cyclePattern: cyclePattern};
 })();

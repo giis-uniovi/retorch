@@ -25,42 +25,36 @@ public class ScriptGenerator {
 
     private static final String DIRECTORY_TEMPLATES = "generictemplates/";
 
-    /** Which of the two generation steps writes a script. */
-    private enum Phase { TJOB, COI }
-
     /**
      * Every template with the script it produces: the single table of the generator. {@code profilingOnly} scripts are
      * only generated when profiling is enabled.
      */
     private enum Template {
-        TJOB_SETUP("basetjob-setup.sh", RetorchPaths::tjobScriptsDir, "tjob-setup.sh", Phase.TJOB, false),
-        TJOB_TEST_EXECUTION("basetjob-testexecution.sh", RetorchPaths::tjobScriptsDir, "tjob-testexecution.sh", Phase.TJOB, false),
-        TJOB_TEARDOWN("basetjob-teardown.sh", RetorchPaths::tjobScriptsDir, "tjob-teardown.sh", Phase.TJOB, false),
-        WAIT_FOR_SUT("base-waitforSUT.sh", RetorchPaths::scriptsDir, "waitforSUT.sh", Phase.TJOB, false),
-        WRITE_TIME("base-writetime.sh", RetorchPaths::scriptsDir, "writetime.sh", Phase.TJOB, false),
-        RESOURCE_MONITOR("base-resourcemonitor.sh", RetorchPaths::scriptsDir, "resourcemonitor.sh", Phase.TJOB, true),
-        USAGE_FILE("base-usagefile.sh", RetorchPaths::scriptsDir, "usagefile.sh", Phase.TJOB, true),
-        USAGE_PROFILE("base-generateusageprofile.sh", RetorchPaths::scriptsDir, "generateusageprofile.sh", Phase.TJOB, true),
-        COLLECT_DEBUG("base-collectdebug.sh", RetorchPaths::scriptsDir, "collectdebug.sh", Phase.TJOB, false),
-        STORE_CONTAINER_LOGS("base-storeContainerLogs.sh", RetorchPaths::scriptsDir, "storeContainerLogs.sh", Phase.TJOB, false),
-        PRINT_LOG("base-printLog.sh", RetorchPaths::scriptsDir, "printLog.sh", Phase.TJOB, false),
-        COI_SETUP("basecoi-setup.sh", RetorchPaths::coiScriptsDir, "coi-setup.sh", Phase.COI, false),
-        COI_TEARDOWN("basecoi-teardown.sh", RetorchPaths::coiScriptsDir, "coi-teardown.sh", Phase.COI, false),
-        SAVE_TJOB_LIFECYCLE_DATA("base-savetjoblifecycledata.sh", RetorchPaths::scriptsDir, "savetjoblifecycledata.sh", Phase.COI, false);
+        TJOB_SETUP("basetjob-setup.sh", RetorchPaths::tjobScriptsDir, "tjob-setup.sh", false),
+        TJOB_TEST_EXECUTION("basetjob-testexecution.sh", RetorchPaths::tjobScriptsDir, "tjob-testexecution.sh", false),
+        TJOB_TEARDOWN("basetjob-teardown.sh", RetorchPaths::tjobScriptsDir, "tjob-teardown.sh", false),
+        WAIT_FOR_SUT("base-waitforSUT.sh", RetorchPaths::scriptsDir, "waitforSUT.sh", false),
+        WRITE_TIME("base-writetime.sh", RetorchPaths::scriptsDir, "writetime.sh", false),
+        RESOURCE_MONITOR("base-resourcemonitor.sh", RetorchPaths::scriptsDir, "resourcemonitor.sh", true),
+        USAGE_FILE("base-usagefile.sh", RetorchPaths::scriptsDir, "usagefile.sh", true),
+        USAGE_PROFILE("base-generateusageprofile.sh", RetorchPaths::scriptsDir, "generateusageprofile.sh", true),
+        COLLECT_DEBUG("base-collectdebug.sh", RetorchPaths::scriptsDir, "collectdebug.sh", false),
+        STORE_CONTAINER_LOGS("base-storeContainerLogs.sh", RetorchPaths::scriptsDir, "storeContainerLogs.sh", false),
+        PRINT_LOG("base-printLog.sh", RetorchPaths::scriptsDir, "printLog.sh", false),
+        COI_SETUP("basecoi-setup.sh", RetorchPaths::coiScriptsDir, "coi-setup.sh", false),
+        COI_TEARDOWN("basecoi-teardown.sh", RetorchPaths::coiScriptsDir, "coi-teardown.sh", false),
+        SAVE_TJOB_LIFECYCLE_DATA("base-savetjoblifecycledata.sh", RetorchPaths::scriptsDir, "savetjoblifecycledata.sh", false);
 
         private final String templateFile;
         /** Folder (under {@code .retorch/scripts}) the script is written to. */
         private final Function<RetorchPaths, Path> folder;
         private final String outputFile;
-        private final Phase phase;
         private final boolean profilingOnly;
 
-        Template(String templateFile, Function<RetorchPaths, Path> folder, String outputFile, Phase phase,
-                 boolean profilingOnly) {
+        Template(String templateFile, Function<RetorchPaths, Path> folder, String outputFile, boolean profilingOnly) {
             this.templateFile = DIRECTORY_TEMPLATES + templateFile;
             this.folder = folder;
             this.outputFile = outputFile;
-            this.phase = phase;
             this.profilingOnly = profilingOnly;
         }
     }
@@ -81,54 +75,25 @@ public class ScriptGenerator {
     }
 
     /**
-     * @param browserTJobs ids (lower case) of the TJobs that have a browser resource: the only ones that receive the
-     *                     rows of the shared browsers when the usage file is exported (empty: all the TJobs); each id
-     *                     must be a safe token because the list is written in {@code resourcemonitor.sh}
-     */
-    public void generateScriptsTJob(List<String> browserTJobs) throws IOException {
-        checkFolderExists(paths.tjobScriptsDir());
-        generate(Phase.TJOB, parameters.tjob(browserTJobs));
-    }
-
-    /**
+     * Writes every script of the generator (the profiling ones only with profiling), see {@link TemplateEngine} for
+     * the rules to fill the templates.
+     *
+     * @param browserTJobs  ids (lower case) of the TJobs that have a browser resource: the only ones that receive the
+     *                      rows of the shared browsers when the usage file is exported (empty: all the TJobs); each id
+     *                      must be a safe token because the list is written in {@code resourcemonitor.sh}
      * @param firstTJobName name (lower case) of the first TJob of the plan: the images of the SUT are built with its
      *                      environment file
      */
-    public void generateScriptsCOI(String firstTJobName) throws IOException {
-        checkFolderExists(paths.coiScriptsDir());
-        generate(Phase.COI, parameters.coi(firstTJobName));
-    }
-
-    private void generate(Phase phase, Map<String, String> mapValues) throws IOException {
+    public void generateScripts(List<String> browserTJobs, String firstTJobName) throws IOException {
+        Map<String, String> values = parameters.values(browserTJobs, firstTJobName);
         for (Template template : Template.values()) {
-            if (template.phase == phase && (!template.profilingOnly || config.profiling())) {
-                replacePlaceholderTemplate(mapValues, template.templateFile,
-                        template.folder.apply(paths).resolve(template.outputFile));
+            if (!template.profilingOnly || config.profiling()) {
+                Path outputFile = template.folder.apply(paths).resolve(template.outputFile);
+                Files.createDirectories(outputFile.getParent());
+                String text = TemplateEngine.render(TemplateEngine.load(template.templateFile), values);
+                Files.write(outputFile, (text + '\n').getBytes(StandardCharsets.UTF_8));
+                log.debug("File {} created from {}", outputFile, template.templateFile);
             }
         }
-    }
-
-    private static void checkFolderExists(Path directoryPath) throws IOException {
-        if (!Files.exists(directoryPath)) {
-            Files.createDirectories(directoryPath);
-            log.debug("Directory created successfully.");
-        } else {
-            log.debug("The directory {} already exists.", directoryPath);
-        }
-    }
-
-    /**
-     * Replaces placeholders in the template with values from the configurations map and writes the result to an output
-     * file (see {@link TemplateEngine} for the rules).
-     *
-     * @param inputTemplate String with the path of the input file
-     * @param values        the map with the different configuration values
-     * @param outputFile    String with the location of the output file
-     */
-    public void replacePlaceholderTemplate(Map<String, String> values, String inputTemplate, Path outputFile)
-            throws IOException {
-        String text = TemplateEngine.render(TemplateEngine.load(inputTemplate), values);
-        Files.write(outputFile, (text + '\n').getBytes(StandardCharsets.UTF_8));
-        log.debug("File {} created from {}", outputFile, inputTemplate);
     }
 }

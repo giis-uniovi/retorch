@@ -29,7 +29,3 @@ test('orDash shows a dash for a missing measurement', () => {
   assert.equal(Fmt.orDash(undefined, Fmt.usd), '–');
   assert.equal(Fmt.orDash(2, Fmt.usd), '$2.00');
 });
-
-test('every phase has a fill pattern, a second cue besides the colour', () => {
-  ['COI-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', 'oversubscription'].forEach((p) => assert.ok(Fmt.PHASE_PATTERNS[p], p));
-});

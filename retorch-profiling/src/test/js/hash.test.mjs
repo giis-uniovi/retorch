@@ -4,11 +4,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {load} from './helpers/load.mjs';
+import {load, plain} from './helpers/load.mjs';
 import {ctx} from './helpers/ctx.mjs';
 
 const {State, Hash} = load(['model/simulation.js', 'model/state.js', 'model/hash.js'], ['State', 'Hash']);
-const plain = (v) => JSON.parse(JSON.stringify(v));
 
 /* Applies the patch, writes the hash, reads it into a new state and checks that it is the same state. Returns the hash. */
 const roundTrip = (patch) => {

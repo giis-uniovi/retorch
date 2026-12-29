@@ -68,22 +68,22 @@ const Simulation = (function () {
   /* ---- projection of one alternative ---- */
   /* p: {runs, days, pattern, hours, disc, buy}; res: the reservation of this alternative for p.buy, or null. */
   function project(alt, T, p, res) {
-    const storage = calc.storageRun(alt);
-    const compute = calc.computeRun(alt);
-    const unit = calc.perRunCost(compute, storage, p.disc);
+    const storage = storageRun(alt);
+    const compute = computeRun(alt);
+    const unit = perRunCost(compute, storage, p.disc);
     const row = {alt: alt, perRunCost: unit, res: res, util: null, fits: true, missing: false, mode: 'perRun',
-      monthly: calc.perRunMonthly(compute, storage, p.runs, p.days, p.disc)};
+      monthly: perRunMonthly(compute, storage, p.runs, p.days, p.disc)};
     if (!isVm(alt)) { row.mode = p.pattern === 'perRun' ? 'perRun' : 'perUse'; return row; }
     if (p.pattern === 'perRun') { return row; }
-    row.util = calc.utilisation(p.runs, T, calc.availableHours(p.pattern, p.hours));
+    row.util = utilisation(p.runs, T, availableHours(p.pattern, p.hours));
     row.fits = row.util <= 1;
     if (res) {
       row.mode = 'res';
-      row.monthly = calc.reservedMonthly(res.effectiveHourly, storage, T);
+      row.monthly = reservedMonthly(res.effectiveHourly, storage, T);
     } else {
       row.mode = p.pattern === 'always' ? 'od24' : 'odHours';
       row.missing = p.buy !== 'od';
-      row.monthly = calc.onDemandMonthly(alt.hourlyPrice, p.disc, calc.hoursOn(p.pattern, p.hours, p.days), storage, T);
+      row.monthly = onDemandMonthly(alt.hourlyPrice, p.disc, hoursOn(p.pattern, p.hours, p.days), storage, T);
     }
     return row;
   }
@@ -98,13 +98,13 @@ const Simulation = (function () {
 
   /* Always-on option (24x7) of a VM against the per-execution on-demand price. */
   function breakEvenRow(alt, T, p) {
-    const storage = calc.storageRun(alt);
+    const storage = storageRun(alt);
     const res = p.buy === 'od' ? null : findReservation(alt, p.buy);
-    const row = {alt: alt, priced: p.buy === 'od' || !!res, max: calc.maxRuns(T, DAY_HOURS),
-      perRun: calc.perRunCost(calc.computeRun(alt), storage, p.disc)};
-    row.always = res ? calc.reservedMonthly(res.effectiveHourly, storage, T)
-      : calc.onDemandMonthly(alt.hourlyPrice, p.disc, HOURS_MONTH, storage, T);
-    row.runs = calc.breakEven(row.always, p.days, row.perRun);
+    const row = {alt: alt, priced: p.buy === 'od' || !!res, max: maxRuns(T, DAY_HOURS),
+      perRun: perRunCost(computeRun(alt), storage, p.disc)};
+    row.always = res ? reservedMonthly(res.effectiveHourly, storage, T)
+      : onDemandMonthly(alt.hourlyPrice, p.disc, HOURS_MONTH, storage, T);
+    row.runs = breakEven(row.always, p.days, row.perRun);
     row.verdict = row.runs > row.max ? 'never' : (p.runs >= row.runs ? 'yes' : 'not');
     return row;
   }
@@ -121,12 +121,12 @@ const Simulation = (function () {
     return Math.max(top, p.runs > top ? Math.min(1000, Math.ceil(p.runs * 1.2)) : top);
   }
 
-  function range(n) { return Array.apply(null, new Array(n)).map(function (v, i) { return i + 1; }); }
+  function range(n) { return Array.from({length: n}, function (v, i) { return i + 1; }); }
 
   /* Lines of one projected alternative: [{kind: 'perRun'|'od'|'res', data: [[runs, usd]]}] (the od line also has `hours` in the
      'hours' pattern, so the view can name it). Always-on lines stop where the VM is full. */
   function curves(row, p, xs, T) {
-    const storage = calc.storageRun(row.alt);
+    const storage = storageRun(row.alt);
     const flat = function (value, cap) {
       return xs.filter(function (x) { return x <= cap; }).map(function (x) { return [x, value]; });
     };
@@ -134,10 +134,10 @@ const Simulation = (function () {
     if (!isVm(row.alt)) { return lines; }
     const hoursMode = p.pattern === 'hours';
     const on = hoursMode ? p.hours * p.days : HOURS_MONTH;
-    const od = calc.onDemandMonthly(row.alt.hourlyPrice, p.disc, on, storage, T);
-    lines.push({kind: 'od', hours: hoursMode ? p.hours : null, data: flat(od, calc.maxRuns(T, hoursMode ? p.hours : DAY_HOURS))});
+    const od = onDemandMonthly(row.alt.hourlyPrice, p.disc, on, storage, T);
+    lines.push({kind: 'od', hours: hoursMode ? p.hours : null, data: flat(od, maxRuns(T, hoursMode ? p.hours : DAY_HOURS))});
     if (row.res) {
-      lines.push({kind: 'res', data: flat(calc.reservedMonthly(row.res.effectiveHourly, storage, T), calc.maxRuns(T, DAY_HOURS))});
+      lines.push({kind: 'res', data: flat(reservedMonthly(row.res.effectiveHourly, storage, T), maxRuns(T, DAY_HOURS))});
     }
     return lines;
   }

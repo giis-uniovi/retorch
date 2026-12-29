@@ -24,10 +24,9 @@ if [ -n "$container_ids" ]; then
         exit 1
     fi
     # Collect the volumes used by the containers, one container at a time (a single filter cannot take several ids)
-    volumes_to_prune=""
-    for container_id in $container_ids; do
-        volumes_to_prune="$volumes_to_prune $(docker inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' "$container_id")"
-    done
+    volumes_to_prune=$(for container_id in $container_ids; do
+        docker inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' "$container_id"
+    done)
     # Remove the containers
     if docker rm $container_ids; then
         "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Successfully removed containers: $container_ids"
@@ -36,14 +35,14 @@ if [ -n "$container_ids" ]; then
         exit 1
     fi
     # Prune the collected volumes
-       if [ -n "$volumes_to_prune" ]; then
-           for volume in $volumes_to_prune; do
-               if docker volume rm "$volume"; then
-                   "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Successfully removed volume: $volume"
-               else
-                   "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "COI-tear-down" "Failed to remove volume: $volume"
-               fi
-           done
+    if [ -n "$volumes_to_prune" ]; then
+        for volume in $volumes_to_prune; do
+            if docker volume rm "$volume"; then
+                "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Successfully removed volume: $volume"
+            else
+                "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "COI-tear-down" "Failed to remove volume: $volume"
+            fi
+        done
     else
         "$SCRIPTS_FOLDER/printLog.sh" "INFO" "COI-tear-down" "No volumes associated with containers to prune."
     fi

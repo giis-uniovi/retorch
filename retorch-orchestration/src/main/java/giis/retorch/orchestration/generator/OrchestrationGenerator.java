@@ -32,8 +32,8 @@ import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Map;
 /**
- * The {@code OrchestrationGenerator} class provides several method that allow to generate and obtain the Execution
- * Plan and the Jenkinsfiles and scripting code, orchestrating.
+ * Facade of the orchestration: classifies the annotated tests, aggregates and schedules them into an execution plan, and
+ * writes the Jenkinsfile and the scripts.
  */
 public class OrchestrationGenerator {
 
@@ -76,14 +76,14 @@ public class OrchestrationGenerator {
      * classifies, aggregates and schedules the tests, and writes the Jenkinsfile and the scripting code in the
      * directory of the project specified
      *
-     * @param systemName      String with the system name (must coincide with the SystemResources.json file)
      * @param rootPackageNameTests    String with root package name where tests are located
+     * @param systemName      String with the system name (must coincide with the SystemResources.json file)
      * @param jenkinsFilePath String with the route where the Jenkinsfile will be placed
      */
     public String generateJenkinsfile(String rootPackageNameTests, String systemName, String jenkinsFilePath)
             throws RetorchException, IOException {
         RetorchConfig config = RetorchConfig.load(paths).withProfiling(profilingOverride);
-        ExecutionPlan plan = buildExecutionPlan(rootPackageNameTests, systemName);
+        ExecutionPlan plan = getExecutionPlan(rootPackageNameTests, systemName);
         String executionPipeline = new OrchestrationWriter(paths).generate(plan, config, systemName);
         Path directory = Paths.get(jenkinsFilePath);
         if (!Files.isDirectory(directory)) {
@@ -97,29 +97,22 @@ public class OrchestrationGenerator {
 
     /**
      * Returns the {@code ExecutionPlan} without writing anything. It can be used for debugging purposes or generate the
-     * usage profiles/estimate the different costs.
+     * usage profiles/estimate the different costs. A {@code Classifier} gets the {@code SystemUnderTest} from the
+     * package, the {@code Aggregator} generates its {@code tGroup}s and the {@code Scheduler} turns them into the
+     * {@code Activity} graph of the plan.
      *
-     * @param systemName   String with the system name (must coincide with the SystemResources.json file )
      * @param rootPackageNameTests String with root package name where tests are located
+     * @param systemName           String with the system name (must coincide with the SystemResources.json file)
      * @return The RETORCH Execution plan
      */
     public ExecutionPlan getExecutionPlan(String rootPackageNameTests, String systemName)
             throws RetorchException, IOException {
-        return buildExecutionPlan(rootPackageNameTests, systemName);
-    }
-
-    /**
-     * With the system name and root package name where tests are located, creates a {@code Classifier} and gets the
-     * {@code SystemUnderTest} from its package. With it creates an {@code Aggregator} who generates the {@code tGroup}s,
-     * that the {@code Scheduler} turns into the {@code Activity} graph of the {@code ExecutionPlan}.
-     *
-     * @param systemName   String with the system name (must coincide with the SystemResources.json file).
-     * @param rootPackageNameTests String with root package name where tests are located.
-     */
-    private ExecutionPlan buildExecutionPlan(String rootPackageNameTests, String systemName)
-            throws RetorchException, IOException {
         // the resources JSON is read once and shared by the classifier and the aggregator
         Map<String, Resource> resources = new ResourceSerializer(paths).deserializeResources(systemName);
+        List<String> keyProblems = ResourceSerializer.keyProblems(resources);
+        if (!keyProblems.isEmpty()) {
+            throw new InvalidConfigurationException("Invalid resources of the system " + systemName, keyProblems);
+        }
         SystemUnderTest currentSystem;
         try {
             currentSystem = new RetorchClassifier(resources).lenient(lenient)
@@ -136,6 +129,6 @@ public class OrchestrationGenerator {
         List<TGroup> tGroupsOutputAggregator = aggregator.generateTGroups();
         RetorchScheduler scheduler = new RetorchScheduler(tGroupsOutputAggregator, lenient);
         List<Activity> listActivities = scheduler.generateActivities();
-        return ExecutionPlan.fromActivities("defaultName", listActivities);
+        return ExecutionPlan.fromActivities(listActivities);
     }
 }

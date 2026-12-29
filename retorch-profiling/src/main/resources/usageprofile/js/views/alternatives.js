@@ -31,7 +31,26 @@ const AlternativesView = (function () {
   }
 
   function renderChart(vm) {
-    Charts.alternatives(vm.rows, {showOver: vm.showOver, pct: vm.metric === 'pct', onClick: function (index) { vm.onSelect(vm.ids[index]); }});
+    const rows = vm.rows;
+    const pct = vm.metric === 'pct';
+    const f = Charts.fonts('compare');
+    const formatter = pct ? Fmt.pct : Fmt.usd;
+    const colors = Theme.colors().series;
+    const stacks = [{name: I18n.t('alt.used'), color: colors.used, pattern: 'solid', values: rows.map(function (r) { return r.used; })}];
+    if (vm.showOver) {
+      stacks.push({name: I18n.t('alt.over'), color: colors.over, pattern: Charts.PHASE_PATTERNS.oversubscription,
+        values: rows.map(function (r) { return r.over; })});
+    }
+    Charts.setHeight('compare', Math.max(f.root * 16, rows.length * f.root * 2.1 + f.root * 6));
+    const totals = rows.map(function (r) { return r.used + r.over; });
+    const chart = Charts.stacked('compare', {
+      categories: rows.map(function (r) { return r.label; }), providers: rows.map(function (r) { return r.provider; }),
+      kinds: rows.map(function (r) { return r.kind; }), stacks: stacks, horizontal: true, format: formatter,
+      axisName: I18n.t(pct ? 'alt.axisPct' : 'alt.axisUsd'),
+      description: I18n.t('alt.title') + '. ' + I18n.t('desc.compare', {n: rows.length, min: formatter(Math.min.apply(null, totals.concat([0]))),
+        max: formatter(Math.max.apply(null, totals.concat([0])))})
+    });
+    chart.on('click', function (p) { vm.onSelect(vm.ids[p.dataIndex]); });
   }
 
   function render(vm) {

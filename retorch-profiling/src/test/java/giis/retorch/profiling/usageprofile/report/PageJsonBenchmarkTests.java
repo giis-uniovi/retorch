@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
+import java.util.Collections;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -22,7 +23,6 @@ import giis.retorch.profiling.usageprofile.dto.plan.ExecutionGraphDTO;
 import giis.retorch.profiling.usageprofile.dto.report.SutInfoDTO;
 import giis.retorch.profiling.usageprofile.measurement.ExecutionMeasurements;
 import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
-import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 
 /**
@@ -52,11 +52,8 @@ public class PageJsonBenchmarkTests extends Base {
                 browserTjobs == null ? NO_BROWSERS : browserTjobs);
         ExecutionGraphDTO graph = null;
         if (withPlan) {
-            graph = withContainers
-                    ? ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")),
-                            m.tjobMetrics(m.toTimeline()), m.containerUsage())
-                    : ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")),
-                            m.tjobMetrics(m.toTimeline()), java.util.Collections.<String, java.util.List<giis.retorch.profiling.usageprofile.dto.measurement.ContainerUsageDTO>>emptyMap());
+            graph = withContainers ? graph(executionPlan(), m)
+                    : ExecutionGraphBuilder.build(executionPlan(), m.tjobMetrics(m.toTimeline()), Collections.emptyMap());
         }
         Path out = tmp.getRoot().toPath().resolve(name + ".html");
         new UsageProfileGenerator().generate(UsageProfileGenerator.data("Plan", m.toTimeline(), report, catalog, graph,

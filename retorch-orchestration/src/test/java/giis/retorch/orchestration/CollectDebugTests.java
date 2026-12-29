@@ -4,22 +4,18 @@
  */
 package giis.retorch.orchestration;
 
-import giis.retorch.orchestration.config.RetorchPaths;
-import giis.retorch.orchestration.generator.OrchestrationGenerator;
-import org.apache.commons.io.FileUtils;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.TimeUnit;
+import java.util.HashMap;
+import java.util.Map;
 
-import static giis.retorch.orchestration.BashSupport.bash;
 import static giis.retorch.orchestration.BashSupport.bashAvailable;
 import static giis.retorch.orchestration.BashSupport.posix;
 import static org.junit.Assert.assertEquals;
@@ -41,10 +37,8 @@ public class CollectDebugTests {
     @Before
     public void generateScript() throws Exception {
         Assume.assumeTrue("bash is not available", bashAvailable());
-        workspace = tmp.newFolder("ws").toPath();
-        FileUtils.copyDirectory(new File(".retorch/configurations"), workspace.resolve(".retorch/configurations").toFile());
-        new OrchestrationGenerator(new RetorchPaths(workspace)).generateJenkinsfile(
-                "giis.retorch.orchestration.testdata.integration", "SyntheticIntegration", tmp.newFolder().getPath());
+        workspace = WorkspaceSupport.newWorkspace(tmp);
+        WorkspaceSupport.generate(workspace, tmp.newFolder());
         scripts = workspace.resolve(".retorch/scripts");
     }
 
@@ -54,19 +48,14 @@ public class CollectDebugTests {
     }
 
     private void collect() throws Exception {
-        ProcessBuilder pb = new ProcessBuilder(bash(), posix(scripts.resolve("collectdebug.sh")))
-                .directory(workspace.toFile()).redirectErrorStream(true);
-        pb.environment().put("WORKSPACE", posix(workspace));
-        pb.environment().put("SCRIPTS_FOLDER", posix(scripts));
-        File log = tmp.newFile();
-        pb.redirectOutput(log);
-        Process p = pb.start();
-        assertTrue(p.waitFor(60, TimeUnit.SECONDS));
-        assertEquals(new String(Files.readAllBytes(log.toPath()), StandardCharsets.UTF_8), 0, p.exitValue());
+        Map<String, String> environment = new HashMap<>();
+        environment.put("WORKSPACE", posix(workspace));
+        environment.put("SCRIPTS_FOLDER", posix(scripts));
+        BashSupport.run(workspace, environment, posix(scripts.resolve("collectdebug.sh")));
     }
 
     private String read(String relative) throws Exception {
-        return new String(Files.readAllBytes(workspace.resolve(relative)), StandardCharsets.UTF_8);
+        return GenericUtils.read(workspace.resolve(relative));
     }
 
     @Test

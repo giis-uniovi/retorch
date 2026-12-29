@@ -29,7 +29,7 @@ public class UsageContractFixtureTests {
             assertEquals("every row has all the columns: " + line, UsageCsvReader.COLUMNS.size(), cells.length);
             kinds.add(cells[0]);
         }
-        assertEquals(new HashSet<>(Arrays.asList("phase", "sample", "container")), kinds);
+        assertEquals(set("phase", "sample", "container"), kinds);
     }
 
     @Test
@@ -38,7 +38,7 @@ public class UsageContractFixtureTests {
         Timeline timeline = m.toTimeline();
         assertEquals(Phase.COI_SETUP, timeline.slices.get(0).coiPhase);
         assertEquals(Phase.COI_TEARDOWN, timeline.slices.get(timeline.slices.size() - 1).coiPhase);
-        assertEquals(new HashSet<>(Arrays.asList("tjoba", "tjobb")), m.tjobMetrics(timeline).keySet());
+        assertEquals(set("tjoba", "tjobb"), m.tjobMetrics(timeline).keySet());
         assertFalse(m.containerUsage().get("tjoba").isEmpty());
     }
 }

@@ -7,7 +7,7 @@ package giis.retorch.profiling.usageprofile.dto.report;
 import giis.retorch.profiling.usageprofile.dto.cost.AlternativeKind;
 import giis.retorch.profiling.usageprofile.dto.cost.CostObject;
 import giis.retorch.profiling.usageprofile.dto.measurement.Phase;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -16,25 +16,18 @@ import java.util.List;
  * can take), so the scripts do not keep their own copy. Immutable.
  */
 public final class MetaDTO {
-    /** Phase labels in display order. */
-    public final List<String> phases;
+    /** Phases in display order. */
+    public final List<Phase> phases = values(Phase.values());
     /** AlternativeDTO kinds. */
-    public final List<String> kinds;
+    public final List<AlternativeKind> kinds = values(AlternativeKind.values());
     /** Cloud objects that are billed. */
-    public final List<String> objects;
+    public final List<CostObject> objects = values(CostObject.values());
 
     private MetaDTO() {
-        this.phases = Phase.labels();
-        List<String> kindNames = new ArrayList<>();
-        for (AlternativeKind k : AlternativeKind.values()) {
-            kindNames.add(k.name());
-        }
-        List<String> objectLabels = new ArrayList<>();
-        for (CostObject o : CostObject.values()) {
-            objectLabels.add(o.label());
-        }
-        this.kinds = Collections.unmodifiableList(kindNames);
-        this.objects = Collections.unmodifiableList(objectLabels);
+    }
+
+    private static <T> List<T> values(T[] values) {
+        return Collections.unmodifiableList(Arrays.asList(values));
     }
 
     /** The only vocabulary there is. */

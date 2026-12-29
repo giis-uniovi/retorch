@@ -18,6 +18,7 @@ import java.util.List;
 
 import static giis.retorch.profiling.Base.azureAws;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -30,7 +31,7 @@ public class PricingFetcherTests {
     public TemporaryFolder tmp = new TemporaryFolder();
 
     /** A provider that returns one VM named after the region, or fails. */
-    private static final class FakeProvider implements IPriceProvider {
+    private static class FakeProvider implements IPriceProvider {
         final String id;
         final String configId;
         final boolean fails;
@@ -143,7 +144,8 @@ public class PricingFetcherTests {
                 .fetchOrLoad(azureAws("a", ""), file, 1_000L);
         assertEquals("cached", loaded.vms.get(0).name);
         assertEquals(2, loaded.warnings.size());
-        assertTrue(loaded.warnings.get(0).startsWith("Prices could not be refreshed"));
+        assertEquals("Prices could not be refreshed, using the cache from " + Instant.ofEpochMilli(loaded.fetchedAtEpochMs),
+                loaded.warnings.get(0));
         assertTrue(loaded.warnings.get(1).contains("Fake prices for a not available: boom"));
     }
 
@@ -186,6 +188,30 @@ public class PricingFetcherTests {
         assertEquals(1, fresh.vms.size());
         assertEquals(1, fresh.warnings.size());
         assertTrue(fresh.warnings.get(0).contains("Flaky prices for bad not available: down"));
+    }
+
+    @Test
+    public void testIncompletePricesAreNotCached() throws IOException {
+        File file = new File(tmp.getRoot(), "prices.json");
+        IPriceProvider failsOnce = new FakeProvider("azure", "azure", false) {
+            @Override
+            public PriceCatalog fetch(String region) throws IOException {
+                PriceCatalog prices = super.fetch(region);
+                if (calls.size() == 1) {
+                    throw new IOException("down");
+                }
+                return prices;
+            }
+        };
+        PricingFetcher fetcher = fetcher(failsOnce, aws(false), deviceFarm(false));
+
+        PriceCatalog incomplete = fetcher.fetchOrLoad(azureAws("a", "r"), file, 3600_000L);
+        assertEquals(1, incomplete.warnings.size());
+        assertFalse(file.exists());
+
+        PriceCatalog complete = fetcher.fetchOrLoad(azureAws("a", "r"), file, 3600_000L);
+        assertTrue(complete.warnings.isEmpty());
+        assertTrue(file.exists());
     }
 
     @Test

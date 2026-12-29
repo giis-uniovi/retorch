@@ -4,6 +4,7 @@
  */
 package giis.retorch.orchestration.scheduler;
 
+import giis.retorch.orchestration.exception.NoTGroupsInTheSchedulerException;
 import giis.retorch.orchestration.exception.SchedulingException;
 import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.Resource;
@@ -54,7 +55,7 @@ public class RetorchScheduler {
 	/** Selects jobs, places them in the schedule, and produces their activity graph. */
 	public List<Activity> generateActivities() throws SchedulingException {
 		List<TJob> selectedJobs = JobSelector.select(groups);
-		Scheduling schedule = new Scheduling(elasticInstancesOf(selectedJobs));
+		Schedule schedule = new Schedule(elasticInstancesOf(selectedJobs));
 		List<String> unplaced = new ArrayList<>();
 		for (TJob job : selectedJobs) {
 			if (!schedule.addTJob(job)) {

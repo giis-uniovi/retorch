@@ -4,12 +4,13 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {load} from './helpers/load.mjs';
+import {load, plain} from './helpers/load.mjs';
 
 const {Profile, ExecutionGraph, StorageAnalysis} = load(['model/cost-analysis.js', 'model/execution-graph.js', 'model/storage-analysis.js', 'model/profile.js'],
   ['Profile', 'ExecutionGraph', 'StorageAnalysis']);
-const plain = (v) => JSON.parse(JSON.stringify(v)); // values built inside the vm context have other prototypes
 
+const meta = {phases: ['COI-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', 'oversubscription'],
+  kinds: ['VM', 'CONTAINER', 'BROWSER_SERVICE'], objects: ['compute', 'storage', 'browser']};
 const item = (object, tjob, phase, cost) => ({object, tjob, phase, cost});
 const alt = (id, provider, kind, region, items, extra) => Object.assign({
   id, provider, kind, label: id, region, hourlyPrice: 1, items, total: items.reduce((s, i) => s + i.cost, 0), reservations: []}, extra);
@@ -19,7 +20,7 @@ const B = alt('b', 'AWS', 'CONTAINER', 'r1', [item('compute', 't1', 'tjob-testex
 const C = alt('c', 'AWS', 'BROWSER_SERVICE', 'r2', [item('browser', 't1', 'tjob-testexec', 9)]);
 const node = (id, stage, start, setup, exec, tear, predecessors) => ({id, stage, startSec: start, setupSec: setup, execSec: exec, teardownSec: tear,
   predecessors: predecessors || [], resources: [], tests: [], containers: []});
-const data = {alternatives: [A, B, C], graph: {nodes: [node('t2', 1, 40, 10, 20, 10, ['t1']), node('t1', 0, 0, 10, 20, 10), node('t3', 1, null, null, null, null, ['t1'])]}};
+const data = {meta, alternatives: [A, B, C], graph: {nodes: [node('t2', 1, 40, 10, 20, 10, ['t1']), node('t1', 0, 0, 10, 20, 10), node('t3', 1, null, null, null, null, ['t1'])]}};
 
 test('idle and the cost split by phase, object and TJob', () => {
   const p = Profile.create(data);
@@ -53,7 +54,7 @@ test('filters by provider, kind and region; kinds follow the meta order', () => 
 
 test('the label adds the region only when a provider has VMs in several regions', () => {
   assert.equal(Profile.create(data).label(A), 'Azure · a');
-  const two = Profile.create({alternatives: [A, alt('a2', 'Azure', 'VM', 'r2', A.items)]});
+  const two = Profile.create({meta, alternatives: [A, alt('a2', 'Azure', 'VM', 'r2', A.items)]});
   assert.equal(two.label(A), 'Azure · a [r1]');
 });
 
@@ -87,7 +88,7 @@ test('Gantt layout: stage order, segments and a placeholder that starts after it
 
 test('span of the graph is its longest end, 0 without graph', () => {
   assert.equal(Profile.create(data).span(), 80);
-  assert.equal(Profile.create({alternatives: [], graph: null}).span(), 0);
+  assert.equal(Profile.create({meta, alternatives: [], graph: null}).span(), 0);
 });
 
 test('TJob duration is the sum of the measured phases, null without any', () => {
@@ -101,19 +102,9 @@ test('storage of a TJob counts a shared image once', () => {
   assert.equal(StorageAnalysis.tjobStorage([c('a', 'app:1', 1, 2, 0), c('b', 'app:1', 1, 2, 0.5), c('c', 'redis', 0, 1, 0)]), 1 + 1 + 0.5 + 2 + 1);
 });
 
-test('the lists of phases, kinds and objects come from meta, with a fallback', () => {
-  const none = Profile.create(data).meta;
-  assert.deepEqual(plain(none.phases), ['COI-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', 'oversubscription']);
-  assert.deepEqual(plain(none.objects), ['compute', 'storage', 'browser']);
-  const given = Profile.create({alternatives: [], meta: {phases: ['p1', {label: 'p2'}], kinds: ['K'], objects: ['o']}}).meta;
-  assert.deepEqual(plain(given), {phases: ['p1', 'p2'], kinds: ['K'], objects: ['o']});
-  const partial = Profile.create({alternatives: [], meta: {phases: []}}).meta;
-  assert.equal(partial.phases.length, 6);
-});
-
 test('multi-region VMs remain distinguishable among other providers', () => {
   const a2 = alt('a2', 'Azure', 'VM', 'r2', A.items);
-  const p = Profile.create({alternatives: [A, a2, B, C]});
+  const p = Profile.create({meta, alternatives: [A, a2, B, C]});
   assert.equal(p.label(A), 'Azure · a [r1]');
   assert.equal(p.label(a2), 'Azure · a2 [r2]');
 });

@@ -76,9 +76,7 @@ public class ExecutionPlanTests {
 
     @Test
     public void testGraphMergesPlanAndMeasurementsAndKeepsNullsForUnmeasuredTJobs() throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv"));
-        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(
-                ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
+        ExecutionGraphDTO graph = graph(executionPlan(), measurements());
         assertEquals(3, graph.nodes.size());
         GraphNodeDTO b = graph.nodes.get(1);
         assertEquals("tjobb", b.id);
@@ -93,10 +91,9 @@ public class ExecutionPlanTests {
 
     @Test
     public void testOldFileWithoutContainerRowsHasNoContainers() throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv"));
+        ExecutionMeasurements m = measurements();
         assertTrue(m.containerUsage().isEmpty());
-        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")),
-                m.tjobMetrics(m.toTimeline()), m.containerUsage());
+        ExecutionGraphDTO graph = graph(executionPlan(), m);
         for (GraphNodeDTO n : graph.nodes) {
             assertTrue(n.containers.isEmpty());
         }

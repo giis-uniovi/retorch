@@ -21,7 +21,7 @@ while ! curl --insecure -s "$1" | grep -q "${SUT-WAIT-HTML}"; do
 
   if ((COUNTER >= WAIT_LIMIT)); then
     "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "$2 set-up" "SUT is down, making a preventive tear-down and storing the logs"
-    "$WORKSPACE/.retorch/scripts/storeContainerLogs.sh" "$2"
+    "$SCRIPTS_FOLDER/storeContainerLogs.sh" "$2"
     # Tearing down the system.
     docker compose -f docker-compose.yml --env-file "$WORKSPACE/.retorch/envfiles/$2.env" --ansi never -p "$2" down --volumes
     exit 1

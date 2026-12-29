@@ -4,6 +4,7 @@
  */
 package giis.retorch.orchestration.model;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.ArrayList;
@@ -50,7 +51,7 @@ public class Resource {
      *                          the resource, only an estimate; the real usage is measured when the pipeline runs
      * @param dockerImage String with the Resource docker image name
      */
-    public Resource(@JsonProperty("resourceId") String resourceID,
+    public Resource(@JsonProperty("resourceID") @JsonAlias("resourceId") String resourceID,
                     @JsonProperty("hierarchyParent") List<String> hierarchyParent,
                     @JsonProperty("replaceable") List<String> replaceable,
                     @JsonProperty("elasticityModel") ElasticityModel elasticityModel,
@@ -90,14 +91,12 @@ public class Resource {
     @Override
     public boolean equals(Object obj) {
         if (obj == null || !obj.getClass().equals(this.getClass())) return false;
-        Resource resClass = (Resource) obj;
-        if (!Objects.equals(this.elasticityModel, resClass.elasticityModel)) {
-            return false;
-        }
-        if ((!containsAllReplaceableElements(this.replaceable, resClass.getReplaceable())) ||
-                (!Objects.equals(this.hierarchyParent, resClass.hierarchyParent)) ||
-                (!Objects.equals(this.getResourceType(), resClass.getResourceType()))) return false;
-        return Objects.equals(this.getResourceID(), resClass.getResourceID());
+        Resource other = (Resource) obj;
+        return Objects.equals(resourceID, other.resourceID)
+                && resourceType == other.resourceType
+                && Objects.equals(elasticityModel, other.elasticityModel)
+                && Objects.equals(hierarchyParent, other.hierarchyParent)
+                && new HashSet<>(replaceable).equals(new HashSet<>(other.replaceable));
     }
 
     public String getDockerImage() {return dockerImage;}
@@ -143,10 +142,6 @@ public class Resource {
         List<Capacity> copy = capacities == null ? new ArrayList<>() : new ArrayList<>(capacities);
         copy.sort(BY_CAPACITY_NAME);
         return copy;
-    }
-
-    public boolean containsAllReplaceableElements(List<String> listOne, List<String> listTwo) {
-        return new HashSet<>(listOne).equals(new HashSet<>(listTwo));
     }
 
 }

@@ -39,7 +39,6 @@ import static org.junit.Assert.assertTrue;
 public class OrchestrationIntegrationTests {
 
     protected static final String EXPECTED_OUTPUT_PATH = "src/test/resources/expected_out/";
-    protected static final String OUTPUT_PATH_ENVFILES = ".retorch/envfiles/";
     private RetorchClassifier classifier;
     private IntegrationUtils utils;
     private static final Logger log = LoggerFactory.getLogger(OrchestrationIntegrationTests.class);
@@ -67,9 +66,9 @@ public class OrchestrationIntegrationTests {
         assertEquals(listExpectedActivities.toString(), listActivities.toString());
         RetorchPaths paths = new RetorchPaths();
         String executionPipeline = new OrchestrationWriter(paths).generate(
-                ExecutionPlan.fromActivities("defaultName", listActivities), RetorchConfig.load(paths));
+                ExecutionPlan.fromActivities(listActivities), RetorchConfig.load(paths));
         testStringAgainstPath(EXPECTED_OUTPUT_PATH+"outputTestIntegration", executionPipeline);
-        checkTJobEnvFiles(7);
+        utils.checkTJobEnvFiles("int-", 7);
     }
 
     @Test
@@ -82,15 +81,6 @@ public class OrchestrationIntegrationTests {
             stage.stream().flatMap(activity -> activity.getTJob().getListResourceClasses().stream())
                     .forEach(resource -> assertTrue(resource.getResourceID() + " in " + uses,
                             uses.get(resource.getResourceID()) <= resource.getElasticityModel().getElasticity()));
-        }
-    }
-
-    public void checkTJobEnvFiles(int numberTJobs) throws IOException {
-        String expectedOutput = EXPECTED_OUTPUT_PATH + "/orchestrationgenerator/";
-        for (int i = 0; i < numberTJobs; i++) {
-            String tjobEnvFile = "tjob" + (char) ('a' + (i % 26)) + ".env";
-            log.debug("Checking TJob env file: {} ", tjobEnvFile);
-            utils.compareFiles(expectedOutput + "int-" + tjobEnvFile, OUTPUT_PATH_ENVFILES + tjobEnvFile);
         }
     }
 

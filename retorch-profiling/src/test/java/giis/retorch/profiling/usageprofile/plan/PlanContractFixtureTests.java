@@ -10,9 +10,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -23,18 +21,10 @@ public class PlanContractFixtureTests {
     @Test
     public void testExecutionPlanFixtureHasExactlyTheFieldsTheReaderExpects() throws Exception {
         JsonNode plan = new ObjectMapper().readTree(fixture("executionplan.json").toFile());
-        Set<String> top = new HashSet<>();
-        for (Iterator<String> it = plan.fieldNames(); it.hasNext();) {
-            top.add(it.next());
-        }
-        assertEquals(new HashSet<>(Arrays.asList("tjobs")), top);
+        assertEquals(set("tjobs"), names(plan));
         assertTrue(plan.get("tjobs").size() > 0);
         for (JsonNode node : plan.get("tjobs")) {
-            Set<String> fields = new HashSet<>();
-            for (Iterator<String> it = node.fieldNames(); it.hasNext();) {
-                fields.add(it.next());
-            }
-            assertEquals(new HashSet<>(ExecutionPlanReader.NODE_FIELDS), fields);
+            assertEquals(new HashSet<>(ExecutionPlanReader.NODE_FIELDS), names(node));
         }
         List<PlanNode> nodes = ExecutionPlanReader.read(fixture("executionplan.json")).nodes();
         assertEquals(plan.get("tjobs").size(), nodes.size());

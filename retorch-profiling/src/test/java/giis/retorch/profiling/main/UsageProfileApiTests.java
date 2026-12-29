@@ -5,6 +5,7 @@
 package giis.retorch.profiling.main;
 
 import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
+import static giis.retorch.profiling.Base.html;
 import giis.retorch.profiling.shared.ProfilingException;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
@@ -43,10 +44,6 @@ public class UsageProfileApiTests {
         return new File(tmp.getRoot(), name).getPath();
     }
 
-    private static String read(String file) throws IOException {
-        return new String(Files.readAllBytes(Paths.get(file)), StandardCharsets.UTF_8);
-    }
-
     private static UsageProfileApi api() {
         return new UsageProfileApi("P", TEST_PATH_INPUT + "usage.csv").setPrices(catalog());
     }
@@ -80,10 +77,10 @@ public class UsageProfileApiTests {
         api().setExecutionPlan(plan.getPath()).generate(out("b.html"));
         api().setExecutionPlan("  ").generate(out("c.html"));
 
-        assertTrue(read(out("a.html")).contains("\"graph\":null"));
-        assertTrue(read(out("c.html")).contains("\"graph\":null"));
-        assertFalse(read(out("b.html")).contains("\"graph\":null"));
-        assertTrue(read(out("b.html")).contains("\"graph\":{\"nodes\":[]}"));
+        assertTrue(html(Paths.get(out("a.html"))).contains("\"graph\":null"));
+        assertTrue(html(Paths.get(out("c.html"))).contains("\"graph\":null"));
+        assertFalse(html(Paths.get(out("b.html"))).contains("\"graph\":null"));
+        assertTrue(html(Paths.get(out("b.html"))).contains("\"graph\":{\"nodes\":[]}"));
     }
 
     @Test
@@ -92,8 +89,8 @@ public class UsageProfileApiTests {
         api().setExecutionPlan(plan).generate(out("a.html"));
         api().setExecutionPlan(plan).setBrowserResourcePattern("   ").generate(out("b.html"));
         api().setExecutionPlan(plan).setBrowserResourcePattern(" browser ").generate(out("c.html"));
-        assertEquals(read(out("a.html")), read(out("b.html")));
-        assertEquals(read(out("a.html")), read(out("c.html")));
+        assertEquals(html(Paths.get(out("a.html"))), html(Paths.get(out("b.html"))));
+        assertEquals(html(Paths.get(out("a.html"))), html(Paths.get(out("c.html"))));
         assertEquals("browser", UsageProfileApi.DEFAULT_BROWSER_RESOURCES);
     }
 
@@ -107,7 +104,7 @@ public class UsageProfileApiTests {
         new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(catalog()).setExecutionPlan(TEST_PATH_INPUT + "executionplan.json")
                 .setEnvironment(env).generate(out("sub/page.html"));
 
-        String page = read(out("sub/page.html"));
+        String page = html(Paths.get(out("sub/page.html")));
         assertTrue(page.contains("\"plan\":\"MyPlan\""));
         assertTrue(page.contains("https://github.com/org/shop"));
         assertTrue(page.contains("feature"));

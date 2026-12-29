@@ -8,15 +8,19 @@
    alternative selected: the cost section only, the open containers stay open) and renderChart (another resource for the chart).
    vm: {node: graph node or null, label: label of the selected alternative, provider and kind: its icons, cost: total and phase rows, duration, measured, containerTotals, contMetric: 'storage'|'mem'|'cpu'}. */
 const PanelView = (function () {
-  /* What the chart below the containers can show, chosen by the user: id, label key, stacked?, unit, series [label key, field, colour index]. */
+  /* The figures of a container, in the order of the list: label key and unit of each field of the container. */
+  const FIGURES = {
+    peakCpu: {label: 'graph.cCpuPeak', unit: 'vCPU'}, avgCpu: {label: 'graph.cCpuAvg', unit: 'vCPU'},
+    peakMemGb: {label: 'graph.cMemPeak', unit: 'GB'}, avgMemGb: {label: 'graph.cMemAvg', unit: 'GB'},
+    layerGb: {label: 'graph.layer', unit: 'GB'}, imageGb: {label: 'graph.imageSize', unit: 'GB'},
+    volumeGb: {label: 'graph.volumes', unit: 'GB'}, storageGb: {label: 'graph.cStorage', unit: 'GB'}
+  };
+  /* What the chart above the containers can show, chosen by the user. series: the figure and its colour in the cycle of the theme. */
   const METRICS = [
     {id: 'storage', label: 'graph.sDisk', stacked: true, unit: 'GB',
-      series: [['graph.layer', 'layerGb', 0], ['graph.imageSize', 'imageGb', 3], ['graph.volumes', 'volumeGb', 2]]},
-    {id: 'mem', label: 'graph.sMem', stacked: false, unit: 'GB', series: [['graph.cMemPeak', 'peakMemGb', 1], ['graph.cMemAvg', 'avgMemGb', 4]]},
-    {id: 'cpu', label: 'graph.sCpu', stacked: false, unit: 'vCPU', series: [['graph.cCpuPeak', 'peakCpu', 0], ['graph.cCpuAvg', 'avgCpu', 5]]}];
-  const CONTAINER_COLS = [['graph.cCpuPeak', 'peakCpu', 'vCPU'], ['graph.cCpuAvg', 'avgCpu', 'vCPU'], ['graph.cMemPeak', 'peakMemGb', 'GB'],
-    ['graph.cMemAvg', 'avgMemGb', 'GB'], ['graph.layer', 'layerGb', 'GB'], ['graph.imageSize', 'imageGb', 'GB'], ['graph.volumes', 'volumeGb', 'GB'],
-    ['graph.cStorage', 'storageGb', 'GB']];
+      series: [{figure: 'layerGb', color: 0}, {figure: 'imageGb', color: 3}, {figure: 'volumeGb', color: 2}]},
+    {id: 'mem', label: 'graph.sMem', stacked: false, unit: 'GB', series: [{figure: 'peakMemGb', color: 1}, {figure: 'avgMemGb', color: 4}]},
+    {id: 'cpu', label: 'graph.sCpu', stacked: false, unit: 'vCPU', series: [{figure: 'peakCpu', color: 0}, {figure: 'avgCpu', color: 5}]}];
 
   let root = null;
 
@@ -65,22 +69,22 @@ const PanelView = (function () {
   }
 
   /* ---- resources of the TJob: one row (card on narrow panels) per container, plus the chart ---- */
-  function containerValue(col, c) {
-    return col[2] === 'vCPU' ? Fmt.num(c[col[1]], 2) : gb(c[col[1]]);
+  function figureText(c, figure) {
+    const unit = FIGURES[figure].unit;
+    return (unit === 'vCPU' ? Fmt.num(c[figure], 2) : gb(c[figure])) + ' ' + unit;
   }
 
   /* One line with the key figures, always visible; the full figures are in the body of the <details>. */
   function containerSummary(c) {
-    const figures = [I18n.t('graph.sCpu') + ' ' + containerValue(CONTAINER_COLS[0], c) + ' vCPU',
-      I18n.t('graph.sMem') + ' ' + containerValue(CONTAINER_COLS[2], c) + ' GB',
-      I18n.t('graph.sDisk') + ' ' + containerValue(CONTAINER_COLS[7], c) + ' GB'];
+    const figures = [I18n.t('graph.sCpu') + ' ' + figureText(c, 'peakCpu'), I18n.t('graph.sMem') + ' ' + figureText(c, 'peakMemGb'),
+      I18n.t('graph.sDisk') + ' ' + figureText(c, 'storageGb')];
     return Html.t`<span class="name">${c.name}</span><span class="cont-sum">${figures.join(' · ')}</span>`;
   }
 
   /* A container is collapsed until the user opens it (native disclosure: keyboard and screen reader support for free). */
   function containerItem(c) {
-    const rows = CONTAINER_COLS.map(function (col) {
-      return Html.t`<dt>${I18n.t(col[0])}</dt><dd>${containerValue(col, c) + ' ' + col[2]}</dd>`;
+    const rows = Object.keys(FIGURES).map(function (figure) {
+      return Html.t`<dt>${I18n.t(FIGURES[figure].label)}</dt><dd>${figureText(c, figure)}</dd>`;
     });
     const image = c.image ? Html.t`<p class="sub-name"><span class="muted">${I18n.t('graph.cImage')}:</span> ${c.image}</p>` : '';
     return Html.t`<details class="cont-item"><summary>${containerSummary(c)}</summary>${image}<dl class="measures">${rows}</dl></details>`;
@@ -118,7 +122,7 @@ const PanelView = (function () {
     const list = vm.node.containers;
     const f = Charts.fonts('graphContChart');
     const m = METRICS.filter(function (x) { return x.id === vm.contMetric; })[0];
-    const key = m.series[0][1];
+    const key = m.series[0].figure;
     const largest = list.reduce(function (best, c) { return c[key] > best[key] ? c : best; }, list[0]);
     const top = m.stacked ? gb(largest.storageGb) + ' GB' : Fmt.num(largest[key], 3) + ' ' + m.unit;
     Charts.setHeight('graphContChart', Math.max(f.root * 11, list.length * f.root * (m.stacked ? 2.4 : 3.2) + f.root * 7));
@@ -126,7 +130,8 @@ const PanelView = (function () {
       categories: list.map(function (c) { return c.name; }), horizontal: true, axisName: m.unit, grouped: !m.stacked,
       format: function (v) { return Fmt.num(v, 3) + ' ' + m.unit; },
       stacks: m.series.map(function (s, n) {
-        return {name: I18n.t(s[0]), color: Fmt.cycleColor(s[2]), pattern: Charts.cyclePattern(n), values: list.map(function (c) { return c[s[1]]; })};
+        return {name: I18n.t(FIGURES[s.figure].label), color: Theme.cycleColor(s.color), pattern: Charts.cyclePattern(n),
+          values: list.map(function (c) { return c[s.figure]; })};
       }),
       description: I18n.t('graph.cChart') + '. ' + (m.stacked
         ? I18n.t('desc.containers', {n: list.length, name: largest.name, gb: top})
@@ -143,10 +148,12 @@ const PanelView = (function () {
     }
     const n = vm.node;
     const closeText = I18n.t('graph.close');
-    Html.set(root, Html.t`<div class="panel-head"><h3 id="graphPanelTitle" tabindex="-1">${n.id}</h3><button type="button" id="graphClose" class="icon" data-act="close-panel" title="${closeText}" aria-label="${closeText}">×</button></div><div class="muted">${
-      I18n.t('graph.stage', {n: n.stage})}</div>${vm.measured ? '' : Html.t`<div class="warn small">${I18n.t('graph.noData')}</div>`}${
-      n.predecessors.length ? Html.t`<h4>${I18n.t('graph.predecessors')}</h4><div>${chips(n.predecessors)}</div>` : ''}<h4>${I18n.t('graph.resources')}</h4><div>${
-      chips(n.resources)}</div><h4 id="graphTestsTitle">${I18n.t('graph.tests') + ' (' + n.tests.length + ')'}</h4>${testList(n)}${containerChartSection(vm)}<h4>${
+    const heading = Html.t`<div class="panel-head"><h3 id="graphPanelTitle" tabindex="-1">${n.id}</h3><button type="button" id="graphClose" class="icon" data-act="close-panel" title="${closeText}" aria-label="${closeText}">×</button></div><div class="muted">${
+      I18n.t('graph.stage', {n: n.stage})}</div>${vm.measured ? '' : Html.t`<div class="warn small">${I18n.t('graph.noData')}</div>`}`;
+    const predecessors = n.predecessors.length ? Html.t`<h4>${I18n.t('graph.predecessors')}</h4><div>${chips(n.predecessors)}</div>` : '';
+    const resources = Html.t`<h4>${I18n.t('graph.resources')}</h4><div>${chips(n.resources)}</div>`;
+    const tests = Html.t`<h4 id="graphTestsTitle">${I18n.t('graph.tests') + ' (' + n.tests.length + ')'}</h4>${testList(n)}`;
+    Html.set(root, Html.t`${heading}${predecessors}${resources}${tests}${containerChartSection(vm)}<h4>${
       I18n.t('graph.measures')}</h4>${measures(n, vm.duration)}${containerSection(n, vm.containerTotals)}<div id="graphCost">${costSection(vm)}</div>`);
     renderChart(vm);
   }

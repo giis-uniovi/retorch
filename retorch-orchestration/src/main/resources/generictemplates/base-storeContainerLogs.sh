@@ -19,7 +19,7 @@ if [ ! -d "$DIRECTORY_PATH" ]; then
     mkdir -p "$DIRECTORY_PATH"
 fi
 
-for CONTAINER_NAME in $(docker ps -a --format "{{.Names}}" --filter "Name=$1"); do
+for CONTAINER_NAME in $(docker ps -a --format "{{.Names}}" --filter "label=com.docker.compose.project=$1"); do
     "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "SaveContainerLogs" "Storing log container $CONTAINER_NAME in TJob $1"
     docker logs "$CONTAINER_NAME" &>"$DIRECTORY_PATH/$CONTAINER_NAME.log"
 done

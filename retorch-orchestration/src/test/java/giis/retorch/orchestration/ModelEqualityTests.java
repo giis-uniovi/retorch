@@ -4,6 +4,7 @@
  */
 package giis.retorch.orchestration;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import giis.retorch.orchestration.model.AccessMode;
 import giis.retorch.orchestration.model.AccessModeTypes;
 import giis.retorch.orchestration.model.Activity;
@@ -171,6 +172,21 @@ public class ModelEqualityTests {
     }
 
     @Test
+    public void testScheduleOfATJobFollowsItsTestCases() {
+        TestCase sequential = new TestCase("seq", ModelEqualityTests.class, new LinkedList<>(Collections.singletonList(
+                new AccessMode(new AccessModeTypes("READWRITE"), false, 1, resource("r1")))));
+        TestCase shared = testCase("shared", resource("r1"));
+        TJob job = new TJob("job", 0, new LinkedList<Resource>());
+        job.addTestCase(sequential);
+        job.addTestCase(shared);
+        assertEquals("SequentialScheduling", job.getIntraTJobSchedule());
+        job.removeTestCase(sequential);
+        assertEquals("ParallelScheduling", job.getIntraTJobSchedule());
+        job.removeTestCase(shared);
+        assertEquals("the previous value stays without test cases", "ParallelScheduling", job.getIntraTJobSchedule());
+    }
+
+    @Test
     public void testTJobAndActivityAreSymmetric() {
         TJob small = tJob("t1");
         TJob big = tJob("t1", "t2");
@@ -182,6 +198,13 @@ public class ModelEqualityTests {
         assertEqualAndSameHash(first, second);
         assertFalse(first.equals(new Activity(tJob("t1"))));
         assertFalse(new Activity(tJob("t1")).equals(first));
+    }
+
+    @Test
+    public void testBothSpellingsOfTheResourceIdAreRead() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        assertEquals("a", mapper.readValue("{\"resourceID\":\"a\"}", Resource.class).getResourceID());
+        assertEquals("a", mapper.readValue("{\"resourceId\":\"a\"}", Resource.class).getResourceID());
     }
 
     @Test

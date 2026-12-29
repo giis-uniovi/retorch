@@ -4,8 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
-import static giis.retorch.profiling.Base.names;
-import static giis.retorch.profiling.Base.MAPPER;
+import static giis.retorch.profiling.Base.*;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import giis.retorch.profiling.usageprofile.dto.plan.ExecutionGraphDTO;
@@ -16,13 +15,10 @@ import giis.retorch.profiling.usageprofile.measurement.Timeline;
 import com.fasterxml.jackson.databind.JsonNode;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.cost.CostCalculator;
-import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
-import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import giis.retorch.profiling.usageprofile.plan.ExecutionPlan;
 import org.junit.Test;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -44,7 +40,6 @@ import static org.junit.Assert.assertTrue;
  */
 public class UsageProfilePageTests {
 
-    private static final String DATA = "src/test/resources/usageprofile/inp/";
     /** Where the page for {@code src/test/js/smoke.mjs} is written (the profile {@code js-tests} opens it). */
     static final String SMOKE_PAGE = "target/usageprofile-smoke/usageprofile.html";
     /** The same page without the logo of the application under test (the browser smoke test checks both). */
@@ -84,12 +79,12 @@ public class UsageProfilePageTests {
 
     /** Writes the page of the test fixtures (containers, plan with a browser TJob) with a fixed SUT, so it is deterministic. */
     static Path writeFixturePage(Path output, String appIconSvg) throws IOException {
-        ExecutionMeasurements measurements = ExecutionMeasurements.read(Paths.get(DATA + "usage-containers.csv"));
+        ExecutionMeasurements measurements = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage-containers.csv"));
         Timeline timeline = measurements.toTimeline();
-        ExecutionPlan plan = ExecutionPlanReader.read(Paths.get(DATA + "executionplan.json"));
+        ExecutionPlan plan = executionPlan();
         PriceCatalog catalog = richCatalog();
         CostReportDTO report = new CostCalculator().calculate(timeline, catalog, new HashSet<>(Arrays.asList("TJOBB")));
-        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage());
+        ExecutionGraphDTO graph = graph(plan, measurements);
         new UsageProfileGenerator().generate(UsageProfileGenerator.data("FixturePlan", timeline, report, catalog, graph,
                 new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main")), appIconSvg, output);
         return output;
@@ -98,14 +93,14 @@ public class UsageProfilePageTests {
     @Test
     public void testFixturePageForTheBrowserSmokeTestIsWritten() throws IOException {
         Path page = writeFixturePage(Paths.get(SMOKE_PAGE));
-        String html = new String(Files.readAllBytes(page), StandardCharsets.UTF_8);
+        String html = html(page);
         assertTrue(html.contains("\"plan\":\"FixturePlan\""));
         assertTrue(html.contains("BROWSER_SERVICE"));
         assertTrue(html.contains("\"reservations\":[{"));
         assertFalse(html.contains("\"graph\":null"));
         assertEquals(1, html.split("<\\/script>\\s*</body>", -1).length - 1);
         assertTrue(iconsOf(html).has("app"));
-        String plain = new String(Files.readAllBytes(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null)), StandardCharsets.UTF_8);
+        String plain = html(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null));
         assertFalse(iconsOf(plain).has("app"));
     }
 
@@ -161,11 +156,9 @@ public class UsageProfilePageTests {
 
     @Test
     public void testThePageCarriesTheTranslationsOfEveryLanguageUnderOnePlaceholder() throws IOException {
-        String html = new String(Files.readAllBytes(writeFixturePage(Paths.get(SMOKE_PAGE))), StandardCharsets.UTF_8);
+        String html = html(writeFixturePage(Paths.get(SMOKE_PAGE)));
         assertFalse(html.contains("/*I18N*/"));
-        String open = "<script type=\"application/json\" id=\"i18n\">";
-        int start = html.indexOf(open) + open.length();
-        JsonNode inlined = MAPPER.readTree(html.substring(start, html.indexOf("</script>", start)).replace("<\\/", "</"));
+        JsonNode inlined = MAPPER.readTree(scriptBlock(html, "i18n").replace("<\\/", "</"));
         assertEquals(new TreeSet<>(PageResources.LANGUAGES), names(inlined));
         for (String language : PageResources.LANGUAGES) {
             assertEquals(translations(language), inlined.get(language));
@@ -177,22 +170,18 @@ public class UsageProfilePageTests {
     private static final String RESOURCES = "src/main/resources/usageprofile/";
 
     private static JsonNode iconsOf(String html) throws IOException {
-        String open = "<script type=\"application/json\" id=\"icons\">";
-        int start = html.indexOf(open) + open.length();
-        assertTrue("the page has the icons block", start >= open.length());
-        return MAPPER.readTree(html.substring(start, html.indexOf("</script>", start)).replace("<\\/", "</"));
+        return MAPPER.readTree(scriptBlock(html, "icons").replace("<\\/", "</"));
     }
 
     @Test
     public void testThePageCarriesTheIconsOfTheProvidersAndKindsOfItsAlternativesOnly() throws IOException {
-        String html = new String(Files.readAllBytes(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null)), StandardCharsets.UTF_8);
+        String html = html(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null));
         assertFalse(html.contains("/*ICONS*/"));
         JsonNode icons = iconsOf(html);
         assertEquals(new TreeSet<>(Arrays.asList("providers", "kinds")), names(icons));
         Set<String> providers = new TreeSet<>();
         Set<String> kinds = new TreeSet<>();
-        for (JsonNode alternative : MAPPER.readTree(html.substring(html.indexOf("id=\"data\">") + 10,
-                html.indexOf("</script>", html.indexOf("id=\"data\">")))).get("alternatives")) {
+        for (JsonNode alternative : MAPPER.readTree(scriptBlock(html, "data")).get("alternatives")) {
             providers.add(alternative.get("provider").asText());
             kinds.add(alternative.get("kind").asText());
         }

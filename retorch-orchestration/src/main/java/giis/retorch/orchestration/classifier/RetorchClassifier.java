@@ -4,6 +4,7 @@
  */
 package giis.retorch.orchestration.classifier;
 
+import giis.retorch.orchestration.exception.EmptyInputException;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.URISyntaxException;
@@ -12,14 +13,12 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.exception.InvalidSystemException;
-import giis.retorch.orchestration.model.AccessMode;
 import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.SystemUnderTest;
 import giis.retorch.orchestration.model.TestCase;
@@ -113,29 +112,8 @@ public class RetorchClassifier {
 		}
 	}
 
-	/** Checks that a test case has access modes. */
-	public boolean validateTestCase(TestCase testCase) {
-		return new ClassificationValidator(log).validateTestCase(testCase);
-	}
-
-	/** Reads an individual method as a test case. */
-	public TestCase getTestCasesFromMethod(Method currentMethod, Class<?> currentClass,
-			Map<String, Resource> resourceMap) {
-		return annotations.readTestCase(currentMethod, currentClass, resourceMap, new ClassificationValidator(log));
-	}
-
-	/** Reads and validates the access modes on an individual method. */
-	public List<AccessMode> getAccessModesFromMethod(Method testMethod, Map<String, Resource> resourceMap) {
-		return annotations.readAccessModes(testMethod, resourceMap, new ClassificationValidator(log));
-	}
-
-	/** Looks up the resource used by an access mode. */
-	public Optional<Resource> getRequiredResource(String idResource, Map<String, Resource> resourceMap) {
-		return new ClassificationValidator(log).getRequiredResource(idResource, resourceMap);
-	}
-
 	/** Lists declared methods in signature order, excluding synthetic and instrumentation methods. */
-	public List<Method> getClassMethods(Class<?> testClass) {
+	private List<Method> getClassMethods(Class<?> testClass) {
 		return annotations.getClassMethods(testClass);
 	}
 }

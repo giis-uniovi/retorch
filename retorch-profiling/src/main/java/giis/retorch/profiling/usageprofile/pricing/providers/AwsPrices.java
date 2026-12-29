@@ -15,8 +15,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -84,6 +82,7 @@ public final class AwsPrices extends AbstractPriceProvider {
         }
     }
 
+    /** Adds the cheapest offer of each instance type and the EBS gp3 rate; an instance without numeric vCPU or memory is skipped. */
     void parseEc2(Map<JsonNode, Double> offer, Map<JsonNode, List<ReservationOptionDTO>> reserved, String region,
                   PriceCatalog.Builder out) {
         Map<String, PriceCatalog.VmOffer> cheapest = new LinkedHashMap<>();
@@ -98,8 +97,7 @@ public final class AwsPrices extends AbstractPriceProvider {
             double vcpu = ProfilingUtil.parseNumber(attr(p, "vcpu"), Double.NaN);
             double memGb = ProfilingUtil.parseNumber(attr(p, "memory"), Double.NaN);
             if ((previous == null || e.getValue() < previous.hourly) && !Double.isNaN(vcpu) && !Double.isNaN(memGb)) {
-                cheapest.put(type, vm(region, type, vcpu, memGb, e.getValue(),
-                        new ArrayList<>(reserved.getOrDefault(p, Collections.<ReservationOptionDTO>emptyList()))));
+                cheapest.put(type, vm(region, type, vcpu, memGb, e.getValue(), reserved.get(p)));
             }
         }
         for (PriceCatalog.VmOffer vm : cheapest.values()) {

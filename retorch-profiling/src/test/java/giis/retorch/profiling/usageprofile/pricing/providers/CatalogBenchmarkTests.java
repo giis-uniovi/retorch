@@ -15,11 +15,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -33,9 +30,6 @@ import java.util.Map;
 public class CatalogBenchmarkTests extends Base {
 
     private static final long FETCHED_AT = 1_700_000_000_000L;
-    private static final IHttpClient NO_HTTP = url -> {
-        throw new IOException("no network in tests");
-    };
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
@@ -44,7 +38,7 @@ public class CatalogBenchmarkTests extends Base {
         PriceCatalog fixed = PriceCatalog.builder().fetchedAt(FETCHED_AT).regionsKey("bmk").merge(catalog).build();
         File file = new File(tmp.getRoot(), provider + ".json");
         JsonUtil.writePretty(file, fixed);
-        assertBenchmark("catalog-" + provider + ".json", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        assertBenchmark("catalog-" + provider + ".json", html(file.toPath()));
     }
 
     private static List<JsonNode> array(String json) throws IOException {
@@ -110,7 +104,7 @@ public class CatalogBenchmarkTests extends Base {
                 + term("C", "3yr", "All Upfront", "0.000", "788.4") + ","
                 + term("D", "3yr", "No Upfront", "0.041", null) + "}}}}";
         Map<JsonNode, List<ReservationOptionDTO>> reserved = new HashMap<>();
-        Map<JsonNode, Double> offer = AwsOfferReader.readOffer(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
+        Map<JsonNode, Double> offer = AwsOfferReader.readOffer(stream(json),
                 p -> p.path("attributes").has("instanceType") || "Storage".equals(p.path("productFamily").asText()), reserved);
         PriceCatalog.Builder out = PriceCatalog.builder();
         AwsPrices aws = new AwsPrices(NO_HTTP);
@@ -123,7 +117,7 @@ public class CatalogBenchmarkTests extends Base {
                 + "\"F1\":{\"F1.T\":{\"priceDimensions\":{\"F1.T.R\":{\"unit\":\"hours\",\"pricePerUnit\":{\"USD\":\"0.04048\"}}}}},"
                 + "\"F2\":{\"F2.T\":{\"priceDimensions\":{\"F2.T.R\":{\"unit\":\"GB-Hours\",\"pricePerUnit\":{\"USD\":\"0.004445\"}}}}}}}}";
         Map<JsonNode, Double> fargateOffer = AwsOfferReader.readOffer(
-                new ByteArrayInputStream(fargate.getBytes(StandardCharsets.UTF_8)), p -> true);
+                stream(fargate), p -> true);
         aws.parseFargate(fargateOffer, "eu-west-1", out);
         assertCatalog("aws", out.build());
     }

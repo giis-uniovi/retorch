@@ -4,6 +4,7 @@
  */
 package giis.retorch.orchestration;
 
+import giis.retorch.orchestration.config.CustomHook;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.exception.InvalidConfigurationException;
@@ -39,7 +40,7 @@ import static org.junit.Assert.fail;
  */
 public class WorkspaceConfigTests {
 
-    private static final String SYSTEM = "SyntheticIntegration";
+    private static final String SYSTEM = WorkspaceSupport.SYSTEM;
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
@@ -49,21 +50,18 @@ public class WorkspaceConfigTests {
         RetorchPaths paths = new RetorchPaths(Paths.get("ws"));
         assertEquals(Paths.get("ws", ".retorch", "configurations", "XSystemResources.json"), paths.resourcesFile("X"));
         assertEquals(Paths.get("ws", ".retorch", "scripts", "tjoblifecycles"), paths.tjobScriptsDir());
-        assertEquals(Paths.get("ws", ".retorch", "customscriptscode", "custom.env"), paths.customFile(giis.retorch.orchestration.config.CustomHook.ENV));
+        assertEquals(Paths.get("ws", ".retorch", "customscriptscode", "custom.env"), paths.customFile(CustomHook.ENV));
         assertEquals(Paths.get("ws", ".retorch", "executionplan.json"), paths.executionPlanFile());
     }
 
     @Test
     public void testGeneratorRunsInAnotherFolder() throws Exception {
-        Path workspace = tmp.newFolder("workspace").toPath();
-        copyConfigurations(workspace);
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
         FileUtils.copyDirectory(new File(".retorch/customscriptscode"),
                 workspace.resolve(".retorch/customscriptscode").toFile());
         File out = tmp.newFolder("out");
 
-        String pipeline = new OrchestrationGenerator(new RetorchPaths(workspace))
-                .generateJenkinsfile("giis.retorch.orchestration.testdata.integration", SYSTEM,
-                        out.getPath() + File.separator);
+        String pipeline = WorkspaceSupport.generate(workspace, out);
 
         IntegrationUtils.testStringAgainstPath(OrchestrationIntegrationTests.EXPECTED_OUTPUT_PATH
                 + "outputTestIntegration", pipeline);
@@ -75,13 +73,21 @@ public class WorkspaceConfigTests {
 
     @Test
     public void testProfilingOverrideFromTheGenerator() throws Exception {
-        Path workspace = tmp.newFolder("workspace").toPath();
-        copyConfigurations(workspace);
-        new OrchestrationGenerator(new RetorchPaths(workspace)).withProfiling(true)
-                .generateJenkinsfile("giis.retorch.orchestration.testdata.integration", SYSTEM,
-                        tmp.newFolder("out").getPath() + File.separator);
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
+        WorkspaceSupport.generate(new OrchestrationGenerator(new RetorchPaths(workspace)).withProfiling(true),
+                tmp.newFolder("out"));
         assertTrue(Files.exists(workspace.resolve(".retorch/executionplan.json")));
         assertTrue(Files.exists(workspace.resolve(".retorch/scripts/resourcemonitor.sh")));
+    }
+
+    @Test
+    public void testProfilingCanBeForcedOffOverTheProperty() throws Exception {
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
+        WorkspaceSupport.addProperties(workspace, "profiling=true");
+        WorkspaceSupport.generate(new OrchestrationGenerator(new RetorchPaths(workspace)).withProfiling(false),
+                tmp.newFolder("out"));
+        assertFalse(Files.exists(workspace.resolve(".retorch/executionplan.json")));
+        assertFalse(Files.exists(workspace.resolve(".retorch/scripts/resourcemonitor.sh")));
     }
 
     @Test
@@ -140,16 +146,13 @@ public class WorkspaceConfigTests {
 
     @Test
     public void testInvalidDockerImageFailsTheGeneration() throws Exception {
-        Path workspace = tmp.newFolder("workspace").toPath();
-        copyConfigurations(workspace);
-        Path json = workspace.resolve(".retorch/configurations/" + SYSTEM + "SystemResources.json");
-        String content = new String(Files.readAllBytes(json), StandardCharsets.UTF_8);
-        Files.write(json, content.replace("someplaceholder2;heavyInElasticResource.someImage", "noplaceholder")
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
+        Path json = new RetorchPaths(workspace).resourcesFile(SYSTEM);
+        Files.write(json, GenericUtils.read(json)
+                .replace("someplaceholder2;heavyInElasticResource.someImage", "noplaceholder")
                 .getBytes(StandardCharsets.UTF_8));
         try {
-            new OrchestrationGenerator(new RetorchPaths(workspace))
-                    .generateJenkinsfile("giis.retorch.orchestration.testdata.integration", SYSTEM,
-                            tmp.newFolder("out").getPath() + File.separator);
+            WorkspaceSupport.generate(workspace, tmp.newFolder("out"));
             fail("a docker image without placeholder is invalid");
         } catch (InvalidConfigurationException e) {
             assertTrue(e.getMessage(), e.getMessage().contains("heavyInElasticResource")
@@ -158,21 +161,28 @@ public class WorkspaceConfigTests {
     }
 
     @Test
+    public void testResourceKeyDifferentFromItsIdFailsTheGeneration() throws Exception {
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
+        Path json = new RetorchPaths(workspace).resourcesFile(SYSTEM);
+        Files.write(json, GenericUtils.read(json).replaceFirst("\"heavyInElasticResource\"\\s*:", "\"heavy\":").getBytes(StandardCharsets.UTF_8));
+        for (boolean lenient : new boolean[] {false, true}) {
+            OrchestrationGenerator generator = new OrchestrationGenerator(new RetorchPaths(workspace))
+                    .withLenient(lenient);
+            InvalidConfigurationException e = assertThrows(InvalidConfigurationException.class,
+                    () -> WorkspaceSupport.generate(generator, tmp.newFolder()));
+            assertTrue(e.getMessage(), e.getMessage().contains("The key heavy of")
+                    && e.getMessage().contains("heavyInElasticResource"));
+        }
+    }
+
+    @Test
     public void testWaitForSutLimitAndIntervalAreProperties() throws Exception {
-        Path workspace = tmp.newFolder("workspace").toPath();
-        copyConfigurations(workspace);
-        Path properties = workspace.resolve(".retorch/configurations/retorchCI.properties");
-        Files.write(properties, (new String(Files.readAllBytes(properties), StandardCharsets.UTF_8)
-                + System.lineSeparator() + "sut-wait-limit=7" + System.lineSeparator() + "sut-wait-interval=2")
-                .getBytes(StandardCharsets.UTF_8));
-        new OrchestrationGenerator(new RetorchPaths(workspace))
-                .generateJenkinsfile("giis.retorch.orchestration.testdata.integration", SYSTEM,
-                        tmp.newFolder("out").getPath());
-        String script = new String(Files.readAllBytes(workspace.resolve(".retorch/scripts/waitforSUT.sh")),
-                StandardCharsets.UTF_8);
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
+        WorkspaceSupport.addProperties(workspace, "sut-wait-limit=7", "sut-wait-interval=2");
+        WorkspaceSupport.generate(workspace, tmp.newFolder("out"));
+        String script = GenericUtils.read(workspace.resolve(".retorch/scripts/waitforSUT.sh"));
         assertTrue(script, script.contains("WAIT_LIMIT=7") && script.contains("WAIT_INTERVAL=2"));
-        String coiSetup = new String(Files.readAllBytes(workspace.resolve(".retorch/scripts/coilifecycles/coi-setup.sh")),
-                StandardCharsets.UTF_8);
+        String coiSetup = GenericUtils.read(workspace.resolve(".retorch/scripts/coilifecycles/coi-setup.sh"));
         assertTrue("the images are built with the env file of the first TJob", coiSetup.contains("/envfiles/tjoba.env"));
     }
 
@@ -280,15 +290,14 @@ public class WorkspaceConfigTests {
         String oldScript = usageProfileScript("");
         RetorchPaths paths = new RetorchPaths(lastWorkspace);
         byte[] oldPlan = Files.readAllBytes(paths.executionPlanFile());
-        ExecutionPlan gatewayOnly = ExecutionPlan.fromActivities("empty",
+        ExecutionPlan gatewayOnly = ExecutionPlan.fromActivities(
                 Collections.singletonList(new Activity(new TJob())));
         RetorchConfig config = RetorchConfig.load(paths);
         OrchestrationWriter writer = new OrchestrationWriter(paths);
 
         assertThrows(IllegalArgumentException.class, () -> writer.generate(gatewayOnly, config));
         assertArrayEquals(oldPlan, Files.readAllBytes(paths.executionPlanFile()));
-        assertEquals(oldScript, new String(Files.readAllBytes(paths.scriptsDir().resolve("generateusageprofile.sh")),
-                StandardCharsets.UTF_8));
+        assertEquals(oldScript, GenericUtils.read(paths.scriptsDir().resolve("generateusageprofile.sh")));
     }
 
     @Test
@@ -298,19 +307,17 @@ public class WorkspaceConfigTests {
         Files.write(paths.ciPropertiesFile(), "\nbrowser-resource-pattern=a;b\n".getBytes(StandardCharsets.UTF_8),
                 StandardOpenOption.APPEND);
         try {
-            new OrchestrationGenerator(paths).generateJenkinsfile(
-                    "giis.retorch.orchestration.testdata.integration", SYSTEM, tmp.newFolder().getPath());
+            WorkspaceSupport.generate(new OrchestrationGenerator(paths), tmp.newFolder());
             fail("an invalid resource pattern must be rejected by the validation of the configuration");
         } catch (InvalidConfigurationException e) {
             assertTrue(e.getMessage(), e.getMessage().contains("browser-resource-pattern"));
         }
-        assertEquals(oldScript, new String(Files.readAllBytes(paths.scriptsDir().resolve("generateusageprofile.sh")),
-                StandardCharsets.UTF_8));
+        assertEquals(oldScript, GenericUtils.read(paths.scriptsDir().resolve("generateusageprofile.sh")));
     }
 
     private String generatedScript(String extraProperties, String script) throws Exception {
         usageProfileScript(extraProperties);
-        return new String(Files.readAllBytes(lastWorkspace.resolve(".retorch/scripts/" + script)), StandardCharsets.UTF_8);
+        return GenericUtils.read(lastWorkspace.resolve(".retorch/scripts/" + script));
     }
 
     private Path lastWorkspace;
@@ -330,17 +337,11 @@ public class WorkspaceConfigTests {
     }
 
     private String usageProfileScript(String extraProperties) throws Exception {
-        Path workspace = tmp.newFolder().toPath();
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
         lastWorkspace = workspace;
-        copyConfigurations(workspace);
-        Path properties = workspace.resolve(".retorch/configurations/retorchCI.properties");
-        Files.write(properties, (new String(Files.readAllBytes(properties), StandardCharsets.UTF_8)
-                + System.lineSeparator() + "profiling=true" + System.lineSeparator() + extraProperties)
-                .getBytes(StandardCharsets.UTF_8));
-        new OrchestrationGenerator(new RetorchPaths(workspace))
-                .generateJenkinsfile("giis.retorch.orchestration.testdata.integration", SYSTEM, tmp.newFolder().getPath());
-        return new String(Files.readAllBytes(workspace.resolve(".retorch/scripts/generateusageprofile.sh")),
-                StandardCharsets.UTF_8);
+        WorkspaceSupport.addProperties(workspace, "profiling=true", extraProperties);
+        WorkspaceSupport.generate(workspace, tmp.newFolder());
+        return GenericUtils.read(workspace.resolve(".retorch/scripts/generateusageprofile.sh"));
     }
 
     @Test
@@ -375,17 +376,10 @@ public class WorkspaceConfigTests {
     }
 
     private String pipelineWithPostSteps(String steps) throws Exception {
-        Path workspace = tmp.newFolder().toPath();
-        copyConfigurations(workspace);
-        Path hook = new RetorchPaths(workspace).customFile(giis.retorch.orchestration.config.CustomHook.JENKINS_POST);
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
+        Path hook = new RetorchPaths(workspace).customFile(CustomHook.JENKINS_POST);
         Files.createDirectories(hook.getParent());
         Files.write(hook, steps.getBytes(StandardCharsets.UTF_8));
-        return new OrchestrationGenerator(new RetorchPaths(workspace)).generateJenkinsfile(
-                "giis.retorch.orchestration.testdata.integration", SYSTEM, tmp.newFolder().getPath());
-    }
-
-    private static void copyConfigurations(Path workspace) throws Exception {
-        FileUtils.copyDirectory(new File(".retorch/configurations"),
-                workspace.resolve(".retorch/configurations").toFile());
+        return WorkspaceSupport.generate(workspace, tmp.newFolder());
     }
 }

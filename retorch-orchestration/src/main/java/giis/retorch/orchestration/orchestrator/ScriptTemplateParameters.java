@@ -17,13 +17,11 @@ import java.util.Map;
 final class ScriptTemplateParameters {
 
 	private final RetorchConfig config;
-	private final RetorchPaths paths;
 	private final String sutName;
 	private final CustomHooks hooks;
 
 	ScriptTemplateParameters(RetorchConfig config, RetorchPaths paths, String systemName) {
 		this.config = config;
-		this.paths = paths;
 		this.sutName = safeToken(systemName);
 		this.hooks = new CustomHooks(paths);
 	}
@@ -34,7 +32,8 @@ final class ScriptTemplateParameters {
 		return safe.isEmpty() ? "sut" : safe;
 	}
 
-	Map<String, String> tjob(List<String> browserTJobs) throws IOException {
+	/** The values of every token of the script templates. */
+	Map<String, String> values(List<String> browserTJobs, String firstTJobName) throws IOException {
 		Map<String, String> mapValues = new HashMap<>();
 		mapValues.put("${SUT-WAIT-HTML}", config.sutWaitHtml());
 		mapValues.put("${SUT-WAIT-INTERVAL}", String.valueOf(config.sutWaitInterval()));
@@ -57,6 +56,12 @@ final class ScriptTemplateParameters {
 		mapValues.put("${PROFILING_STOP_COMMAND}", monitorCommand("stop \"$1\""));
 		mapValues.put("${OPTIONAL_BROWSER_IMAGES_CONFIGURED}", config.browserContainerImages()
 				.map(images -> "BROWSER_IMAGES_CONFIGURED='" + images + "'").orElse(""));
+		mapValues.put("${FIRST_TJOB_NAME}", firstTJobName);
+		mapValues.put("${CUSTOM_SETUP_COI_COMMANDS}", hooks.read(CustomHook.COI_SETUP));
+		mapValues.put("${CUSTOM_TEARDOWN_COI_COMMANDS}", hooks.read(CustomHook.COI_TEARDOWN));
+		mapValues.put("${PROFILING_EXPORT_COMMAND}", monitorCommand("export"));
+		mapValues.put("${PROFILING_START_BROWSERS_COMMAND}", monitorCommand("startbrowsers"));
+		mapValues.put("${PROFILING_STOP_BROWSERS_COMMAND}", monitorCommand("stopbrowsers"));
 		return mapValues;
 	}
 
@@ -87,17 +92,6 @@ final class ScriptTemplateParameters {
 	/** The {@code resourcemonitor.sh} call, or nothing (so the line disappears) without profiling. */
 	private String monitorCommand(String arguments) {
 		return config.profiling() ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" " + arguments : "";
-	}
-
-	Map<String, String> coi(String firstTJobName) throws IOException {
-		Map<String, String> mapValues = new HashMap<>();
-		mapValues.put("${FIRST_TJOB_NAME}", firstTJobName);
-		mapValues.put("${CUSTOM_SETUP_COI_COMMANDS}", hooks.read(CustomHook.COI_SETUP));
-		mapValues.put("${CUSTOM_TEARDOWN_COI_COMMANDS}", hooks.read(CustomHook.COI_TEARDOWN));
-		mapValues.put("${PROFILING_EXPORT_COMMAND}", monitorCommand("export"));
-		mapValues.put("${PROFILING_START_BROWSERS_COMMAND}", monitorCommand("startbrowsers"));
-		mapValues.put("${PROFILING_STOP_BROWSERS_COMMAND}", monitorCommand("stopbrowsers"));
-		return mapValues;
 	}
 
 }

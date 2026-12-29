@@ -2,9 +2,7 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-package giis.retorch.orchestration.scheduler;
-
-import giis.retorch.orchestration.exception.InvalidSystemException;
+package giis.retorch.orchestration.exception;
 
 /**
  * The {@code NotValidSystemException}  is raised when the {@code SystemUnderTest} has the list of {@code TestCase} or {@code Resource} empty

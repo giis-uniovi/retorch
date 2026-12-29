@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.main;
 
+import static giis.retorch.profiling.Base.html;
 import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
 import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
@@ -82,7 +83,7 @@ public class UsageProfileMainTests {
             TEST_PATH_INPUT + "executionplan.json"}, props, NO_ENV);
 
         assertEquals(0, code);
-        String page = new String(Files.readAllBytes(Paths.get(out)), StandardCharsets.UTF_8);
+        String page = html(Paths.get(out));
         assertTrue(page.contains("\"plan\":\"MyPlan\""));
         assertTrue(page.contains("\"graph\":{"));
     }

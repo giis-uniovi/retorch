@@ -34,31 +34,11 @@ public class EnvFileWriter {
     }
 
     /**
-     * Placeholders and values of the environment ({@code .env}) file of a TJob: its name, the tests base path, the
-     * docker image of every resource ({@code PLACEHOLDER;image}) and the application URL.
+     * @param tJob   TJob that owns the file
+     * @param config the CI configuration (tests base path and application URL)
      */
-    static Map<String, String> environmentOf(TJob tJob, RetorchConfig config) {
-        List<String> imageProblems = ResourceSerializer.dockerImageProblems(tJob.getListResourceClasses());
-        if (!imageProblems.isEmpty()) {
-            throw new IllegalStateException(imageProblems.get(0));
-        }
-        String id = TJobNames.idOf(tJob);
-        Map<String, String> environment = new HashMap<>();
-        environment.put("tjob_name", id);
-        environment.put("testsBasePath", config.testsBasePath());
-        for (Resource resource : tJob.getListResourceClasses()) {
-            String[] placeHolderWithImage = resource.getDockerImage().split(";");
-            environment.put(placeHolderWithImage[0], placeHolderWithImage[1]);
-        }
-        environment.put("app-url", config.appUrl(id));
-        return environment;
-    }
-
-    /**
-     * @param environment placeholders and values of the TJob (see {@link #environmentOf})
-     * @param tJob        TJob that owns the file
-     */
-    public void write(Map<String, String> environment, TJob tJob) throws IOException {
+    public void write(TJob tJob, RetorchConfig config) throws IOException {
+        Map<String, String> environment = environmentOf(tJob, config);
         Path envFolder = paths.envFilesDir();
         Files.createDirectories(envFolder);
         String id = TJobNames.idOf(tJob);
@@ -74,6 +54,27 @@ public class EnvFileWriter {
         contentEnvFile.append(new CustomHooks(paths).read(CustomHook.ENV));
         Path envFilePath = envFolder.resolve(id + ".env");
         Files.write(envFilePath, contentEnvFile.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Placeholders and values of the environment ({@code .env}) file of a TJob: its name, the tests base path, the
+     * docker image of every resource ({@code PLACEHOLDER;image}) and the application URL.
+     */
+    private static Map<String, String> environmentOf(TJob tJob, RetorchConfig config) {
+        List<String> imageProblems = ResourceSerializer.dockerImageProblems(tJob.getListResourceClasses());
+        if (!imageProblems.isEmpty()) {
+            throw new IllegalStateException(imageProblems.get(0));
+        }
+        String id = TJobNames.idOf(tJob);
+        Map<String, String> environment = new HashMap<>();
+        environment.put("tjob_name", id);
+        environment.put("testsBasePath", config.testsBasePath());
+        for (Resource resource : tJob.getListResourceClasses()) {
+            String[] placeHolderWithImage = resource.getDockerImage().split(";");
+            environment.put(placeHolderWithImage[0], placeHolderWithImage[1]);
+        }
+        environment.put("app-url", config.appUrl(id));
+        return environment;
     }
 
     private static String toEnvVarName(String key) {

@@ -55,6 +55,12 @@ const Theme = (function () {
     return cache;
   }
 
+  /* Colour of the n-th item of a categorical series (TJobs, containers, simulator lines): the --cycle-* palette of the theme. */
+  function cycleColor(index) {
+    const cycle = colors().cycle;
+    return cycle[index % cycle.length];
+  }
+
   function init(callback) {
     onChange = callback;
     let saved = null;
@@ -67,5 +73,5 @@ const Theme = (function () {
     }
   }
 
-  return {MODES: MODES, init: init, set: set, mode: function () { return mode; }, effective: effective, colors: colors};
+  return {MODES: MODES, init: init, set: set, mode: function () { return mode; }, effective: effective, colors: colors, cycleColor: cycleColor};
 })();

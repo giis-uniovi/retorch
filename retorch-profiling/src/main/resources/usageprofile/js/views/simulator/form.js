@@ -20,13 +20,12 @@ const SimulatorForm = (function () {
   function readNumber(key) {
     const input = el(FIELDS[key]);
     const err = el(FIELDS[key] + 'Err');
-    const raw = parseFloat(input.value);
-    const ok = isFinite(raw) && raw >= LIMITS[key][0] && raw <= LIMITS[key][1];
+    const ok = Simulation.inRange(key, input.value);
     input.setAttribute('aria-invalid', String(!ok));
     err.hidden = ok;
     err.textContent = ok ? '' : t('sim.err', rangeText(key));
     if (ok) { input.removeAttribute('aria-describedby'); } else { input.setAttribute('aria-describedby', err.id); }
-    return Simulation.clamp(key, raw);
+    return Simulation.clamp(key, input.value);
   }
 
   /* What the form says: {runs, days, hours, disc, pattern, buy}, every number inside its limits. */

@@ -3,27 +3,10 @@
  * All intellectual property rights on this file belong to GIIS.
  */
 const Profile = (function () {
-  const IDLE_PHASE = CostAnalysis.IDLE_PHASE;
-  const DEFAULT_META = {
-    phases: ['COI-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', IDLE_PHASE],
-    kinds: ['VM', 'CONTAINER', 'BROWSER_SERVICE'],
-    objects: ['compute', 'storage', 'browser']
-  };
-  /* The meta lists may be plain names or objects with the name in label / id / name; missing lists use the defaults. */
-  function names(list, fallback) {
-    if (!Array.isArray(list) || !list.length) { return fallback.slice(); }
-    return list.map(function (e) { return typeof e === 'string' ? e : (e && (e.label || e.id || e.name || e.key)) || ''; }).filter(Boolean);
-  }
-
-  function metaOf(data) {
-    const m = data.meta || {};
-    return {phases: names(m.phases, DEFAULT_META.phases), kinds: names(m.kinds, DEFAULT_META.kinds), objects: names(m.objects, DEFAULT_META.objects)};
-  }
-
   /* ---- one page ---- */
   function create(data) {
     const alts = data.alternatives;
-    const meta = metaOf(data);
+    const meta = data.meta;
     const graphNodes = data.graph ? data.graph.nodes : [];
     const providers = Array.from(new Set(alts.map(function (a) { return a.provider; })));
     const regions = Array.from(new Set(alts.map(function (a) { return a.region; }))).sort();

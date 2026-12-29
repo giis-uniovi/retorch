@@ -4,28 +4,26 @@
  */
 package giis.retorch.orchestration.model;
 
-import giis.retorch.orchestration.classifier.EmptyInputException;
+import giis.retorch.orchestration.exception.EmptyInputException;
 import giis.retorch.orchestration.exception.InvalidPlanException;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * The {@code ExecutionPlan} class represents the execution of a series of TJobs: a validated graph of
  * {@code Activity} (a TJob and the activities that must finish before it) grouped by stage. Build it with
- * {@link #fromActivities(String, List)}, which validates the graph and numbers its TJobs.
+ * {@link #fromActivities(List)}, which validates the graph and numbers its TJobs.
  */
 public final class ExecutionPlan {
 
-    private final String name;
     private final List<TJob> tJobs;
     private final Map<Integer, LinkedList<Activity>> sortedActivities;
 
-    private ExecutionPlan(String name, List<TJob> tJobs, Map<Integer, LinkedList<Activity>> sortedActivities) {
-        this.name = name;
+    private ExecutionPlan(List<TJob> tJobs, Map<Integer, LinkedList<Activity>> sortedActivities) {
         this.tJobs = tJobs;
         this.sortedActivities = sortedActivities;
     }
@@ -38,18 +36,14 @@ public final class ExecutionPlan {
      * @throws InvalidPlanException if the graph is not valid: a predecessor that is not in the list, a cycle or no
      *                              activity without predecessors; the message lists every problem
      */
-    public static ExecutionPlan fromActivities(String name, List<Activity> activities)
+    public static ExecutionPlan fromActivities(List<Activity> activities)
             throws EmptyInputException, InvalidPlanException {
         if (activities == null || activities.isEmpty()) {
             throw new EmptyInputException("The provided list of activities is empty");
         }
         Map<Integer, LinkedList<Activity>> sorted = ActivityGraphValidator.validateAndGroup(activities);
         List<TJob> tJobs = PlanNumbering.assign(sorted);
-        return new ExecutionPlan(name, tJobs, sorted);
-    }
-
-    public String getName() {
-        return name;
+        return new ExecutionPlan(tJobs, sorted);
     }
 
     /** The TJobs that execute test cases (gateway activities excluded), in numbering order. */
@@ -57,9 +51,9 @@ public final class ExecutionPlan {
         return Collections.unmodifiableList(tJobs);
     }
 
-    /** A snapshot of the stage lists, retaining the original activity instances. */
+    /** A snapshot of the stage lists in stage order, retaining the original activity instances. */
     public Map<Integer, LinkedList<Activity>> getSortedActivities() {
-        Map<Integer, LinkedList<Activity>> snapshot = new HashMap<>();
+        Map<Integer, LinkedList<Activity>> snapshot = new TreeMap<>();
         sortedActivities.forEach((stage, activities) -> snapshot.put(stage, new LinkedList<>(activities)));
         return snapshot;
     }

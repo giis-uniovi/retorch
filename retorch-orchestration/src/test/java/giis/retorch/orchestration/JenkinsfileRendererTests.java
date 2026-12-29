@@ -32,7 +32,7 @@ public class JenkinsfileRendererTests {
 
     @Test
     public void testRenderMatchesTheExpectedPipeline() throws Exception {
-        ExecutionPlan plan = ExecutionPlan.fromActivities("plan", new OrchestratorUtils().getListSimpleActivities());
+        ExecutionPlan plan = ExecutionPlan.fromActivities(new OrchestratorUtils().getListSimpleActivities());
         String pipeline = new JenkinsfileRenderer().render(plan, config(false));
         new OrchestratorUtils().compareOutputToFile(EXPECTED_OUTPUT_PATH + "outputTestUnitArchOrchValidSimpleGraph",
                 pipeline);
@@ -41,7 +41,7 @@ public class JenkinsfileRendererTests {
 
     @Test
     public void testRenderWithProfilingAndCustomPostSteps() throws Exception {
-        ExecutionPlan plan = ExecutionPlan.fromActivities("plan", new OrchestratorUtils().getListSimpleActivities());
+        ExecutionPlan plan = ExecutionPlan.fromActivities(new OrchestratorUtils().getListSimpleActivities());
         String pipeline = new JenkinsfileRenderer("      junit 'x.xml'\n").render(plan, config(true));
         assertTrue(pipeline.contains("stage('Usage-Profile')"));
         assertTrue(pipeline.contains("      publishHTML(target: ["));
@@ -53,7 +53,7 @@ public class JenkinsfileRendererTests {
 
     @Test(expected = IllegalStateException.class)
     public void testRenderFailsWithAMissingRequiredProperty() throws Exception {
-        ExecutionPlan plan = ExecutionPlan.fromActivities("plan", new OrchestratorUtils().getListSimpleActivities());
+        ExecutionPlan plan = ExecutionPlan.fromActivities(new OrchestratorUtils().getListSimpleActivities());
         new JenkinsfileRenderer().render(plan, new RetorchConfig(new Properties(), "in memory"));
     }
 }

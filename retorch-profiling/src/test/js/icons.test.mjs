@@ -4,9 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {load} from './helpers/load.mjs';
-
-const plain = (x) => JSON.parse(JSON.stringify(x)); // objects of the page context compare by value
+import {load, plain} from './helpers/load.mjs';
 
 const NAVY = '#252f3e';
 const ORANGE = '#ff9900';

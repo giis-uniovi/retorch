@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,7 +39,8 @@ public class PricingFetcher {
 
     /**
      * Returns the cached catalog when it is younger than {@code maxAgeMs}; otherwise downloads the prices again and
-     * refreshes the cache. If every provider fails but an old cache exists, the old cache is used with a warning.
+     * refreshes the cache, unless the download has warnings: incomplete prices are not cached, so the next call asks
+     * again. If every provider fails but an old cache exists, the old cache is used with a warning.
      */
     public PriceCatalog fetchOrLoad(ProviderRegions regions, File cacheFile, long maxAgeMs) throws IOException {
         String regionsKey = registry.regionsKey(regions);
@@ -50,14 +52,16 @@ public class PricingFetcher {
         }
         PriceCatalog fresh = download(regions, regionsKey);
         if (!fresh.vms.isEmpty() || !fresh.containers.isEmpty()) {
-            cache.save(fresh);
+            if (fresh.warnings.isEmpty()) {
+                cache.save(fresh);
+            }
             return fresh;
         }
         if (cached == null) {
             throw new IOException("No prices could be obtained: " + fresh.warnings);
         }
         List<String> warnings = new ArrayList<>();
-        warnings.add("Prices could not be refreshed, using the cache from " + cached.fetchedAtEpochMs);
+        warnings.add("Prices could not be refreshed, using the cache from " + Instant.ofEpochMilli(cached.fetchedAtEpochMs));
         warnings.addAll(fresh.warnings);
         return cached.withWarnings(warnings);
     }

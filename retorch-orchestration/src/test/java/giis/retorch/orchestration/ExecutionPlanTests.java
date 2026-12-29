@@ -4,7 +4,7 @@
  */
 package giis.retorch.orchestration;
 
-import giis.retorch.orchestration.classifier.EmptyInputException;
+import giis.retorch.orchestration.exception.EmptyInputException;
 import giis.retorch.orchestration.exception.InvalidPlanException;
 import giis.retorch.orchestration.model.AccessMode;
 import giis.retorch.orchestration.model.AccessModeTypes;
@@ -59,7 +59,7 @@ public class ExecutionPlanTests {
         gateway.addPredecessor(third);
         Activity last = after(gateway, "t4");
         // not in dependency order on purpose
-        ExecutionPlan plan = ExecutionPlan.fromActivities("plan", Arrays.asList(last, gateway, third, second, first));
+        ExecutionPlan plan = ExecutionPlan.fromActivities(Arrays.asList(last, gateway, third, second, first));
 
         assertEquals(Collections.singletonList(first), plan.getSortedActivities().get(0));
         assertEquals(Arrays.asList(third, second), plan.getSortedActivities().get(1));
@@ -80,7 +80,7 @@ public class ExecutionPlanTests {
         for (int i = 0; i < 28; i++) {
             activities.add(activity("t" + i));
         }
-        ExecutionPlan.fromActivities("plan", activities);
+        ExecutionPlan.fromActivities(activities);
         assertEquals("TJobZ", activities.get(25).getTJob().getIdTJob());
         assertEquals("TJobAA", activities.get(26).getTJob().getIdTJob());
         assertEquals("TJobAB", activities.get(27).getTJob().getIdTJob());
@@ -88,7 +88,7 @@ public class ExecutionPlanTests {
 
     @Test(expected = EmptyInputException.class)
     public void testEmptyPlanFails() throws Exception {
-        ExecutionPlan.fromActivities("plan", new LinkedList<Activity>());
+        ExecutionPlan.fromActivities(new LinkedList<Activity>());
     }
 
     @Test
@@ -98,7 +98,7 @@ public class ExecutionPlanTests {
         Activity two = after(one, "t2");
         one.addPredecessor(two);
         try {
-            ExecutionPlan.fromActivities("plan", Arrays.asList(start, one, two));
+            ExecutionPlan.fromActivities(Arrays.asList(start, one, two));
             fail("t1 and t2 wait for each other");
         } catch (InvalidPlanException e) {
             assertTrue(e.getMessage(), e.getMessage().contains("cycle") && e.getMessage().contains("[t1]")
@@ -112,7 +112,7 @@ public class ExecutionPlanTests {
         Activity two = after(one, "t2");
         one.addPredecessor(two);
         try {
-            ExecutionPlan.fromActivities("plan", Arrays.asList(one, two));
+            ExecutionPlan.fromActivities(Arrays.asList(one, two));
             fail("every activity has predecessors");
         } catch (InvalidPlanException e) {
             assertTrue(e.getMessage(), e.getMessage().contains("no initial activity"));
@@ -126,7 +126,7 @@ public class ExecutionPlanTests {
         assertEquals(start, outsider);
         Activity dependent = after(outsider, "t1");
         try {
-            ExecutionPlan.fromActivities("plan", Arrays.asList(start, dependent));
+            ExecutionPlan.fromActivities(Arrays.asList(start, dependent));
             fail("the predecessor is not in the plan");
         } catch (InvalidPlanException e) {
             assertEquals(1, e.getProblems().size());
@@ -139,7 +139,7 @@ public class ExecutionPlanTests {
         Activity first = activity("t1");
         Activity equivalent = activity("t1");
         Activity dependent = after(equivalent, "t2");
-        ExecutionPlan plan = ExecutionPlan.fromActivities("plan", Arrays.asList(first, equivalent, dependent));
+        ExecutionPlan plan = ExecutionPlan.fromActivities(Arrays.asList(first, equivalent, dependent));
 
         plan.getSortedActivities().get(0).clear();
         plan.getSortedActivities().clear();

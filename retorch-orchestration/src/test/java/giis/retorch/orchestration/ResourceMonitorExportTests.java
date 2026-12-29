@@ -4,25 +4,21 @@
  */
 package giis.retorch.orchestration;
 
-import giis.retorch.orchestration.config.RetorchPaths;
-import giis.retorch.orchestration.generator.OrchestrationGenerator;
-import org.apache.commons.io.FileUtils;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
 
-import static giis.retorch.orchestration.BashSupport.bash;
 import static giis.retorch.orchestration.BashSupport.bashAvailable;
 import static giis.retorch.orchestration.BashSupport.posix;
 import static org.junit.Assert.assertEquals;
@@ -48,13 +44,9 @@ public class ResourceMonitorExportTests {
     @Before
     public void generateScript() throws Exception {
         Assume.assumeTrue("bash is not available", bashAvailable());
-        workspace = tmp.newFolder("ws").toPath();
-        FileUtils.copyDirectory(new File(".retorch/configurations"), workspace.resolve(".retorch/configurations").toFile());
-        Path properties = workspace.resolve(".retorch/configurations/retorchCI.properties");
-        Files.write(properties, (new String(Files.readAllBytes(properties), StandardCharsets.UTF_8)
-                + System.lineSeparator() + "profiling=true" + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
-        new OrchestrationGenerator(new RetorchPaths(workspace)).generateJenkinsfile(
-                "giis.retorch.orchestration.testdata.integration", "SyntheticIntegration", tmp.newFolder().getPath());
+        workspace = WorkspaceSupport.newWorkspace(tmp);
+        WorkspaceSupport.addProperties(workspace, "profiling=true");
+        WorkspaceSupport.generate(workspace, tmp.newFolder());
         scripts = workspace.resolve(".retorch/scripts");
         makeScriptsExecutable();
         browserTJobs("");
@@ -78,7 +70,7 @@ public class ResourceMonitorExportTests {
     /** Sets the TJobs that use a browser in the generated script (what the generator derives from the plan). */
     private void browserTJobs(String ids) throws Exception {
         Path script = scripts.resolve("resourcemonitor.sh");
-        String text = new String(Files.readAllBytes(script), StandardCharsets.UTF_8);
+        String text = GenericUtils.read(script);
         assertTrue("the script has the list of TJobs", text.matches("(?s).*\nBROWSER_TJOBS='[^']*'\n.*"));
         String replaced = text.replaceAll("(?m)^BROWSER_TJOBS='[^']*'$", "BROWSER_TJOBS='" + ids + "'");
         Files.write(script, replaced.getBytes(StandardCharsets.UTF_8));
@@ -104,21 +96,13 @@ public class ResourceMonitorExportTests {
 
     /** Runs export with the GIT_URL (null: unset) and branch given and returns the usage file that it wrote (the only csv of artifacts). */
     private Path runExport(String gitUrl, String branch) throws Exception {
-        ProcessBuilder pb = new ProcessBuilder(bash(), posix(scripts.resolve("resourcemonitor.sh")), "export")
-                .directory(workspace.toFile()).redirectErrorStream(true);
-        pb.environment().put("WORKSPACE", posix(workspace));
-        pb.environment().put("BUILD_NUMBER", "7");
-        pb.environment().put("BRANCH_NAME", branch);
-        pb.environment().remove("GIT_URL");
-        if (gitUrl != null) {
-            pb.environment().put("GIT_URL", gitUrl);
-        }
-        pb.environment().put("SCRIPTS_FOLDER", posix(scripts));
-        File log = tmp.newFile();
-        pb.redirectOutput(log);
-        Process p = pb.start();
-        assertTrue(p.waitFor(60, TimeUnit.SECONDS));
-        assertEquals(new String(Files.readAllBytes(log.toPath()), StandardCharsets.UTF_8), 0, p.exitValue());
+        Map<String, String> environment = new HashMap<>();
+        environment.put("WORKSPACE", posix(workspace));
+        environment.put("BUILD_NUMBER", "7");
+        environment.put("BRANCH_NAME", branch);
+        environment.put("GIT_URL", gitUrl);
+        environment.put("SCRIPTS_FOLDER", posix(scripts));
+        BashSupport.run(workspace, environment, posix(scripts.resolve("resourcemonitor.sh")), "export");
         try (java.util.stream.Stream<Path> files = Files.list(workspace.resolve("artifacts"))) {
             List<Path> usage = files.filter(f -> f.getFileName().toString().startsWith("usageprofile-"))
                     .collect(java.util.stream.Collectors.toList());
@@ -161,9 +145,9 @@ public class ResourceMonitorExportTests {
 
     @Test
     public void testUsageProfileScriptReadsTheFileNamedByTheSameHelper() throws Exception {
-        String script = new String(Files.readAllBytes(scripts.resolve("generateusageprofile.sh")), StandardCharsets.UTF_8);
+        String script = GenericUtils.read(scripts.resolve("generateusageprofile.sh"));
         assertTrue(script, script.contains("USAGE_FILE=$(\"$SCRIPTS_FOLDER/usagefile.sh\")"));
-        String monitor = new String(Files.readAllBytes(scripts.resolve("resourcemonitor.sh")), StandardCharsets.UTF_8);
+        String monitor = GenericUtils.read(scripts.resolve("resourcemonitor.sh"));
         assertTrue(monitor, monitor.contains("out=$(\"$SCRIPTS_FOLDER/usagefile.sh\")"));
     }
 

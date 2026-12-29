@@ -6,12 +6,12 @@ package giis.retorch.orchestration.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import giis.retorch.orchestration.exception.InvalidPlanException;
 
@@ -30,7 +30,7 @@ final class ActivityGraphValidator {
 
 		Map<Activity, Integer> stages = computeStages(activities);
 		List<Activity> unreachable = new ArrayList<>();
-		Map<Integer, LinkedList<Activity>> byStage = new HashMap<>();
+		Map<Integer, LinkedList<Activity>> byStage = new TreeMap<>();
 		for (Activity activity : activities) {
 			Integer stage = stages.get(activity);
 			if (stage == null) {

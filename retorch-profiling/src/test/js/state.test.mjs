@@ -4,11 +4,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {load} from './helpers/load.mjs';
+import {load, plain} from './helpers/load.mjs';
 import {ctx} from './helpers/ctx.mjs';
 
 const {State} = load(['model/simulation.js', 'model/state.js'], ['State']);
-const plain = (v) => JSON.parse(JSON.stringify(v));
 
 test('the initial state is the default one: first alternative selected, the cheapest compared, nothing filtered', () => {
   const s = State.create(ctx).get();
@@ -53,17 +52,6 @@ test('compared keeps the order of the alternatives and drops duplicates and unkn
   assert.deepEqual(plain(store.get().compared), []);
 });
 
-test('subscribers are called with the changed keys until they unsubscribe', () => {
-  const store = State.create(ctx);
-  const calls = [];
-  const off = store.subscribe((keys, state) => calls.push([plain(keys), state.node]));
-  store.update({node: 'tjoba'});
-  store.update({node: 'tjoba'});
-  off();
-  store.update({node: null});
-  assert.deepEqual(calls, [[['node'], 'tjoba']]);
-});
-
 test('resolve gives a complete state: the link is the default for what it does not say, except what is kept', () => {
   const full = State.resolve({sort: 'over', sim: {runs: 7}}, ctx, {lang: 'fr', theme: 'dark'});
   assert.equal(full.lang, 'fr');
@@ -83,16 +71,12 @@ test('numeric patches reject empty, malformed and non-numeric values while keepi
   assert.equal(store.get().sim.disc, 0.5);
 });
 
-test('snapshots are immutable with stable unchanged references and isolated subscriber keys', () => {
+test('snapshots are immutable with stable unchanged references', () => {
   const store = State.create(ctx);
   const first = store.get();
   assert.throws(() => first.filters.offProviders.push('AWS'), {name: 'TypeError'});
   assert.throws(() => { first.sim.runs = 99; }, TypeError);
-  let keys;
-  store.subscribe((changed) => { changed.push('bad'); });
-  store.subscribe((changed) => { keys = plain(changed); });
   assert.deepEqual(plain(store.update({sort: 'provider'})), ['sort']);
-  assert.deepEqual(keys, ['sort']);
   assert.equal(store.get().filters, first.filters);
   assert.equal(store.get().sim, first.sim);
   store.update({filters: {kind: 'VM'}});

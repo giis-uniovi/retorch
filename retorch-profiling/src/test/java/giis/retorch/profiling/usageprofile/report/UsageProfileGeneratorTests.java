@@ -17,8 +17,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import giis.retorch.profiling.main.UsageProfileApi;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.cost.CostCalculator;
-import giis.retorch.profiling.usageprofile.plan.ExecutionGraphBuilder;
-import giis.retorch.profiling.usageprofile.plan.ExecutionPlanReader;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -35,7 +33,6 @@ import java.util.List;
 import static giis.retorch.profiling.Base.*;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 public class UsageProfileGeneratorTests {
@@ -104,7 +101,7 @@ public class UsageProfileGeneratorTests {
         Path out = new File(tmp.getRoot(), "long/usageprofile.html").toPath();
         new UsageProfileGenerator().generate(UsageProfileGenerator.data("Long", t, report, catalog, null, SutInfoDTO.none()), null, out);
 
-        JsonNode timeline = embeddedJson(new String(Files.readAllBytes(out), StandardCharsets.UTF_8)).get("timeline");
+        JsonNode timeline = embeddedJson(html(out)).get("timeline");
         int n = timeline.get("t").size();
         assertTrue(n > 1 && n <= 600);
         assertEquals(n, timeline.get("cpu").size());
@@ -148,9 +145,8 @@ public class UsageProfileGeneratorTests {
 
     @Test
     public void testJsonGraphIsPresentAsNullOrAsNodes() throws IOException {
-        ExecutionMeasurements m = ExecutionMeasurements.read(Paths.get(TEST_PATH_INPUT + "usage.csv"));
-        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(
-                ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")), m.tjobMetrics(m.toTimeline()), m.containerUsage());
+        ExecutionMeasurements m = measurements();
+        ExecutionGraphDTO graph = graph(executionPlan(), m);
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
         JsonNode withGraph = MAPPER.readTree(UsageProfilePage.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())));
@@ -166,8 +162,7 @@ public class UsageProfileGeneratorTests {
     @Test
     public void testJsonGraphNodeCarriesTheContainers() throws IOException {
         ExecutionMeasurements m = containers();
-        ExecutionGraphDTO graph = ExecutionGraphBuilder.build(ExecutionPlanReader.read(Paths.get(TEST_PATH_INPUT + "executionplan.json")),
-                m.tjobMetrics(m.toTimeline()), m.containerUsage());
+        ExecutionGraphDTO graph = graph(executionPlan(), m);
         CostReportDTO report = new CostCalculator().calculate(m.toTimeline(), smallCatalog(), NO_BROWSERS);
         TimelineSeriesDTO series = new TimelineSeriesDTO(Arrays.asList(0), Arrays.asList(0.5), Arrays.asList(0.1), Arrays.asList(0.0));
         JsonNode nodes = MAPPER.readTree(UsageProfilePage.toJson(new UsageProfileDTO("P", 1L, report, series, graph, SutInfoDTO.none())))
@@ -211,13 +206,6 @@ public class UsageProfileGeneratorTests {
     }
 
     @Test
-    public void testMissingPlanFileMeansNoGraph() throws IOException {
-        String out = new File(tmp.getRoot(), "nograph/usageprofile.html").getPath();
-        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setExecutionPlan("no-such-file.json").generate(out);
-        assertTrue(embeddedJson(html(Paths.get(out))).get("graph").isNull());
-    }
-
-    @Test
     public void testUserDataRetainsPlaceholderTextAndEscapesScriptClosingTags() throws IOException {
         String out = new File(tmp.getRoot(), "page.html").getPath();
         String plan = "User /*ICONS*/ /*DATA*/ </script>";
@@ -225,24 +213,6 @@ public class UsageProfileGeneratorTests {
         String content = html(Paths.get(out));
         assertTrue(content.contains("User /*ICONS*/ /*DATA*/ <\\/script>"));
         assertEquals(plan, embeddedJson(content).get("plan").asText());
-    }
-
-    @Test
-    public void testUsageProfileIsSelfContained() throws IOException {
-        PriceCatalog catalog = PriceCatalog.builder().fetchedAt(1700000000000L).addVm(vm("P", "big", 4, 8, 3.6)).build();
-        String out = new File(tmp.getRoot(), "out/usageprofile.html").getPath();
-
-        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(catalog).generate(out);
-
-        Path html = Paths.get(out);
-        assertTrue(Files.exists(html));
-        String content = new String(Files.readAllBytes(html), StandardCharsets.UTF_8);
-        assertNotNull(content);
-        assertFalse(content.contains("/*DATA*/"));
-        assertFalse(content.contains("/*ECHARTS*/"));
-        assertTrue(content.contains("\"plan\":\"MyPlan\""));
-        assertTrue(content.contains("Licensed to the Apache Software Foundation"));
-        assertFalse(content.contains("src=\"http"));
     }
 
     /** XML namespace identifiers of the inlined SVG logos: they are names, the browser never fetches them. */
@@ -258,7 +228,11 @@ public class UsageProfileGeneratorTests {
         new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(catalog).setExecutionPlan(TEST_PATH_INPUT + "executionplan.json").generate(out);
 
         assertEquals("only the HTML file is written", 1, outDir.list().length);
-        String page = new String(Files.readAllBytes(Paths.get(out)), StandardCharsets.UTF_8);
+        String page = html(Paths.get(out));
+        assertFalse(page.contains("/*DATA*/"));
+        assertFalse(page.contains("/*ECHARTS*/"));
+        assertFalse(page.contains("src=\"http"));
+        assertTrue(page.contains("\"plan\":\"MyPlan\""));
         // ECharts is third-party code with URLs in its comments and messages: check everything else
         int libStart = page.indexOf("Licensed to the Apache Software Foundation");
         int libEnd = page.indexOf("</script>", libStart);
@@ -296,7 +270,7 @@ public class UsageProfileGeneratorTests {
         Path out = new File(tmp.getRoot(), "sut/usageprofile.html").toPath();
         new UsageProfileGenerator().generate(UsageProfileGenerator.data("P", t, report, catalog, null,
                 new SutInfoDTO("petclinic", "https://github.com/giis-uniovi/petclinic", "main")), null, out);
-        JsonNode sut = embeddedJson(new String(Files.readAllBytes(out), StandardCharsets.UTF_8)).get("sut");
+        JsonNode sut = embeddedJson(html(out)).get("sut");
         assertEquals("petclinic", sut.get("name").asText());
         assertEquals("https://github.com/giis-uniovi/petclinic", sut.get("url").asText());
         assertEquals("main", sut.get("branch").asText());
