@@ -68,6 +68,7 @@
   "[cmp.byPhase*] [cmp.byTjob] cmp.selected n=5",
   "cmp.hint",
   "== cmp.title. desc.cmp n=5 ==",
+  "== a11y.data cmp.title ==",
   "a11y.data",
   "== cmp.title ==",
   "cmp.title",

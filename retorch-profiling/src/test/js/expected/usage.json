@@ -3,6 +3,7 @@
   "usage.title",
   "usage.note",
   "== usage.title. desc.usage cpu=3.50 disk=12.00 dur=1.0 unit.h mem=6.00 ==",
+  "== a11y.data usage.title ==",
   "a11y.data",
   "== usage.title ==",
   "usage.title",

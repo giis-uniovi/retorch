@@ -31,17 +31,30 @@ test('an input out of range is marked with its error while the projection uses t
   page.tick(120);
   assert.equal(page.text('#simNotes .note'), 'sim.resNotApplied');
   assert.equal(page.outline('#simTable').at(-1), 'IBM · bx2 [madrid] | sim.mode.perRun | $220.00 | $2,640.00 | –');
+  page.click('#simPatHours');
   const field = (id) => [page.find(id).getAttribute('aria-invalid'), page.find(id).getAttribute('aria-describedby'), page.outline(id + 'Err')];
   page.type('#simRuns', '2000');
-  page.type('#simHours', 'abc');
   page.tick(120);
+  assert.deepEqual(field('#simRuns'), ['false', 'simRunsErr', []], 'no error while the user types');
+  assert.match(page.window.url, /^#runs=1000&pattern=hours&buy=1-NO_UPFRONT$/);
+  page.leave('#simRuns');
   assert.deepEqual(field('#simRuns'), ['true', 'simRunsErr', ['sim.err max=1,000 min=0.1']]);
-  assert.deepEqual(field('#simHours'), ['true', 'simHoursErr', ['sim.err max=24 min=0.5']]);
   assert.equal(page.find('#simRuns').value, '2000');
-  assert.match(page.window.url, /^#runs=1000&buy=1-NO_UPFRONT$/);
+  page.type('#simHours', 'abc');
+  page.tick(1019);
+  assert.deepEqual(field('#simHours'), ['false', 'simHoursErr', []]);
+  page.tick(1);
+  assert.deepEqual(field('#simHours'), ['true', 'simHoursErr', ['sim.err max=24 min=0.5']], 'the user stopped typing');
+  assert.equal(page.announced(), `sim.runs: sim.err max=1,000 min=0.1 sim.hours: sim.err max=24 min=0.5 ${page.text('#simSummary')}`);
+  page.click('[value="es"]');
+  assert.deepEqual(field('#simRuns').at(-1), ['es:sim.err max=1000 min=0,1'], 'the error follows the language');
   page.type('#simRuns', '5');
   page.tick(120);
-  assert.deepEqual(field('#simRuns'), ['false', null, []]);
+  assert.deepEqual(field('#simRuns'), ['false', 'simRunsErr', []], 'a corrected error goes away at once');
+  assert.equal(page.find('#simDisc').getAttribute('aria-describedby'), 'simDiscHint simDiscErr', 'the hint is always part of the description');
+  page.click('#simPatPerRun');
+  page.tick(2000);
+  assert.equal(page.announced(), page.text('#simSummary'), 'a hidden field has no error to read');
 });
 
 test('in a narrow screen, where a row is a card, each cell says its column, and the figures are aligned with their header', () => {

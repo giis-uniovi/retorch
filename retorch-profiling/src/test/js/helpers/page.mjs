@@ -117,10 +117,11 @@ export function openPage(options = {}) {
     },
     choose(selector, value) { find(selector).value = value; dispatch(find(selector), 'change'); },
     type(selector, value) { find(selector).value = value; dispatch(find(selector), 'input'); },
+    leave: (selector) => dispatch(find(selector), 'change'), // the browser commits what was typed
     submit: (selector) => dispatch(find(selector), 'submit'),
     press: (key) => dispatch(document.activeElement, 'keydown', {key}),
     follow(hash) { window.location.hash = hash; listeners.hashchange(); },
-    resize(width, rootFont, type = 'resize') { document.width = width; o.rootFont = rootFont; listeners[type](); },
+    resize(width, rootFont) { document.width = width; o.rootFont = rootFont; listeners.resize(); },
     systemTheme(dark) { media.matches = dark; media.change(); },
     /* Everything the page shows: its texts and controls, its images and its charts. */
     everything: () => ({texts: ['#top', '#content'].flatMap((id) => outline(find(id))), images: document.querySelectorAll('img').map((i) => i.getAttribute('src')),

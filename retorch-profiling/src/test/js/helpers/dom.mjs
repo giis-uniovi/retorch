@@ -135,7 +135,7 @@ export function createDocument(html, width) {
     get documentElement() { return this.root.querySelector('html'); },
     get body() { return this.root.querySelector('body'); },
     get activeElement() { return this.focused && this.root.contains(this.focused) && inTree(this.focused) ? this.focused : this.body; },
-    getElementById(id) { return this.root.querySelector('#' + id); },
+    getElementById(id) { return this.root.querySelector(`[id="${id}"]`); },
     querySelector(selector) { return this.root.querySelector(selector); },
     querySelectorAll(selector) { return this.root.querySelectorAll(selector); },
     addEventListener: Element.prototype.addEventListener,
@@ -189,7 +189,7 @@ function write(node) {
     }
     default: {
       const labelledBy = node.getAttribute('aria-labelledby');
-      const name = labelledBy ? squash(node.ownerDocument.getElementById(labelledBy).textContent) : node.getAttribute('role') ? label : '';
+      const name = labelledBy ? labelledBy.split(' ').map((id) => squash(node.ownerDocument.getElementById(id).textContent)).join(' ') : node.getAttribute('role') ? label : '';
       const mark = /^background:(.*)$/.exec(node.getAttribute('style') || '');
       const text = (name ? `\n== ${name} ==\n` : '') + (mark ? `(${mark[1]})` : '') + inside();
       return BLOCKS.has(node.tag) ? `\n${text}\n` : text;

@@ -106,11 +106,12 @@ const Controller = (() => {
       }, 150);
     };
     window.addEventListener('resize', later);
-    window.addEventListener('orientationchange', later);
   };
 
-  /* The link the user navigated to: what it does not say is the default, the user's language and theme stay. */
+  /* The link the user navigated to: what it does not say is the default, the user's language and theme stay. The id of an element
+     (the skip link) is not a link of the dashboard: the browser has already moved there, so only the address is written again. */
   const onHashChange = () => {
+    if (el(window.location.hash.slice(1))) { navigation.write(); return; }
     const pending = simulator.cancel();
     const patch = navigation.read({lang: state().lang, theme: state().theme});
     const changed = commit(store.update(patch), false);

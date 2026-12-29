@@ -10,5 +10,5 @@ const SimulatorView = (() => {
     SimulatorResults.render(vm);
     SimulatorChart.render(vm);
   };
-  return {mount, read: SimulatorForm.read, render, summary: SimulatorResults.summary};
+  return {mount, read: SimulatorForm.read, check: SimulatorForm.check, render, summary: SimulatorResults.summary};
 })();

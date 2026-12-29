@@ -5,7 +5,7 @@
 const ExecutionGraph = (() => {
   const MIN_NO_DATA = 0.03;
   const isNum = (v) => typeof v === 'number';
-  const byStageThenStart = (nodes) => [...nodes].sort((a, b) => a.stage - b.stage || (isNum(a.startSec) ? a.startSec : 1e12) - (isNum(b.startSec) ? b.startSec : 1e12) ||
+  const byStageThenStart = (nodes) => nodes.toSorted((a, b) => a.stage - b.stage || (isNum(a.startSec) ? a.startSec : 1e12) - (isNum(b.startSec) ? b.startSec : 1e12) ||
         (a.id < b.id ? -1 : 1));
 
   /* A TJob has measurements when its start and at least one phase duration are numbers. */

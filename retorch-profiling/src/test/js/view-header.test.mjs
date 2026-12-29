@@ -8,7 +8,7 @@ import {assertExpected, openPage} from './helpers/page.mjs';
 
 test('the header shows the application, its branch and the preferences, and the summary the warnings and the key figures', () => {
   const page = openPage({app: '<svg>logo</svg>', hash: '#theme=light'});
-  assert.equal(page.document.title, 'app.title · petclinic · Nightly');
+  assert.equal(page.document.title, 'petclinic · Nightly · app.title');
   assertExpected('header', {header: page.outline('#top'), summary: page.outline('#summary')});
   assert.equal(page.find('#langGroup').style['--i'], 1);
   assert.equal(page.find('#themeGroup').style['--i'], 0);

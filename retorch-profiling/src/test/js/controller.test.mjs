@@ -104,6 +104,17 @@ test('following a link applies it and gives the default to what it does not say,
   assert.equal(page.window.url, '/profile.html?v=1');
 });
 
+test('the skip link goes to the content without changing what the page shows', () => {
+  const page = openPage({hash: '#lang=fr&metric=pct&node=login&runs=9'});
+  const before = page.everything();
+  page.redrawn();
+  page.follow(page.find('.skip-link').getAttribute('href'));
+  assert.deepEqual(page.everything(), before);
+  assert.deepEqual(page.redrawn(), []);
+  assert.deepEqual(page.window.url.slice(1).split('&'), ['lang=fr', 'node=login', 'metric=pct', 'runs=9'], 'the link of the view is written again');
+  assert.ok(!page.find('#content').hasAttribute('tabindex'), 'a click on a chart would focus the content and Escape would not close the panel');
+});
+
 test('selecting a TJob from the list moves the focus to its panel and closing the panel gives it back', () => {
   const page = openPage();
   const focused = () => page.document.activeElement;
@@ -168,10 +179,13 @@ test('a render keeps the keyboard focus on the control in use, created again or 
   for (const control of ['#metric', '[data-act="provider"][value="AWS"]']) { check(control, false); }
   assert.equal(page.find('#metric option'), option);
   assert.deepEqual(page.document.querySelectorAll('#cmpTabs .on').map((tab) => tab.textContent), ['cmp.byPhase']);
-  const row = '#table [data-select="az/D2"]';
-  page.find(row).focus();
-  page.systemTheme(true);
-  assert.ok(page.document.activeElement === page.find(row), 'a change of the system theme');
+  const themed = openPage({hash: '#node=login'});
+  ['#table [data-select="az/D2"]', '#providerBoxes [value="AWS"]', '#graphClose', '#graphPanel [value="cpu"]'].forEach((control, i) => {
+    const before = themed.find(control);
+    before.focus();
+    themed.systemTheme(i % 2 === 0);
+    assert.ok(themed.find(control) !== before && themed.document.activeElement === themed.find(control), `a change of the system theme: ${control}`);
+  });
 });
 
 test('hiding every alternative keeps the last breakdown and showing some again selects one of them', () => {
@@ -195,7 +209,7 @@ test('a resize adapts the charts and only another size of the texts draws them a
   page.tick(1);
   assert.deepEqual(EVERY_CHART.map((id) => page.chart(id).resizes), resizes.map((n) => n + 1));
   assert.deepEqual(page.redrawn(), []);
-  page.resize(320, 20, 'orientationchange');
+  page.resize(320, 20);
   page.tick(150);
   assert.deepEqual(page.redrawn(), EVERY_CHART);
   const {textStyle, tooltip, xAxis, grid} = page.chart('usage').option;

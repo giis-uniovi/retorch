@@ -62,7 +62,7 @@ function findAxe() {
 async function launch(executable) {
   const port = 9300 + Math.floor(Math.random() * 600);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'retorch-smoke-'));
-  const child = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=' + port,
+  const child = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=' + port,
     '--user-data-dir=' + profile, 'about:blank'], {stdio: 'ignore'});
   let list = null;
   for (let i = 0; i < 80 && !list; i++) {
@@ -84,6 +84,8 @@ async function launch(executable) {
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
       problems.push('console.error: ' + msg.params.args.map((a) => a.value || a.description).join(' '));
     }
+    // what the browser itself reports, such as something that the Content-Security-Policy refuses
+    if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') { problems.push('browser: ' + msg.params.entry.text); }
   };
   const send = (method, params) => new Promise((resolve) => {
     const i = ++id;
@@ -97,6 +99,10 @@ async function launch(executable) {
   };
   await send('Page.enable');
   await send('Runtime.enable');
+  await send('Log.enable');
+  // a page that the browser takes for hidden has no animation frames, so the live region would never be written
+  await send('Emulation.setFocusEmulationEnabled', {enabled: true});
+  await send('Page.bringToFront');
   return {
     problems, ev, send,
     view: (width, height) => send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false}),
@@ -111,6 +117,16 @@ async function launch(executable) {
         await sleep(100);
       }
       await sleep(wait || 400);
+    },
+    /* A real key press and a real click: the browser moves the focus and follows the links, which a synthetic event does not. */
+    async press(key, windowsVirtualKeyCode, text) {
+      await send('Input.dispatchKeyEvent', {type: text ? 'keyDown' : 'rawKeyDown', key, code: key, windowsVirtualKeyCode, text});
+      await send('Input.dispatchKeyEvent', {type: 'keyUp', key, code: key, windowsVirtualKeyCode});
+    },
+    async click(x, y) {
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+        await send('Input.dispatchMouseEvent', {type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1});
+      }
     },
     async shot(file) {
       const metrics = (await send('Page.getLayoutMetrics')).result;
@@ -237,10 +253,52 @@ async function main() {
 
     // Escape closes the TJob panel
     await b.ev("document.querySelector('#tjobList button').focus()");
-    await b.send('Input.dispatchKeyEvent', {type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
-    await b.send('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+    await b.press('Escape', 27);
     await sleep(300);
     check(await b.ev("document.getElementById('graphPanel').hidden"), 'Escape closes the TJob panel');
+    const bar = await b.ev(`(function () {
+      const box = document.getElementById('graphChart'), chart = echarts.getInstanceByDom(box);
+      box.scrollIntoView({block: 'center'});
+      const first = chart.getOption().series.at(-1).data[0], at = box.getBoundingClientRect();
+      const point = chart.convertToPixel({xAxisIndex: 0, yAxisIndex: 0}, [(first[1] + first[4]) / 2, 0]);
+      return [at.left + point[0], at.top + point[1]];
+    })()`);
+    await b.click(...bar);
+    await sleep(400);
+    check(await b.ev("!document.getElementById('graphPanel').hidden"), 'a click on a bar opens the TJob panel');
+    await b.press('Escape', 27);
+    await sleep(300);
+    check(await b.ev("document.getElementById('graphPanel').hidden"), 'Escape closes the TJob panel opened with the mouse');
+
+    // the skip link: the keyboard goes on inside the content and the page shows the same
+    await b.open(base + '#lang=en&theme=light&node=tjobb&metric=pct&runs=9');
+    const beforeSkip = await b.ev('location.hash');
+    await b.press('Tab', 9);
+    check(await b.ev("document.activeElement.classList.contains('skip-link')"), 'the first tab stop is the skip link');
+    await b.press('Enter', 13, '\r');
+    await sleep(500);
+    check(await b.ev("document.getElementById('metric').value === 'pct' && document.getElementById('simRuns').value === '9' && !document.getElementById('graphPanel').hidden") &&
+      await b.ev('location.hash') === beforeSkip, 'the skip link keeps the state and the link of the page');
+    await b.press('Tab', 9);
+    check(await b.ev("!!document.activeElement.closest('main')"), 'the next tab stop after the skip link is in the content');
+
+    // an error of the simulator waits until the user leaves the field, and the live region reads it
+    const runsError = "document.getElementById('simRunsErr').textContent";
+    await b.ev("document.getElementById('simRuns').focus(); document.getElementById('simRuns').select();");
+    await b.send('Input.insertText', {text: '2000'});
+    await sleep(300);
+    check(await b.ev(`${runsError} === '' && /runs=1000/.test(location.hash)`), 'no error while a number out of range is typed');
+    await b.press('Tab', 9);
+    check(await b.ev(`${runsError} !== '' && document.getElementById('simRuns').getAttribute('aria-invalid') === 'true'`), 'leaving the field shows the error');
+    check(await waitForPage(b, `document.getElementById('live').textContent.includes(${runsError})`), 'the error is announced');
+
+    // the policy of the page refuses every request, so that the profile stays self-contained
+    check(b.problems.length === 0, 'the policy allows everything the page uses ' + JSON.stringify(b.problems));
+    check(await b.ev(`new Promise(function (resolve) {
+      document.addEventListener('securitypolicyviolation', function (e) { resolve(e.effectiveDirective === 'connect-src'); }, {once: true});
+      fetch('http://127.0.0.1:9/').then(function () { resolve(false); }, function () { setTimeout(resolve, 1000, false); });
+    })`), 'the policy refuses a request to another address');
+    b.problems.length = 0;
 
     // deep link: the state of a link is restored and written back
     const alt = await b.ev("document.querySelectorAll('#table [data-select]')[2].getAttribute('data-select')");

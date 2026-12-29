@@ -21,8 +21,9 @@ const SimulatorEdits = (() => {
       deps.view.render(lastModel);
     };
 
-    const announce = () => {
-      const text = deps.view.summary(lastModel);
+    /* The errors are shown and read, with the result, once the user stops typing. */
+    const settle = () => {
+      const text = [...deps.view.check(), deps.view.summary(lastModel)].filter(Boolean).join(' ');
       if (text && text !== lastAnnounced) {
         lastAnnounced = text;
         deps.announce(text);
@@ -34,13 +35,19 @@ const SimulatorEdits = (() => {
       deps.save(deps.view.read());
       // An unchanged value does not trigger a render through the state.
       if (needsRender) { render(); }
-      announceTimer = timers.setTimeout(announce, ANNOUNCE_DELAY);
+      announceTimer = timers.setTimeout(settle, ANNOUNCE_DELAY);
     };
 
     const onInput = () => {
       timers.clearTimeout(announceTimer);
       timers.clearTimeout(editTimer);
       editTimer = timers.setTimeout(save, INPUT_DELAY);
+    };
+
+    /* The user left a field or chose an option. */
+    const onChange = () => {
+      deps.view.check();
+      onInput();
     };
 
     const cancel = () => {
@@ -54,7 +61,7 @@ const SimulatorEdits = (() => {
 
     const bind = (form) => {
       form.addEventListener('input', onInput);
-      form.addEventListener('change', onInput);
+      form.addEventListener('change', onChange);
       form.addEventListener('submit', (e) => { e.preventDefault(); });
     };
 

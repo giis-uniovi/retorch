@@ -35,7 +35,7 @@ const Icons = (() => {
   const hasKind = (kind) => hasIn('kinds', kind);
 
   const channels = (hex) => {
-    const h = hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex;
+    const h = hex.length === 4 ? `#${Array.from(hex.slice(1), (c) => c + c).join('')}` : hex;
     return [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16) / 255);
   };
 

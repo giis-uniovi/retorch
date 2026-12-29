@@ -6,6 +6,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- The page is self-contained: the browser refuses every request to another address. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RETORCH Resource Usage Profile</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,/*FAVICON*/">
@@ -50,17 +52,17 @@
   </div>
 </header>
 
-<main id="content" tabindex="-1">
+<main id="content">
   <div id="summary" class="contents">
     <div id="warnings"></div>
     <dl class="kpis" id="kpis"></dl>
   </div>
 
   <section class="card" id="usageCard">
-    <h2 data-i18n="usage.title">Measured usage of the execution</h2>
+    <h2 id="usageTitle" data-i18n="usage.title">Measured usage of the execution</h2>
     <p class="sub" data-i18n="usage.note"></p>
     <div class="chart" id="usage" role="img"></div>
-    <details class="chart-data"><summary data-i18n="a11y.data">Data table</summary><div id="usageData"></div></details>
+    <details class="chart-data"><summary id="usageDataToggle" aria-labelledby="usageDataToggle usageTitle" data-i18n="a11y.data">Data table</summary><div id="usageData"></div></details>
   </section>
 
   <section class="card" id="graphCard" hidden>
@@ -81,11 +83,13 @@
   <section class="card" id="altCard">
     <div class="filters">
       <h2 data-i18n="alt.title">Alternatives</h2>
-      <div class="filters" id="providers" role="group" aria-labelledby="providerLabel">
-        <span id="providerLabel" class="muted" data-i18n="filter.provider">Provider</span><span id="providerBoxes" class="filters"></span>
-      </div>
-      <label><span data-i18n="filter.type">Type</span> <select id="kind" data-act="kind"></select></label>
-      <label><span data-i18n="filter.region">Region</span> <select id="region" data-act="region"></select></label>
+      <search class="contents">
+        <div class="filters" id="providers" role="group" aria-labelledby="providerLabel">
+          <span id="providerLabel" class="muted" data-i18n="filter.provider">Provider</span><span id="providerBoxes" class="filters"></span>
+        </div>
+        <label><span data-i18n="filter.type">Type</span> <select id="kind" data-act="kind"></select></label>
+        <label><span data-i18n="filter.region">Region</span> <select id="region" data-act="region"></select></label>
+      </search>
     </div>
     <div class="filters controls">
       <label class="chk"><input type="checkbox" id="showOver" data-act="over" checked> <span data-i18n="ctl.showOver">Show oversubscription</span></label>
@@ -100,13 +104,13 @@
 
   <section class="card" id="cmpCard">
     <div class="filters">
-      <h2 data-i18n="cmp.title">Compare selected alternatives</h2>
+      <h2 id="cmpTitle" data-i18n="cmp.title">Compare selected alternatives</h2>
       <span class="tabs" id="cmpTabs" role="group" data-i18n-label="a11y.view"></span>
       <span class="sub" id="cmpCount"></span>
     </div>
     <p class="sub" data-i18n="cmp.hint"></p>
     <div class="chart" id="cmpChart" role="img"></div>
-    <details class="chart-data"><summary data-i18n="a11y.data">Data table</summary><div id="cmpData"></div></details>
+    <details class="chart-data"><summary id="cmpDataToggle" aria-labelledby="cmpDataToggle cmpTitle" data-i18n="a11y.data">Data table</summary><div id="cmpData"></div></details>
   </section>
 
   <section class="card" id="tableCard">
@@ -124,18 +128,18 @@
       <div>
         <div class="tabs" id="tabs" role="group" data-i18n-label="a11y.view"></div>
         <div class="chart" id="byTjob" role="img"></div>
-        <details class="chart-data"><summary data-i18n="a11y.data">Data table</summary><div id="byTjobData"></div></details>
+        <details class="chart-data"><summary id="byTjobDataToggle" aria-labelledby="byTjobDataToggle detailTitle" data-i18n="a11y.data">Data table</summary><div id="byTjobData"></div></details>
       </div>
       <div class="row pies">
         <div>
-          <h3 data-i18n="detail.byPhase">By phase</h3>
+          <h3 id="byPhaseTitle" data-i18n="detail.byPhase">By phase</h3>
           <div class="chart" id="byPhase" role="img"></div>
-          <details class="chart-data"><summary data-i18n="a11y.data">Data table</summary><div id="byPhaseData"></div></details>
+          <details class="chart-data"><summary id="byPhaseDataToggle" aria-labelledby="byPhaseDataToggle byPhaseTitle" data-i18n="a11y.data">Data table</summary><div id="byPhaseData"></div></details>
         </div>
         <div>
-          <h3 data-i18n="detail.byObject">By cloud object</h3>
+          <h3 id="byObjectTitle" data-i18n="detail.byObject">By cloud object</h3>
           <div class="chart" id="byObject" role="img"></div>
-          <details class="chart-data"><summary data-i18n="a11y.data">Data table</summary><div id="byObjectData"></div></details>
+          <details class="chart-data"><summary id="byObjectDataToggle" aria-labelledby="byObjectDataToggle byObjectTitle" data-i18n="a11y.data">Data table</summary><div id="byObjectData"></div></details>
         </div>
       </div>
     </div>
@@ -147,12 +151,12 @@
     <form class="sim-form" id="simForm" autocomplete="off" novalidate data-i18n-label="sim.form" aria-label="Projection settings">
       <div class="field">
         <label for="simRuns" data-i18n="sim.runs">Runs per day</label>
-        <input type="number" id="simRuns" inputmode="decimal" min="0.1" max="1000" step="any" value="4">
+        <input type="number" id="simRuns" inputmode="decimal" min="0.1" max="1000" step="any" value="4" aria-describedby="simRunsErr">
         <span class="err" id="simRunsErr" hidden></span>
       </div>
       <div class="field">
         <label for="simDays" data-i18n="sim.days">Days per month</label>
-        <input type="number" id="simDays" inputmode="decimal" min="1" max="31" step="any" value="22">
+        <input type="number" id="simDays" inputmode="decimal" min="1" max="31" step="any" value="22" aria-describedby="simDaysErr">
         <span class="err" id="simDaysErr" hidden></span>
       </div>
       <fieldset class="sim-pattern">
@@ -177,12 +181,12 @@
       </fieldset>
       <div class="field" id="simHoursField" hidden>
         <label for="simHours" data-i18n="sim.hours">Hours on per day</label>
-        <input type="number" id="simHours" inputmode="decimal" min="0.5" max="24" step="any" value="10">
+        <input type="number" id="simHours" inputmode="decimal" min="0.5" max="24" step="any" value="10" aria-describedby="simHoursErr">
         <span class="err" id="simHoursErr" hidden></span>
       </div>
       <div class="field">
         <label for="simDisc" data-i18n="sim.disc">Extra discount on on-demand compute (%)</label>
-        <input type="number" id="simDisc" inputmode="decimal" min="0" max="95" step="any" value="0" aria-describedby="simDiscHint">
+        <input type="number" id="simDisc" inputmode="decimal" min="0" max="95" step="any" value="0" aria-describedby="simDiscHint simDiscErr">
         <span class="hint" id="simDiscHint" data-i18n="sim.discHint"></span>
         <span class="err" id="simDiscErr" hidden></span>
       </div>

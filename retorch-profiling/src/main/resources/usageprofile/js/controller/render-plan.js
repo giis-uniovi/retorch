@@ -15,7 +15,7 @@ const RenderPlan = (() => {
   };
   /* The units whose charts depend on the container width and on the root font size. */
   const CHART_UNITS = ['usage', 'graph', 'panelChart', 'alternatives', 'compare', 'detail', 'sim'];
-  const plan = (keys, skip) => units(keys.reduce((all, key) => [...all, ...(KEY_UNITS[key] || [])], []), skip);
+  const plan = (keys, skip) => units(keys.flatMap((key) => KEY_UNITS[key] ?? []), skip);
   const units = (requested, skip) => {
     const omitted = skip || [];
     const wanted = UNIT_ORDER.filter((unit) => requested.includes(unit) && !omitted.includes(unit));

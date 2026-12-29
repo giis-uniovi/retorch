@@ -11,10 +11,10 @@ const Accessibility = (() => {
     window.requestAnimationFrame(() => { live.textContent = text; });
   };
 
-  /* Selector of a re-creatable control (identified by a data attribute inside a known container), or null. */
+  /* Selector of a re-creatable control (identified by an attribute inside a known container), or null. */
   const focusPath = (node) => {
-    const root = node?.closest?.('#table,#cmpHelpers,#tabs,#cmpTabs');
-    const attr = ['data-select', 'data-helper', 'data-cmp', 'data-v'].find((a) => root && node.hasAttribute(a));
+    const root = node?.closest?.('#table,#cmpHelpers,#tabs,#cmpTabs,#providerBoxes,#graphPanel');
+    const attr = ['id', 'data-select', 'data-helper', 'data-cmp', 'data-v', 'value'].find((a) => root && node.hasAttribute(a));
     if (!attr) { return null; }
     const value = node.getAttribute(attr).replace(/["\\]/g, String.raw`\$&`);
     return `#${root.id} [${attr}="${value}"]`;
@@ -25,7 +25,7 @@ const Accessibility = (() => {
     const path = focusPath(document.activeElement);
     action();
     const again = path ? document.querySelector(path) : null;
-    if (again) { again.focus({preventScroll: true}); }
+    if (again && again !== document.activeElement) { again.focus({preventScroll: true}); }
   };
 
   return {announce, keepFocus};

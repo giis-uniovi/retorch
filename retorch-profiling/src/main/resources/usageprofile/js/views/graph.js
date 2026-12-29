@@ -13,7 +13,10 @@ const GraphView = (() => {
   let root = null;
   let listKey = '';
 
-  const mount = (rootEl) => { root = rootEl; };
+  const mount = (rootEl) => {
+    root = rootEl;
+    View.$(root, 'tjobList').setAttribute('role', 'list'); // Safari does not treat a list without markers as a list
+  };
 
   const value = (r) => [r.row, r.start, r.start + r.setup, r.start + r.setup + r.exec, r.end, r.node.id, r.noData];
 

@@ -42,8 +42,9 @@ const HeaderView = (() => {
     View.syncSegment(View.$(head, 'themeGroup'), vm.theme);
     renderFacts(vm.sut);
     View.$(head, 'sub').textContent = I18n.t('app.subtitle', {plan: vm.plan, date: Fmt.date(vm.pricesFetchedAt)});
-    document.title = I18n.t('app.title') + (vm.sut.name ? ` · ${vm.sut.name}` : '') + (vm.plan ? ` · ${vm.plan}` : '');
-    Html.set(View.$(summary, 'warnings'), vm.warnings.map((w) => Html.t`<div class="warn">${w}</div>`));
+    document.title = [vm.sut.name, vm.plan, I18n.t('app.title')].filter(Boolean).join(' · '); // the tab shows the start: what tells one profile from another
+    // the generator writes the warnings in English whatever the language of the page
+    Html.set(View.$(summary, 'warnings'), vm.warnings.map((w) => Html.t`<div class="warn" lang="en">${w}</div>`));
     const k = vm.kpis;
     const cards = [['kpi.duration', Fmt.dur(k.durationSec)], ['kpi.peakCpu', `${Fmt.num(k.peakCpu, 2)} vCPU`], ['kpi.peakMem', `${Fmt.num(k.peakMemGb, 2)} GB`],
       ['kpi.peakDisk', `${Fmt.num(k.peakDiskGb, 2)} GB`, I18n.t('kpi.peakDiskHint')], ['kpi.alternatives', k.alternatives]];

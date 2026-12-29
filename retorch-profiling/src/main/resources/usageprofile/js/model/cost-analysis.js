@@ -25,7 +25,7 @@ const CostAnalysis = (() => {
   const IDLE_PHASE = 'oversubscription';
   const CHEAPEST_COUNT = 5;
   /* ---- costs ---- */
-  const cheapest = (alts, n) => [...alts].sort((a, b) => a.total - b.total).slice(0, n ?? CHEAPEST_COUNT);
+  const cheapest = (alts, n) => alts.toSorted((a, b) => a.total - b.total).slice(0, n ?? CHEAPEST_COUNT);
 
   const create = (meta) => {
     const cache = new WeakMap();
@@ -84,7 +84,7 @@ const CostAnalysis = (() => {
         provider: (a, b) => a.provider.localeCompare(b.provider) || a.total - b.total,
         over: (a, b) => idleCost(b) - idleCost(a)
       };
-      return [...alts].sort(order[by] || order.cost);
+      return alts.toSorted(order[by] || order.cost);
     };
 
     /* Rows of the alternatives chart: {label, provider, kind, used, over} in USD or in % of the cheapest shown (opts: {showOver, metric: 'usd'|'pct'}). */
