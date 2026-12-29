@@ -39,7 +39,7 @@ const AlternativesView = (() => {
       stacks.push({name: I18n.t('alt.over'), color: colors.over, pattern: Charts.PHASE_PATTERNS.oversubscription,
         values: rows.map((r) => r.over)});
     }
-    Charts.setHeight('compare', Math.max(f.root * 16, rows.length * f.root * 2.1 + f.root * 6));
+    Charts.setHeight('compare', ChartOptions.barsHeight(f, rows.map((r) => r.label), 2.1, 16));
     const totals = rows.map((r) => r.used + r.over);
     const chart = Charts.stacked('compare', {
       categories: rows.map((r) => r.label), providers: rows.map((r) => r.provider),

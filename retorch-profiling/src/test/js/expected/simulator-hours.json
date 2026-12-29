@@ -15,7 +15,7 @@
   "sim.results",
   "sim.summary alt=AWS · fargate [ireland] month=$58.13 year=$697.50",
   "sim.containerNote",
-  "sim.nofitWarn dur=1.0 unit.h h=2.5 n=4 runs=3.0",
+  "sim.nofitWarn dur=3,600 unit.s h=2.5 n=4 runs=3.0",
   "== sim.results ==",
   "sim.cap",
   "sim.col.alt | sim.col.mode | sim.col.month | sim.col.year | sim.col.util",

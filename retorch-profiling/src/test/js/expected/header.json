@@ -14,7 +14,7 @@
  ],
  "summary": [
   "No price for <GCP>",
-  "kpi.duration: 1.0 unit.h",
+  "kpi.duration: 3,600 unit.s",
   "kpi.peakCpu: 3.50 vCPU",
   "kpi.peakMem: 6.00 GB",
   "kpi.peakDisk: 12.00 GB",

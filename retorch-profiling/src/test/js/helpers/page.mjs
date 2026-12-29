@@ -81,12 +81,14 @@ export function openPage(options = {}) {
   const timers = fakeTimers();
   const echarts = fakeECharts();
   const media = {matches: o.dark, addEventListener(type, listener) { this[type] = listener; }};
+  const contrast = {addEventListener(type, listener) { this[type] = listener; }};
+  const queries = {'(prefers-color-scheme: dark)': media, '(prefers-contrast: more)': contrast};
   const listeners = {};
   const window = {
     ...timers, document, innerWidth: 700, devicePixelRatio: 1, location: {hash: o.hash, pathname: '/profile.html', search: '?v=1'},
     localStorage: {getItem: (key) => o.stored[key] ?? null, setItem: (key, value) => { o.stored[key] = value; }},
     history: {replaceState(state, title, url) { window.url = url; window.location.hash = url.startsWith('#') ? url : ''; }},
-    matchMedia: o.mediaListener ? (query) => (query === '(prefers-color-scheme: dark)' ? media : null) : undefined,
+    matchMedia: o.mediaListener ? (query) => queries[query] : undefined,
     addEventListener(type, listener) { listeners[type] = listener; }
   };
   const colour = (name) => ` ${document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark ' : ''}${name}`; // the value of a property starts with a space
@@ -123,6 +125,7 @@ export function openPage(options = {}) {
     follow(hash) { window.location.hash = hash; listeners.hashchange(); },
     resize(width, rootFont) { document.width = width; o.rootFont = rootFont; listeners.resize(); },
     systemTheme(dark) { media.matches = dark; media.change(); },
+    systemContrast() { contrast.change(); },
     /* Everything the page shows: its texts and controls, its images and its charts. */
     everything: () => ({texts: ['#top', '#content'].flatMap((id) => outline(find(id))), images: document.querySelectorAll('img').map((i) => i.getAttribute('src')),
       charts: [...echarts.charts.keys()].sort().map((id) => plain(echarts.charts.get(id).option))})

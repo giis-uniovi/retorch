@@ -76,6 +76,13 @@ test('the automatic theme follows the system and a chosen theme does not', () =>
   assert.ok(without.find('[name="theme"][value="auto"]').checked);
 });
 
+test('another contrast of the system draws the charts again with its colours', () => {
+  const page = openPage();
+  page.redrawn();
+  page.systemContrast();
+  assert.deepEqual(page.redrawn(), EVERY_CHART.filter((id) => id !== 'graphContChart'));
+});
+
 test('following a link applies it and gives the default to what it does not say, except the language and the theme', () => {
   const page = openPage({hash: '#metric=pct'});
   page.click('[value="es"]');

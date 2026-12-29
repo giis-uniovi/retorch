@@ -16,11 +16,7 @@ const Fmt = (() => {
 
   const pct = (v) => `${num(v, 0)} %`;
 
-  const dur = (s) => {
-    if (s >= 3600) { return `${num(s / 3600, 1)} ${I18n.t('unit.h')}`; }
-    if (s >= 60) { return `${num(s / 60, 1)} ${I18n.t('unit.min')}`; }
-    return `${num(s, 0)} ${I18n.t('unit.s')}`;
-  };
+  const dur = (s) => `${num(s, 0)} ${I18n.t('unit.s')}`;
 
   const date = (ms) => ms ? new Date(ms).toLocaleString(lang()) : I18n.t('app.unknownDate');
 

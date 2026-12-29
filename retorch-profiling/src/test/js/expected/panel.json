@@ -15,11 +15,11 @@
   "[x]graph.sDisk[ ]graph.sMem[ ]graph.sCpu",
   "== graph.cChart. desc.containers gb=4.10 GB name=web n=2 ==",
   "graph.measures",
-  "graph.start: 1.0 unit.min",
-  "graph.setup: 2.0 unit.min",
-  "graph.exec: 20.0 unit.min",
+  "graph.start: 60 unit.s",
+  "graph.setup: 120 unit.s",
+  "graph.exec: 1,200 unit.s",
   "graph.teardown: 30 unit.s",
-  "graph.duration: 22.5 unit.min",
+  "graph.duration: 1,350 unit.s",
   "graph.peakCpu: 3.00 vCPU",
   "graph.peakMem: 5.00 GB",
   "graph.containers",
@@ -69,19 +69,28 @@
    },
    "yAxis": {
     "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}},
-    "axisLabel": {"color":"--muted","fontSize":14,"width":352,"overflow":"truncate","hideOverlap":false}, "splitLine": {"show":false},
+    "axisLabel": {"color":"--muted","fontSize":14,"width":352,"lineHeight":18.2,"interval":0}, "splitLine": {"show":false},
     "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "category", "data": ["db","web"], "inverse": true
    },
    "series": [
-    {"name":"graph.layer","type":"bar","stack":"cost","color":"--cycle-0","itemStyle":{"decal":{"symbol":"none"}},"data":[0.05,0.1]},
+    {
+     "name": "graph.layer", "type": "bar", "stack": "cost", "color": "--cycle-0",
+     "itemStyle": {"decal":{"symbol":"none"},"borderColor":"--card","borderWidth":1}, "data": [0.05,0.1]
+    },
     {
      "name": "graph.imageSize", "type": "bar", "stack": "cost", "color": "--cycle-3",
-     "itemStyle": {"decal":{"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+     "itemStyle": {
+      "decal": {"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+      "borderColor": "--card", "borderWidth": 1
+     },
      "data": [2,4]
     },
     {
      "name": "graph.volumes", "type": "bar", "stack": "cost", "color": "--cycle-2",
-     "itemStyle": {"decal":{"symbol":"circle","symbolSize":1,"dashArrayX":[[8,8],[0,8,8,0]],"dashArrayY":[6,0],"color":"rgba(0,0,0,0.38)"}},
+     "itemStyle": {
+      "decal": {"symbol":"circle","symbolSize":1,"dashArrayX":[[8,8],[0,8,8,0]],"dashArrayY":[6,0],"color":"rgba(0,0,0,0.38)"},
+      "borderColor": "--card", "borderWidth": 1
+     },
      "data": [1,0]
     }
    ]

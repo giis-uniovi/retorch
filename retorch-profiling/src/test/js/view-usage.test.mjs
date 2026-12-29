@@ -11,7 +11,7 @@ test('the usage chart and its data table show the measurements', () => {
   assertExpected('usage', {card: page.outline('#usageCard'), chart: drawn(page, 'usage')});
   const {tooltip, xAxis} = page.chart('usage').option;
   assert.equal(tooltip.valueFormatter(1.234), '1.23');
-  assert.equal(xAxis.axisLabel.formatter(90), '1.5 unit.min');
+  assert.equal(xAxis.axisLabel.formatter(90), '90 unit.s');
 });
 
 test('zooming the usage chart or the execution graph zooms the other one, and a new render keeps the zoom', () => {

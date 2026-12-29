@@ -26,23 +26,30 @@
    "yAxis": {
     "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}},
     "axisLabel": {
-     "color": "--muted", "fontSize": 14, "width": 352, "overflow": "truncate", "hideOverlap": false,
+     "color": "--muted", "fontSize": 14, "width": 352,
      "rich": {
       "i_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAzure%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
       "i_1": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAWS%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
       "k_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Evm%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
       "k_1": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Econtainer%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}}
-     }
+     },
+     "lineHeight": 18.2, "interval": 0
     },
     "splitLine": {"show":false}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "category",
     "data": ["Azure · D2 [west]","AWS · fargate [ireland]","Azure · D4 [north]","AWS · m5 [ireland]","AWS · farm [oregon]","IBM · bx2 [madrid]"],
     "inverse": true
    },
    "series": [
-    {"name":"alt.used","type":"bar","stack":"cost","color":"--series-used","itemStyle":{"decal":{"symbol":"none"}},"data":[0.625,1.25,1,1.5,2,2]},
+    {
+     "name": "alt.used", "type": "bar", "stack": "cost", "color": "--series-used",
+     "itemStyle": {"decal":{"symbol":"none"},"borderColor":"--card","borderWidth":1}, "data": [0.625,1.25,1,1.5,2,2]
+    },
     {
      "name": "alt.over", "type": "bar", "stack": "cost", "color": "--series-over",
-     "itemStyle": {"decal":{"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+     "itemStyle": {
+      "decal": {"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+      "borderColor": "--card", "borderWidth": 1
+     },
      "data": [0.125,0,0.5,0.25,0,0.5]
     }
    ]
@@ -98,13 +105,14 @@
    "yAxis": {
     "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}},
     "axisLabel": {
-     "color": "--muted", "fontSize": 14, "width": 352, "overflow": "truncate", "hideOverlap": false,
+     "color": "--muted", "fontSize": 14, "width": 352,
      "rich": {
       "i_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAzure%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
       "i_1": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAWS%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
       "k_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Evm%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
       "k_1": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Econtainer%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}}
-     }
+     },
+     "lineHeight": 18.2, "interval": 0
     },
     "splitLine": {"show":false}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "category",
     "data": ["Azure · D2 [west]","AWS · fargate [ireland]","Azure · D4 [north]","AWS · m5 [ireland]","AWS · farm [oregon]"], "inverse": true
@@ -112,16 +120,22 @@
    "series": [
     {
      "name": "phase.tjob-setup", "type": "bar", "stack": "cost", "color": "--phase-tjob-setup",
-     "itemStyle": {"decal":{"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+     "itemStyle": {
+      "decal": {"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+      "borderColor": "--card", "borderWidth": 1
+     },
      "data": [0.125,0,0,0,0]
     },
     {
-     "name": "phase.tjob-testexec", "type": "bar", "stack": "cost", "color": "--phase-tjob-testexec", "itemStyle": {"decal":{"symbol":"none"}},
-     "data": [0.5,1.25,1,1.5,2]
+     "name": "phase.tjob-testexec", "type": "bar", "stack": "cost", "color": "--phase-tjob-testexec",
+     "itemStyle": {"decal":{"symbol":"none"},"borderColor":"--card","borderWidth":1}, "data": [0.5,1.25,1,1.5,2]
     },
     {
      "name": "phase.oversubscription", "type": "bar", "stack": "cost", "color": "--phase-oversubscription",
-     "itemStyle": {"decal":{"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+     "itemStyle": {
+      "decal": {"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+      "borderColor": "--card", "borderWidth": 1
+     },
      "data": [0.125,0,0.5,0.25,0]
     }
    ]

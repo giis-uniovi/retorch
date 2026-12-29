@@ -67,6 +67,7 @@ const Theme = (() => {
     mode = MODES.includes(saved) ? saved : 'auto';
     applyToPage();
     media?.addEventListener('change', () => { if (mode === 'auto') { applyToPage(); onChange(); } });
+    window.matchMedia?.('(prefers-contrast: more)').addEventListener('change', () => { applyToPage(); onChange(); });
   };
 
   return {MODES, init, set, mode: () => mode, effective, colors, cycleColor};

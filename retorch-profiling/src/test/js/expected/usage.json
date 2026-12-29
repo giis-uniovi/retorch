@@ -2,7 +2,7 @@
  "card": [
   "usage.title",
   "usage.note",
-  "== usage.title. desc.usage cpu=3.50 disk=12.00 dur=1.0 unit.h mem=6.00 ==",
+  "== usage.title. desc.usage cpu=3.50 disk=12.00 dur=3,600 unit.s mem=6.00 ==",
   "== a11y.data usage.title ==",
   "a11y.data",
   "== usage.title ==",
@@ -13,7 +13,7 @@
   "usage.disk | 12.00 | 12.00"
  ],
  "chart": {
-  "label": "usage.title. desc.usage cpu=3.50 disk=12.00 dur=1.0 unit.h mem=6.00",
+  "label": "usage.title. desc.usage cpu=3.50 disk=12.00 dur=3,600 unit.s mem=6.00",
   "option": {
    "backgroundColor": "transparent", "textStyle": {"color":"--muted","fontSize":14}, "animation": false,
    "tooltip": {"backgroundColor":"--card","borderColor":"--line","confine":true,"textStyle":{"color":"--fg","fontSize":15},"trigger":"axis"},

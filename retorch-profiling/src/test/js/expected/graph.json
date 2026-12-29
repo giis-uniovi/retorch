@@ -1,13 +1,13 @@
 {
  "list": [
   "== graph.list ==",
-  "[login · graph.stage n=1 · 22.5 unit.min*]",
-  "[search · graph.stage n=1 · 6.5 unit.min]",
-  "[checkout · graph.stage n=2 · 11.0 unit.min]",
+  "[login · graph.stage n=1 · 1,350 unit.s*]",
+  "[search · graph.stage n=1 · 390 unit.s]",
+  "[checkout · graph.stage n=2 · 660 unit.s]",
   "[report · graph.stage n=3 · –]"
  ],
  "chart": {
-  "label": "graph.title. desc.graph dur=36.0 unit.min n=4 stages=3", "height": "284px",
+  "label": "graph.title. desc.graph dur=2,160 unit.s n=4 stages=3", "height": "284px",
   "option": {
    "backgroundColor": "transparent", "textStyle": {"color":"--muted","fontSize":14}, "animation": false,
    "tooltip": {"backgroundColor":"--card","borderColor":"--line","confine":true,"textStyle":{"color":"--fg","fontSize":15},"trigger":"item"},
@@ -200,7 +200,7 @@
   }
  ],
  "tooltips": [
-  "<b>login</b> · graph.stage n=1<br>graph.start: 1.0 unit.min<br>graph.setup: 2.0 unit.min<br>graph.exec: 20.0 unit.min<br>graph.teardown: 30 unit.s<br><b>graph.duration: 22.5 unit.min</b>",
+  "<b>login</b> · graph.stage n=1<br>graph.start: 60 unit.s<br>graph.setup: 120 unit.s<br>graph.exec: 1,200 unit.s<br>graph.teardown: 30 unit.s<br><b>graph.duration: 1,350 unit.s</b>",
   "<b>report</b> · graph.stage n=3<br><i>graph.noData</i>"
  ]
 }

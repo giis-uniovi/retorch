@@ -13,6 +13,9 @@ test('the alternatives card, the table and the comparison show the same alternat
   const {tooltip, yAxis} = page.chart('compare').option;
   assert.equal(tooltip.valueFormatter(2), '$2.00');
   assert.equal(yAxis.axisLabel.formatter('D2', 0), '{i_0|} {k_0|} D2');
+  // a long name is wrapped at spaces, a longer word is split, and nothing is cut
+  assert.equal(yAxis.axisLabel.formatter(`AWS Device Farm · Chrome + Azure Serverless containers ${'x'.repeat(45)}`, 0),
+    `{i_0|} {k_0|} AWS Device Farm · Chrome + Azure\nServerless containers\n${'x'.repeat(41)}\nxxxx`);
   assert.match(page.chart('compare').node.getAttribute('aria-label'), / min=\$0\.750 /);
 });
 

@@ -4,6 +4,9 @@
  */
 const SimulatorChart = (() => {
   const LINE_STYLES = {perRun: 'solid', od: 'dashed', res: 'dotted'};
+  /* The shape of the alternative, so that the lines are not told apart by colour only; one point in every SYMBOL_EVERY shows it. */
+  const SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'pin'];
+  const SYMBOL_EVERY = 12;
   const t = (key, params) => I18n.t(key, params);
   /* Label of the cost axis: whole dollars from 10, so that the labels stay short. */
   const axisUsd = (v) => {
@@ -28,7 +31,8 @@ const SimulatorChart = (() => {
     const series = [];
     for (const [n, entry] of vm.chart.series.entries()) {
       for (const line of entry.lines) {
-        const s = {name: `${vm.labelOf(entry.row.alt)} · ${lineName(line)}`, type: 'line', showSymbol: false, data: line.data, color: Theme.cycleColor(n),
+        const s = {name: `${vm.labelOf(entry.row.alt)} · ${lineName(line)}`, type: 'line', showAllSymbol: true, symbol: SYMBOLS[n % SYMBOLS.length],
+          symbolSize: (value, params) => params.dataIndex % SYMBOL_EVERY === (n * 2) % SYMBOL_EVERY ? f.root * 0.6 : 0, data: line.data, color: Theme.cycleColor(n),
           lineStyle: {width: 2, type: LINE_STYLES[line.kind]}};
         if (!series.length) { s.markLine = markLine(vm.sim, f); }
         series.push(s);

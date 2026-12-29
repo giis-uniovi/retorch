@@ -26,16 +26,22 @@
    "yAxis": {
     "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}},
     "axisLabel": {
-     "color": "--muted", "fontSize": 14, "width": 352, "overflow": "truncate", "hideOverlap": false,
+     "color": "--muted", "fontSize": 14, "width": 352,
      "rich": {
       "i_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAWS%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
       "k_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Evm%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}}
-     }
+     },
+     "lineHeight": 18.2, "interval": 0
     },
     "splitLine": {"show":false}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "category",
     "data": ["AWS · m5 [ireland]","IBM · bx2 [madrid]"], "inverse": true
    },
-   "series": [{"name":"alt.used","type":"bar","stack":"cost","color":"--series-used","itemStyle":{"decal":{"symbol":"none"}},"data":[100,133.33333333333334]}]
+   "series": [
+    {
+     "name": "alt.used", "type": "bar", "stack": "cost", "color": "--series-used",
+     "itemStyle": {"decal":{"symbol":"none"},"borderColor":"--card","borderWidth":1}, "data": [100,133.33333333333334]
+    }
+   ]
   }
  },
  "table": [

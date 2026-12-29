@@ -62,16 +62,22 @@
     "series": [
      {
       "name": "phase.tjob-setup", "type": "bar", "stack": "cost", "color": "--phase-tjob-setup",
-      "itemStyle": {"decal":{"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+      "itemStyle": {
+       "decal": {"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+       "borderColor": "--card", "borderWidth": 1
+      },
       "data": [0,0,0,0.125]
      },
      {
-      "name": "phase.tjob-testexec", "type": "bar", "stack": "cost", "color": "--phase-tjob-testexec", "itemStyle": {"decal":{"symbol":"none"}},
-      "data": [0,0,0.125,0.375]
+      "name": "phase.tjob-testexec", "type": "bar", "stack": "cost", "color": "--phase-tjob-testexec",
+      "itemStyle": {"decal":{"symbol":"none"},"borderColor":"--card","borderWidth":1}, "data": [0,0,0.125,0.375]
      },
      {
       "name": "phase.oversubscription", "type": "bar", "stack": "cost", "color": "--phase-oversubscription",
-      "itemStyle": {"decal":{"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+      "itemStyle": {
+       "decal": {"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+       "borderColor": "--card", "borderWidth": 1
+      },
       "data": [0,0.125,0,0]
      }
     ]
@@ -151,10 +157,16 @@
   ],
   "categories": ["phase.tjob-setup","phase.tjob-testexec","phase.oversubscription"],
   "series": [
-   {"name":"obj.compute","type":"bar","stack":"cost","color":"--object-compute","itemStyle":{"decal":{"symbol":"none"}},"data":[0.125,0.375,0.125]},
+   {
+    "name": "obj.compute", "type": "bar", "stack": "cost", "color": "--object-compute",
+    "itemStyle": {"decal":{"symbol":"none"},"borderColor":"--card","borderWidth":1}, "data": [0.125,0.375,0.125]
+   },
    {
     "name": "obj.storage", "type": "bar", "stack": "cost", "color": "--object-storage",
-    "itemStyle": {"decal":{"rotation":-0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"}},
+    "itemStyle": {
+     "decal": {"rotation":-0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+     "borderColor": "--card", "borderWidth": 1
+    },
     "data": [0,0.125,0]
    }
   ]

@@ -29,33 +29,35 @@
     --warnbg: #fef3c7;
     --logo-blue: #004c99;
     --chip: #eaeff6;
-    --target: 24px;
-    /* chart palettes: every colour keeps at least 3:1 against the card (WCAG 1.4.11) */
-    --phase-COI-setup: #64748b;
-    --phase-tjob-setup: #0284c7;
-    --phase-tjob-testexec: #16a34a;
-    --phase-tjob-teardown: #d97706;
-    --phase-coi-teardown: #8b5cf6;
-    --phase-oversubscription: #dc2626;
-    --object-compute: #2563eb;
-    --object-storage: #0f9488;
-    --object-browser: #b45309;
-    --series-used: #2563eb;
-    --series-over: #dc2626;
-    --series-cpu: #2563eb;
-    --series-mem: #16a34a;
-    --series-disk: #d97706;
-    /* categorical cycle (TJobs, containers, simulator lines): dark enough for white labels */
-    --cycle-0: #2563eb;
-    --cycle-1: #0f766e;
-    --cycle-2: #b45309;
-    --cycle-3: #7c3aed;
-    --cycle-4: #be185d;
-    --cycle-5: #4d7c0f;
-    --cycle-6: #0369a1;
-    --cycle-7: #b91c1c;
-    --cycle-8: #475569;
-    --cycle-9: #a16207;
+    --target: 28px;
+    /* chart palettes, from the fishualize R package of N. Schiettekatte, chosen to sit with the GIIS blue:
+       Hypsypops_rubicundus (HR), Coris_gaimard (CG), Scarus_quoyi (SQ), Callanthias_australis (CA), Pomacanthus_imperator (PI).
+       Every colour keeps at least 3:1 against the card of both themes (WCAG 1.4.11), so the dark theme uses the same ones. */
+    --phase-COI-setup: #7c6d46; /* CG */
+    --phase-tjob-setup: #006bff; /* CG */
+    --phase-tjob-testexec: #00957e; /* CG */
+    --phase-tjob-teardown: #e16305; /* CA */
+    --phase-coi-teardown: #7e8cf3; /* CA */
+    --phase-oversubscription: #fc0f00; /* HR */
+    --object-compute: #0c59fe; /* HR */
+    --object-storage: #00957e; /* CG */
+    --object-browser: #e16305; /* CA */
+    --series-used: #0c59fe; /* HR */
+    --series-over: #fc0f00; /* HR */
+    --series-cpu: #0c59fe; /* HR */
+    --series-mem: #00957e; /* CG */
+    --series-disk: #e16305; /* CA */
+    /* categorical cycle (TJobs, containers, simulator lines) */
+    --cycle-0: #0c59fe; /* HR */
+    --cycle-1: #e16305; /* CA */
+    --cycle-2: #00957e; /* CG */
+    --cycle-3: #d53288; /* SQ */
+    --cycle-4: #7c6d46; /* CG */
+    --cycle-5: #008ac2; /* SQ */
+    --cycle-6: #fc0f00; /* HR */
+    --cycle-7: #719f47; /* CA */
+    --cycle-8: #7e8cf3; /* CA */
+    --cycle-9: #555dfe; /* PI */
     color-scheme: light;
   }
 
@@ -72,17 +74,17 @@
     --warnbg: #3b2f0b;
     --logo-blue: #7aa8ff;
     --chip: #263042;
-    /* the palettes above already keep 3:1 on the dark card except these cycle colours, which are lighter here */
-    --cycle-3: #8b5cf6;
-    --cycle-4: #db2777;
-    --cycle-6: #0284c7;
-    --cycle-7: #dc2626;
-    --cycle-8: #64748b;
     color-scheme: dark;
   }
 
   @media (pointer:coarse) {
     :root { --target: 44px; }
+  }
+
+  /* the system asks for more contrast: stronger borders, secondary text and accent (the charts read the same tokens) */
+  @media (prefers-contrast: more) {
+    :root { --fg: #000; --muted: #333d4d; --line: #5f6b7d; --accent: #1d4ed8; }
+    html[data-theme="dark"] { --fg: #fff; --muted: #d3dae6; --line: #8b98ad; --accent: #9bbcff; }
   }
 }
 
@@ -140,9 +142,9 @@
   /* header pieces: SUT and branch, logos */
   .facts { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin: .375rem 0 .125rem; padding: 0; }
   .fact { display: inline-flex; align-items: center; gap: .375rem; padding: .125rem .625rem; border: 1px solid var(--line); border-radius: 999px;
-    background: var(--chip); font-size: .9375rem; min-block-size: var(--target); }
+    background: var(--chip); font-size: .9375rem; min-block-size: var(--target); min-inline-size: 0; max-inline-size: 100%; flex-wrap: wrap; }
   .fact-k { color: var(--muted); font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em; }
-  .fact a { font-weight: 600; }
+  .fact a { display: inline-flex; align-items: center; min-block-size: var(--target); min-inline-size: 0; overflow-wrap: anywhere; font-weight: 600; }
   .fact code { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
   /* The header logo keeps its original colours in both themes. The footer logo (inline SVG with fixed colours) is recoloured per
      theme so no box is needed behind it: white = page background, dark blue = --logo-blue, dark grey text = text colour. */
@@ -177,9 +179,9 @@
   .detail-kpis { margin: .75rem 0; }
 
   /* controls */
-  .filters label { display: flex; gap: .375rem; align-items: center; cursor: pointer; }
-  select { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: .375rem; padding: .25rem .375rem; min-block-size: var(--target); cursor: pointer; }
-  label.chk, .cell-check { min-block-size: var(--target); min-inline-size: var(--target); }
+  .filters label { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; min-inline-size: 0; max-inline-size: 100%; cursor: pointer; }
+  select { max-inline-size: 100%; background: var(--card); color: var(--fg); border: 1px solid var(--muted); border-radius: .375rem; padding: .25rem .375rem; min-block-size: var(--target); cursor: pointer; }
+  label.chk, .cell-check { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--target); min-inline-size: var(--target); }
   input[type=checkbox] { inline-size: 1.5rem; block-size: 1.5rem; margin: .25rem; accent-color: var(--accent); }
   .tabs { display: inline-flex; flex-wrap: wrap; gap: .375rem; }
   .tabs button, .icon, .link { background: none; border: 1px solid var(--line); color: var(--fg); padding: .1875rem .75rem; border-radius: .375rem; cursor: pointer;
@@ -228,10 +230,10 @@
   .chip { display: inline-block; background: var(--chip); border-radius: .625rem; padding: .0625rem .5rem; margin: .0625rem 0; font-size: .875rem; }
   .tests-scroll { max-block-size: 11.25rem; overflow: auto; border: 1px solid var(--line); border-radius: .375rem; }
   .tests { margin: 0; padding: .375rem .5rem .375rem 1.5rem; font: .875rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
-  .measures { display: grid; grid-template-columns: auto 1fr; gap: .125rem .75rem; margin: 0; }
+  .measures { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: .125rem .75rem; margin: 0; overflow-wrap: anywhere; }
   .measures dt { color: var(--muted); }
   .measures dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
-  .mini { inline-size: 100%; }
+  .mini { inline-size: 100%; overflow-wrap: anywhere; }
   .mini th, .mini td { padding: .1875rem .25rem; border: 0; font-weight: 400; }
   .mini th { text-align: start; }
   .mini td { text-align: end; }

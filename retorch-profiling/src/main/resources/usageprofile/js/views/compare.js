@@ -23,7 +23,7 @@ const CompareView = (() => {
     View.$(root, 'cmpCount').textContent = I18n.t('cmp.selected', {n: vm.count});
     const shown = stacks(vm);
     const fonts = Charts.fonts('cmpChart');
-    Charts.setHeight('cmpChart', Math.max(fonts.root * 14, vm.labels.length * fonts.root * 2.4 + fonts.root * 6));
+    Charts.setHeight('cmpChart', ChartOptions.barsHeight(fonts, vm.labels, 2.4, 14));
     Charts.stacked('cmpChart', {categories: vm.labels, providers: vm.providers, kinds: vm.kinds, stacks: shown, horizontal: true,
       description: `${I18n.t('cmp.title')}. ${I18n.t('desc.cmp', {n: vm.count})}`});
     View.stackTable('cmpData', I18n.t('cmp.title'), I18n.t('table.alt'), vm.labels, shown);
