@@ -271,7 +271,8 @@ async function main() {
     check(await b.ev("document.getElementById('graphPanel').hidden"), 'Escape closes the TJob panel opened with the mouse');
 
     // the skip link: the keyboard goes on inside the content and the page shows the same
-    await b.open(base + '#lang=en&theme=light&node=tjobb&metric=pct&runs=9');
+    // no lang: the page drops the values that are the default, and the default language is the one of the browser
+    await b.open(base + '#theme=light&node=tjobb&metric=pct&runs=9');
     const beforeSkip = await b.ev('location.hash');
     await b.press('Tab', 9);
     check(await b.ev("document.activeElement.classList.contains('skip-link')"), 'the first tab stop is the skip link');
