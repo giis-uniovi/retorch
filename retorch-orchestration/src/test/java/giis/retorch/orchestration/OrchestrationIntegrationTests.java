@@ -1,6 +1,5 @@
 package giis.retorch.orchestration;
 
-import giis.retorch.orchestration.classifier.EmptyInputException;
 import giis.retorch.orchestration.classifier.RetorchClassifier;
 import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.SystemUnderTest;
@@ -9,8 +8,6 @@ import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.model.ExecutionPlan;
 import giis.retorch.orchestration.orchestrator.OrchestrationWriter;
-import giis.retorch.orchestration.scheduler.NoTGroupsInTheSchedulerException;
-import giis.retorch.orchestration.scheduler.NotValidSystemException;
 import giis.retorch.orchestration.scheduler.RetorchAggregator;
 import giis.retorch.orchestration.scheduler.RetorchScheduler;
 import org.junit.Before;
@@ -19,11 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.net.URISyntaxException;
 import java.util.Comparator;
-import java.util.LinkedList;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import static giis.retorch.orchestration.IntegrationUtils.testStringAgainstPath;

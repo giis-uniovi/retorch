@@ -4,13 +4,11 @@
  */
 package giis.retorch.orchestration;
 
-import giis.retorch.orchestration.classifier.EmptyInputException;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.model.ExecutionPlan;
 import giis.retorch.orchestration.orchestrator.JenkinsfileRenderer;
 import org.junit.Test;
 
-import java.io.IOException;
 import java.util.Properties;
 
 import static org.junit.Assert.assertFalse;
