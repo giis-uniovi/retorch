@@ -9,116 +9,110 @@
    test (the header shows it as an informative image, with the name of the SUT as its alt); without it the header shows nothing.
    Theme: in the dark theme the dark neutral fills (e.g. the navy of the AWS logo) are replaced by the foreground colour of the
    theme so they stay visible; the other colours are kept. Icons are decorative (the name is always written next to them). */
-const Icons = (function () {
+const Icons = (() => {
   const SIZE = 16; // px, for the images of the charts and the width/height of the <img>
   const DARK_LUMINANCE = 0.2; // below this (and nearly grey) a fill is "dark ink"
   const NEUTRAL_CHROMA = 0.2; // (max - min) / 255 below this is "nearly grey"
   let source = null; // {providers: {name: svg}, kinds: {name: svg}, app: svg or ''}, read once
   let cache = {key: '', uris: {}};
 
-  function sources() {
+  const sources = () => {
     if (source) { return source; }
     source = {providers: {}, kinds: {}, app: ''};
     try {
       const element = document.getElementById('icons');
       const parsed = element ? JSON.parse(element.textContent) : {};
-      ['providers', 'kinds'].forEach(function (group) {
-        Object.keys(parsed[group] || {}).forEach(function (name) { source[group][name] = String(parsed[group][name]); });
-      });
+      for (const group of ['providers', 'kinds']) {
+        for (const name of Object.keys(parsed[group] ?? {})) { source[group][name] = String(parsed[group][name]); }
+      }
       if (typeof parsed.app === 'string') { source.app = parsed.app.trim(); }
-    } catch (e) { /* no icons: the page works without them */ }
+    } catch { /* no icons: the page works without them */ }
     return source;
-  }
+  };
 
-  function hasIn(group, name) { return Object.prototype.hasOwnProperty.call(sources()[group], name); }
-  function has(provider) { return hasIn('providers', provider); }
-  function hasKind(kind) { return hasIn('kinds', kind); }
+  const hasIn = (group, name) => Object.hasOwn(sources()[group], name);
+  const has = (provider) => hasIn('providers', provider);
+  const hasKind = (kind) => hasIn('kinds', kind);
 
-  function channels(hex) {
-    const h = hex.length === 4 ? '#' + hex.slice(1).split('').map(function (c) { return c + c; }).join('') : hex;
-    return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; });
-  }
+  const channels = (hex) => {
+    const h = hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex;
+    return [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16) / 255);
+  };
 
-  function luminance(rgb) {
-    const lin = rgb.map(function (v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  const luminance = (rgb) => {
+    const lin = rgb.map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055)**2.4);
     return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-  }
+  };
 
   /* Dark and nearly grey: ink that vanishes on a dark background. */
-  function isDarkInk(hex) {
+  const isDarkInk = (hex) => {
     const rgb = channels(hex);
-    return luminance(rgb) < DARK_LUMINANCE && Math.max.apply(null, rgb) - Math.min.apply(null, rgb) < NEUTRAL_CHROMA;
-  }
+    return luminance(rgb) < DARK_LUMINANCE && Math.max(...rgb) - Math.min(...rgb) < NEUTRAL_CHROMA;
+  };
 
   /* The svg text for the theme in effect. */
-  function themedSvg(svg) {
+  const themedSvg = (svg) => {
     if (Theme.effective() !== 'dark') { return svg; }
-    const fg = Theme.colors().fg;
-    return svg.replace(/fill="(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})"/g, function (all, hex) { return isDarkInk(hex) ? 'fill="' + fg + '"' : all; });
-  }
+    const {fg} = Theme.colors();
+    return svg.replace(/fill="(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})"/g, (all, hex) => isDarkInk(hex) ? `fill="${fg}"` : all);
+  };
 
   /* Data URI of the svg for the theme in effect, cached by id until the theme or its foreground colour changes. */
-  function cachedUri(id, svg) {
+  const cachedUri = (id, svg) => {
     const key = Theme.effective() + Theme.colors().fg;
-    if (cache.key !== key) { cache = {key: key, uris: {}}; }
-    if (!cache.uris[id]) { cache.uris[id] = 'data:image/svg+xml,' + encodeURIComponent(themedSvg(svg)); }
+    if (cache.key !== key) { cache = {key, uris: {}}; }
+    cache.uris[id] ||= `data:image/svg+xml,${encodeURIComponent(themedSvg(svg))}`;
     return cache.uris[id];
-  }
+  };
 
   /* Data URI of the icon, or '' without icon. */
-  function uriOf(group, name) {
-    return hasIn(group, name) ? cachedUri(group + '/' + name, sources()[group][name]) : '';
-  }
+  const uriOf = (group, name) => hasIn(group, name) ? cachedUri(`${group}/${name}`, sources()[group][name]) : '';
 
   /* The logo of the application under test: present only when the page embeds it. */
-  function hasApp() { return sources().app !== ''; }
+  const hasApp = () => sources().app !== '';
 
-  function appUri() { return hasApp() ? cachedUri('app', sources().app) : ''; }
+  const appUri = () => hasApp() ? cachedUri('app', sources().app) : '';
 
   /* The logo as a trusted <img> (class app-logo) or nothing. It is informative, not decorative: alt says which application it is. */
-  function appImg(alt) {
-    return hasApp() ? Html.t`<img class="app-logo" src="${appUri()}" alt="${alt}">` : Html.raw('');
-  }
+  const appImg = (alt) => hasApp() ? Html.t`<img class="app-logo" src="${appUri()}" alt="${alt}">` : Html.raw('');
 
-  function uri(provider) { return uriOf('providers', provider); }
-  function kindUri(kind) { return uriOf('kinds', kind); }
+  const uri = (provider) => uriOf('providers', provider);
+  const kindUri = (kind) => uriOf('kinds', kind);
 
   /* Decorative <img> (trusted fragment) or nothing: the name always goes next to it, so alt is empty. */
-  function imgOf(group, name) {
-    return hasIn(group, name) ? Html.t`<img class="prov-icon" src="${uriOf(group, name)}" alt="" width="16" height="16">` : Html.raw('');
-  }
+  const imgOf = (group, name) => hasIn(group, name) ? Html.t`<img class="prov-icon" src="${uriOf(group, name)}" alt="" width="16" height="16">` : Html.raw('');
 
-  function img(provider) { return imgOf('providers', provider); }
-  function kindImg(kind) { return imgOf('kinds', kind); }
+  const img = (provider) => imgOf('providers', provider);
+  const kindImg = (kind) => imgOf('kinds', kind);
 
   /* The icons of an alternative: provider and kind. */
-  function both(provider, kind) { return Html.t`${imgOf('providers', provider)}${imgOf('kinds', kind)}`; }
+  const both = (provider, kind) => Html.t`${imgOf('providers', provider)}${imgOf('kinds', kind)}`;
 
   /* ECharts axis labels with the icons before the text. providers and kinds: the provider and the kind of every category, in the
      order of the categories (kinds is optional). Returns {rich, formatter}: use rich as axisLabel.rich and formatter as
      axisLabel.formatter (value, index). The image styles are i_<n> (providers) and k_<n> (kinds). */
-  function rich(providers, kinds) {
+  const rich = (providers, kinds) => {
     const styles = {};
     const lists = {i: {group: 'providers', names: [], of: providers}, k: {group: 'kinds', names: [], of: kinds || []}};
-    Object.keys(lists).forEach(function (prefix) {
+    for (const prefix of Object.keys(lists)) {
       const l = lists[prefix];
-      l.of.forEach(function (name) {
-        if (hasIn(l.group, name) && l.names.indexOf(name) < 0) {
+      for (const name of l.of) {
+        if (hasIn(l.group, name) && !l.names.includes(name)) {
           l.names.push(name);
-          styles[prefix + '_' + (l.names.length - 1)] = {width: SIZE, height: SIZE, backgroundColor: {image: uriOf(l.group, name)}};
+          styles[`${prefix}_${l.names.length - 1}`] = {width: SIZE, height: SIZE, backgroundColor: {image: uriOf(l.group, name)}};
         }
-      });
-    });
-    const formatter = function (value, index) {
+      }
+    }
+    const formatter = (value, index) => {
       let text = '';
-      Object.keys(lists).forEach(function (prefix) {
+      for (const prefix of Object.keys(lists)) {
         const at = lists[prefix].names.indexOf(lists[prefix].of[index]);
-        if (at >= 0) { text += '{' + prefix + '_' + at + '|} '; }
-      });
+        if (at >= 0) { text += `{${prefix}_${at}|} `; }
+      }
       return text + value;
     };
-    return {rich: styles, formatter: formatter};
-  }
+    return {rich: styles, formatter};
+  };
 
-  return {has: has, hasKind: hasKind, hasApp: hasApp, appUri: appUri, appImg: appImg, uri: uri, kindUri: kindUri, img: img, kindImg: kindImg, both: both, rich: rich};
+  return {has, hasKind, hasApp, appUri, appImg, uri, kindUri, img, kindImg, both, rich};
 })();

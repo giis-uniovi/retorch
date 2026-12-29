@@ -8,19 +8,19 @@
    State.create(ctx) -> {get, update}; update(patch) validates every value (invalid ones are ignored) and
    returns the changed keys. ctx (what is valid in this page): {langs, themes, altIds, nodeIds, providers, kinds, regions,
    cheapestIds, buyKeys, lang, defaultLang}. */
-const State = (function () {
+const State = (() => {
   const ENUMS = {
     metric: ['usd', 'pct'], sort: ['cost', 'provider', 'over'], cmpGroup: ['phase', 'tjob'], group: ['phase', 'object'],
     contMetric: ['storage', 'mem', 'cpu']
   };
   const SIM_NUMBERS = ['runs', 'days', 'hours', 'disc'];
 
-  const list = function (v) { return Array.isArray(v) ? v : []; };
-  const has = function (values, v) { return list(values).indexOf(v) >= 0; };
-  const sameJson = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+  const list = (v) => Array.isArray(v) ? v : [];
+  const has = (values, v) => list(values).includes(v);
+  const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   /* The state of a page without any choice of the user: the first (cheapest) alternative selected, the cheapest ones compared. */
-  function defaults(ctx) {
+  const defaults = (ctx) => {
     const alts = list(ctx.altIds);
     return {
       lang: ctx.defaultLang || 'en', theme: 'auto',
@@ -31,88 +31,88 @@ const State = (function () {
       sim: {runs: Simulation.DEFAULTS.runs, days: Simulation.DEFAULTS.days, pattern: Simulation.DEFAULTS.pattern,
         hours: Simulation.DEFAULTS.hours, disc: Simulation.DEFAULTS.disc, buy: Simulation.DEFAULTS.buy}
     };
-  }
+  };
 
   /* Ids without duplicates or unknown ones, in the order of the page (the order of the alternatives). */
-  function ordered(ids, ctx) { return list(ctx.altIds).filter(function (id) { return has(ids, id); }); }
+  const ordered = (ids, ctx) => list(ctx.altIds).filter((id) => has(ids, id));
 
   /* Keeps only the valid part of a patch: unknown keys, unknown ids and out of range numbers are dropped. */
-  function sanitize(patch, ctx) {
+  const sanitize = (patch, ctx) => {
     const out = {};
-    const p = patch || {};
+    const p = patch ?? {};
     if (has(ctx.langs, p.lang)) { out.lang = p.lang; }
     if (has(ctx.themes, p.theme)) { out.theme = p.theme; }
     if (has(ctx.altIds, p.selectedAlt)) { out.selectedAlt = p.selectedAlt; }
     if (p.node === null || has(ctx.nodeIds, p.node)) { out.node = p.node; }
     if (typeof p.showOver === 'boolean') { out.showOver = p.showOver; }
-    Object.keys(ENUMS).forEach(function (key) { if (has(ENUMS[key], p[key])) { out[key] = p[key]; } });
+    for (const key of Object.keys(ENUMS)) { if (has(ENUMS[key], p[key])) { out[key] = p[key]; } }
     if (Array.isArray(p.compared)) { out.compared = ordered(p.compared, ctx); }
     if (p.filters && typeof p.filters === 'object') { out.filters = sanitizeFilters(p.filters, ctx); }
     if (p.sim && typeof p.sim === 'object') { out.sim = sanitizeSim(p.sim, ctx); }
     return out;
-  }
+  };
 
-  function sanitizeFilters(f, ctx) {
+  const sanitizeFilters = (f, ctx) => {
     const out = {};
-    if (Array.isArray(f.offProviders)) { out.offProviders = list(ctx.providers).filter(function (name) { return has(f.offProviders, name); }); }
+    if (Array.isArray(f.offProviders)) { out.offProviders = list(ctx.providers).filter((name) => has(f.offProviders, name)); }
     if (f.kind === '' || has(ctx.kinds, f.kind)) { out.kind = f.kind; }
     if (f.region === '' || has(ctx.regions, f.region)) { out.region = f.region; }
     return out;
-  }
+  };
 
-  function sanitizeSim(sim, ctx) {
+  const sanitizeSim = (sim, ctx) => {
     const out = {};
-    SIM_NUMBERS.forEach(function (key) {
+    for (const key of SIM_NUMBERS) {
       const value = sim[key];
-      const numeric = typeof value === 'number' || (typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()));
+      const numeric = typeof value === 'number' || (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()));
       if (numeric && Number.isFinite(Number(value)) && Simulation.inRange(key, Number(value))) { out[key] = Number(value); }
-    });
+    }
     if (has(Simulation.PATTERNS, sim.pattern)) { out.pattern = sim.pattern; }
     if (sim.buy === 'od' || has(ctx.buyKeys, sim.buy)) { out.buy = sim.buy; }
     return out;
-  }
+  };
 
   /* A complete patch for a state read from a link: what the link does not say is the default, except the keys in `keep`
      (language and theme of the user, which are not part of a navigation). */
-  function resolve(patch, ctx, keep) {
+  const resolve = (patch, ctx, keep) => {
     const base = defaults(ctx);
     const clean = sanitize(patch, ctx);
-    const kept = sanitize(keep || {}, ctx);
-    const out = Object.assign({}, base, kept, clean);
-    out.filters = Object.assign({}, base.filters, clean.filters);
-    out.sim = Object.assign({}, base.sim, clean.sim);
+    const kept = sanitize(keep ?? {}, ctx);
+    const out = {...base, ...kept, ...clean};
+    out.filters = {...base.filters, ...clean.filters};
+    out.sim = {...base.sim, ...clean.sim};
     return out;
-  }
+  };
 
-  function freezeState(value) {
-    Object.keys(value).forEach(function (key) {
+  const freezeState = (value) => {
+    for (const key of Object.keys(value)) {
       if (value[key] && typeof value[key] === 'object' && !Object.isFrozen(value[key])) { freezeState(value[key]); }
-    });
+    }
     return Object.freeze(value);
-  }
+  };
 
-  function create(ctx) {
-    let state = freezeState(Object.assign(defaults(ctx), sanitize({lang: ctx.lang}, ctx)));
+  const create = (ctx) => {
+    let state = freezeState({...defaults(ctx), ...sanitize({lang: ctx.lang}, ctx)});
 
     /* Applies the valid part of a patch (filters and sim merge key by key) and returns the top level keys that changed. */
-    function update(patch) {
+    const update = (patch) => {
       const clean = sanitize(patch, ctx);
-      const next = Object.assign({}, state);
+      const next = {...state};
       const changed = [];
-      Object.keys(clean).forEach(function (key) {
-        const value = key === 'filters' || key === 'sim' ? Object.assign({}, state[key], clean[key]) : clean[key];
+      for (const key of Object.keys(clean)) {
+        const value = key === 'filters' || key === 'sim' ? {...state[key], ...clean[key]} : clean[key];
         if (!sameJson(value, state[key])) { next[key] = value; changed.push(key); }
-      });
+      }
       if (changed.length) { state = freezeState(next); }
       return changed;
-    }
+    };
 
     return {
-      get: function () { return state; },
-      update: update,
-      ctx: ctx
+      get: () => state,
+      update,
+      ctx
     };
-  }
+  };
 
-  return {create: create, defaults: defaults, sanitize: sanitize, resolve: resolve};
+  return {create, defaults, sanitize, resolve};
 })();

@@ -2,7 +2,7 @@
  * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
  * All intellectual property rights on this file belong to GIIS.
  */
-const ChartPatterns = (function () {
+const ChartPatterns = (() => {
   const ARIA_DECAL = {enabled: true, label: {enabled: false}, decal: {show: true}};
   const DECAL_COLOR = 'rgba(0,0,0,0.38)';
   const PATTERN_CYCLE = ['solid', 'stripes', 'dots', 'backStripes', 'horizontal', 'vertical'];
@@ -12,28 +12,28 @@ const ChartPatterns = (function () {
     'tjob-teardown': 'backStripes', 'coi-teardown': 'horizontal', 'oversubscription': 'vertical'
   };
   /* ---- non-colour cues: the same pattern as ECharts decal (legend, bars) and as canvas pattern (custom Gantt bars) ---- */
-  function decal(kind) {
+  const decal = (kind) => {
     const stripes = {symbol: 'rect', symbolSize: 1, dashArrayX: [1, 0], dashArrayY: [2, 5], color: DECAL_COLOR};
     const table = {
       solid: {symbol: 'none'},
-      stripes: Object.assign({rotation: Math.PI / 4}, stripes),
-      backStripes: Object.assign({rotation: -Math.PI / 4}, stripes),
-      horizontal: Object.assign({rotation: 0}, stripes),
-      vertical: Object.assign({rotation: Math.PI / 2}, stripes),
+      stripes: {rotation: Math.PI / 4, ...stripes},
+      backStripes: {rotation: -Math.PI / 4, ...stripes},
+      horizontal: {rotation: 0, ...stripes},
+      vertical: {rotation: Math.PI / 2, ...stripes},
       dots: {symbol: 'circle', symbolSize: 1, dashArrayX: [[8, 8], [0, 8, 8, 0]], dashArrayY: [6, 0], color: DECAL_COLOR}
     };
     return table[kind] || table.solid;
-  }
+  };
 
-  function cyclePattern(index) { return PATTERN_CYCLE[index % PATTERN_CYCLE.length]; }
+  const cyclePattern = (index) => PATTERN_CYCLE[index % PATTERN_CYCLE.length];
 
   const patternCache = {};
 
-  function strokeLines(ctx, lines) {
-    lines.forEach(function (l) { ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); });
-  }
+  const strokeLines = (ctx, lines) => {
+    for (const l of lines) { ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); }
+  };
 
-  function paintPattern(ctx, kind, size) {
+  const paintPattern = (ctx, kind, size) => {
     const lines = {
       stripes: [[0, size, size, 0], [-1, 1, 1, -1], [size - 1, size + 1, size + 1, size - 1]],
       backStripes: [[0, 0, size, size], [-1, size - 1, 1, size + 1], [size - 1, -1, size + 1, 1]],
@@ -44,10 +44,10 @@ const ChartPatterns = (function () {
     if (kind === 'dots') { ctx.arc(size / 2, size / 2, 1.5, 0, 2 * Math.PI); ctx.fill(); return; }
     strokeLines(ctx, lines[kind] || []);
     ctx.stroke();
-  }
+  };
 
   /* Fill for zrender shapes: the colour with the pattern drawn over it (a plain colour for 'solid'). */
-  function pattern(kind, color) {
+  const pattern = (kind, color) => {
     if (kind === 'solid' || !kind) { return color; }
     const key = kind + color;
     if (patternCache[key]) { return patternCache[key]; }
@@ -65,7 +65,7 @@ const ChartPatterns = (function () {
     paintPattern(ctx, kind, size);
     patternCache[key] = {image: canvas, repeat: 'repeat', scaleX: 1 / dpr, scaleY: 1 / dpr};
     return patternCache[key];
-  }
+  };
 
-  return {ARIA_DECAL: ARIA_DECAL, PHASE_PATTERNS: PHASE_PATTERNS, decal: decal, pattern: pattern, cyclePattern: cyclePattern};
+  return {ARIA_DECAL, PHASE_PATTERNS, decal, pattern, cyclePattern};
 })();

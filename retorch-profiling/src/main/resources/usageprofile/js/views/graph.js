@@ -6,84 +6,73 @@
    keyboard-accessible list of TJobs that selects exactly like clicking a bar. The dependencies are not drawn (the arrows cluttered
    the chart); the panel of the selected TJob (views/panel.js) lists the predecessors.
    vm: {layout: Gantt rows with durations, nodeId: selected TJob id or null, onSelect(id|null): called when a bar or the background is clicked}. */
-const GraphView = (function () {
+const GraphView = (() => {
   const SEGMENTS = [['graph.setup', 'tjob-setup'], ['graph.exec', 'tjob-testexec'], ['graph.teardown', 'tjob-teardown']];
   /* Positions of the data of a bar (ECharts needs an array), see value(). */
   const DIM = {row: 0, start: 1, execStart: 2, teardownStart: 3, end: 4, id: 5, noData: 6};
   let root = null;
   let listKey = '';
 
-  function mount(rootEl) { root = rootEl; }
+  const mount = (rootEl) => { root = rootEl; };
 
-  function value(r) {
-    return [r.row, r.start, r.start + r.setup, r.start + r.setup + r.exec, r.end, r.node.id, r.noData];
-  }
+  const value = (r) => [r.row, r.start, r.start + r.setup, r.start + r.setup + r.exec, r.end, r.node.id, r.noData];
 
-  function rect(api, x1, x2, y, h, style) {
+  const rect = (api, x1, x2, y, h, style) => {
     const a = api.coord([x1, y]);
     const b = api.coord([x2, y]);
-    return {type: 'rect', shape: {x: a[0], y: a[1] - h / 2, width: Math.max(1, b[0] - a[0]), height: h}, style: style};
-  }
+    return {type: 'rect', shape: {x: a[0], y: a[1] - h / 2, width: Math.max(1, b[0] - a[0]), height: h}, style};
+  };
 
   /* renderItem of the custom series: three coloured and patterned rectangles (or one grey placeholder) plus the selection outline. */
-  function bar(selectedId) {
-    return function (params, api) {
+  const bar = (selectedId) => (params, api) => {
       const v = {
         row: api.value(DIM.row), s: api.value(DIM.start), a: api.value(DIM.execStart), b: api.value(DIM.teardownStart), e: api.value(DIM.end),
         id: api.value(DIM.id), noData: api.value(DIM.noData)
       };
       const h = api.size([0, 1])[1] * 0.62;
       const c = Theme.colors();
-      const fill = function (i) { return Charts.pattern(Charts.PHASE_PATTERNS[SEGMENTS[i][1]], c.phase[SEGMENTS[i][1]]); };
+      const fill = (i) => Charts.pattern(Charts.PHASE_PATTERNS[SEGMENTS[i][1]], c.phase[SEGMENTS[i][1]]);
       const children = v.noData
         ? [rect(api, v.s, v.e, v.row, h, {fill: c.line, stroke: c.muted, lineDash: [4, 3], lineWidth: 1})]
         : [rect(api, v.s, v.a, v.row, h, {fill: fill(0)}), rect(api, v.a, v.b, v.row, h, {fill: fill(1)}),
           rect(api, v.b, v.e, v.row, h, {fill: fill(2)})];
       if (v.id === selectedId) { children.push(rect(api, v.s, v.e, v.row, h + 6, {fill: 'none', stroke: c.fg, lineWidth: 2.5})); }
-      return {type: 'group', children: children};
+      return {type: 'group', children};
     };
-  }
 
-  function stageBands(rows, f) {
+  const stageBands = (rows, f) => {
     const spans = [];
-    rows.forEach(function (r) {
-      const last = spans[spans.length - 1];
+    for (const r of rows) {
+      const last = spans.at(-1);
       if (last && last.stage === r.node.stage) { last.to = r.node.id; } else { spans.push({stage: r.node.stage, from: r.node.id, to: r.node.id}); }
-    });
-    return spans.map(function (s, i) {
-      return [{yAxis: s.from, name: I18n.t('graph.stage', {n: s.stage}), itemStyle: {color: i % 2 ? 'rgba(128,128,128,0.10)' : 'rgba(128,128,128,0.04)'},
-        label: {position: 'insideRight', color: Theme.colors().muted, fontSize: f.text}}, {yAxis: s.to}];
-    });
-  }
+    }
+    return spans.map((s, i) => [{yAxis: s.from, name: I18n.t('graph.stage', {n: s.stage}), itemStyle: {color: i % 2 ? 'rgba(128,128,128,0.10)' : 'rgba(128,128,128,0.04)'},
+        label: {position: 'insideRight', color: Theme.colors().muted, fontSize: f.text}}, {yAxis: s.to}]);
+  };
 
-  function legendSeries(rows, f) {
+  const legendSeries = (rows, f) => {
     const c = Theme.colors();
-    return SEGMENTS.map(function (p, i) {
+    return SEGMENTS.map((p, i) => {
       const s = {name: I18n.t(p[0]), type: 'bar', data: [], color: c.phase[p[1]], itemStyle: {decal: Charts.decal(Charts.PHASE_PATTERNS[p[1]])}};
       if (i === 0) { s.markArea = {silent: true, data: stageBands(rows, f)}; }
       return s;
     });
-  }
+  };
 
-  function tooltip(lay) {
-    return function (p) {
+  const tooltip = (lay) => (p) => {
       if (p.seriesType !== 'custom') { return ''; }
       const r = lay.byId[p.data[DIM.id]];
       const lines = [Html.t`<b>${r.node.id}</b> · ${I18n.t('graph.stage', {n: r.node.stage})}`];
-      if (r.noData) { return Html.str(Html.join(lines.concat([Html.t`<i>${I18n.t('graph.noData')}</i>`]), '<br>')); }
-      return Html.str(Html.join(lines.concat([
-        Html.t`${I18n.t('graph.start')}: ${Fmt.dur(r.start)}`, Html.t`${I18n.t('graph.setup')}: ${Fmt.dur(r.setup)}`,
-        Html.t`${I18n.t('graph.exec')}: ${Fmt.dur(r.exec)}`, Html.t`${I18n.t('graph.teardown')}: ${Fmt.dur(r.tear)}`,
-        Html.t`<b>${I18n.t('graph.duration')}: ${Fmt.dur(r.duration)}</b>`]), '<br>'));
+      if (r.noData) { return Html.str(Html.join([...lines, Html.t`<i>${I18n.t('graph.noData')}</i>`], '<br>')); }
+      return Html.str(Html.join([...lines, Html.t`${I18n.t('graph.start')}: ${Fmt.dur(r.start)}`, Html.t`${I18n.t('graph.setup')}: ${Fmt.dur(r.setup)}`, Html.t`${I18n.t('graph.exec')}: ${Fmt.dur(r.exec)}`, Html.t`${I18n.t('graph.teardown')}: ${Fmt.dur(r.tear)}`, Html.t`<b>${I18n.t('graph.duration')}: ${Fmt.dur(r.duration)}</b>`], '<br>'));
     };
-  }
 
-  function describeChart(lay) {
-    const stages = new Set(lay.rows.map(function (r) { return r.node.stage; })).size;
-    Charts.describe('graphChart', I18n.t('graph.title') + '. ' + I18n.t('desc.graph', {n: lay.rows.length, stages: stages, dur: Fmt.dur(lay.longest)}));
-  }
+  const describeChart = (lay) => {
+    const stages = new Set(lay.rows.map((r) => r.node.stage)).size;
+    Charts.describe('graphChart', `${I18n.t('graph.title')}. ${I18n.t('desc.graph', {n: lay.rows.length, stages, dur: Fmt.dur(lay.longest)})}`);
+  };
 
-  function renderChart(vm) {
+  const renderChart = (vm) => {
     const lay = vm.layout;
     View.$(root, 'graphHint').hidden = !!vm.nodeId;
     const f = Charts.fonts('graphChart');
@@ -93,55 +82,53 @@ const GraphView = (function () {
     const chart = Charts.mk('graphChart', {
       aria: Charts.ARIA_DECAL,
       tooltip: {trigger: 'item', formatter: tooltip(lay)},
-      legend: Charts.legend(f, {top: 0, selectedMode: false, data: SEGMENTS.map(function (s) { return I18n.t(s[0]); })}),
+      legend: Charts.legend(f, {top: 0, selectedMode: false, data: SEGMENTS.map((s) => I18n.t(s[0]))}),
       // same plot margins, time range and zoom as the usage chart: the two charts line up (see Charts.timeFrame)
       grid: {left: frame.left, right: frame.right, top: f.root * 2.4, bottom: f.root * 4},
       xAxis: Charts.timeAxis(f, {name: I18n.t('graph.time'), nameLocation: 'middle', nameGap: f.root * 1.8}),
-      yAxis: Charts.axis(f, {type: 'category', inverse: true, data: lay.rows.map(function (r) { return r.node.id; }), splitLine: {show: false},
+      yAxis: Charts.axis(f, {type: 'category', inverse: true, data: lay.rows.map((r) => r.node.id), splitLine: {show: false},
         axisLabel: {color: c.muted, fontSize: f.text, width: frame.left - 12, overflow: 'truncate'}}),
       dataZoom: Charts.timeZoom(f),
-      series: legendSeries(lay.rows, f).concat([
-        {type: 'custom', name: 'tjobs', renderItem: bar(vm.nodeId), encode: {x: [DIM.start, DIM.end], y: DIM.row}, z: 4, data: lay.rows.map(value)}])
+      series: [...legendSeries(lay.rows, f), {type: 'custom', name: 'tjobs', renderItem: bar(vm.nodeId), encode: {x: [DIM.start, DIM.end], y: DIM.row}, z: 4, data: lay.rows.map(value)}]
     });
     Charts.linkZoom('graphChart');
     describeChart(lay);
     // every render has a new chart instance (Charts.mk), so the handlers never accumulate
-    chart.on('click', function (p) { if (p.seriesType === 'custom') { vm.onSelect(p.data[DIM.id]); } });
-    chart.getZr().on('click', function (e) { if (!e.target) { vm.onSelect(null); } });
-  }
+    chart.on('click', (p) => { if (p.seriesType === 'custom') { vm.onSelect(p.data[DIM.id]); } });
+    chart.getZr().on('click', (e) => { if (!e.target) { vm.onSelect(null); } });
+  };
 
   /* ---- keyboard / touch path: one button per TJob ---- */
-  function itemText(r) {
+  const itemText = (r) => {
     const n = r.node;
-    return n.id + ' · ' + I18n.t('graph.stage', {n: n.stage}) + ' · ' + Fmt.orDash(r.duration, Fmt.dur);
-  }
+    return `${n.id} · ${I18n.t('graph.stage', {n: n.stage})} · ${Fmt.orDash(r.duration, Fmt.dur)}`;
+  };
 
   /* The buttons are rebuilt only when the TJobs or the language change, so the focus stays on the button the user is using. */
-  function renderList(vm) {
+  const renderList = (vm) => {
     const list = View.$(root, 'tjobList');
-    const rows = vm.layout.rows;
-    const key = I18n.lang() + '|' + rows.map(function (r) { return r.node.id + ':' + r.duration; }).join(',');
+    const {rows} = vm.layout;
+    const items = rows.map((r) => `${r.node.id}:${r.duration}`).join(',');
+    const key = `${I18n.lang()}|${items}`;
     if (key !== listKey) {
       listKey = key;
-      Html.set(list, rows.map(function (r) {
-        return Html.t`<li><button type="button" data-act="select-node" data-node="${r.node.id}">${itemText(r)}</button></li>`;
-      }));
+      Html.set(list, rows.map((r) => Html.t`<li><button type="button" data-act="select-node" data-node="${r.node.id}">${itemText(r)}</button></li>`));
     }
-    Array.prototype.forEach.call(list.querySelectorAll('button'), function (b) {
-      if (b.getAttribute('data-node') === vm.nodeId) { b.setAttribute('aria-current', 'true'); } else { b.removeAttribute('aria-current'); }
-    });
-  }
+    for (const b of list.querySelectorAll('button')) {
+      if (b.dataset.node === vm.nodeId) { b.setAttribute('aria-current', 'true'); } else { b.removeAttribute('aria-current'); }
+    }
+  };
 
-  function render(vm) {
+  const render = (vm) => {
     root.hidden = false;
     renderChart(vm);
     renderList(vm);
-  }
+  };
 
-  function focusItem(id) {
-    const target = Array.prototype.find.call(View.$(root, 'tjobList').querySelectorAll('button'), function (b) { return b.getAttribute('data-node') === id; });
+  const focusItem = (id) => {
+    const target = [...View.$(root, 'tjobList').querySelectorAll('button')].find((b) => b.dataset.node === id);
     if (target) { target.focus(); }
-  }
+  };
 
-  return {mount: mount, render: render, focusItem: focusItem};
+  return {mount, render, focusItem};
 })();

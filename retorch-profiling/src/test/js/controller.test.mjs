@@ -60,22 +60,20 @@ test('only the preferences that the user chooses are remembered, not the ones of
 });
 
 test('the automatic theme follows the system and a chosen theme does not', () => {
-  for (const mediaListener of ['addEventListener', 'addListener']) {
-    const page = openPage({dark: true, mediaListener});
-    const colour = () => page.chart('usage').option.textStyle.color;
-    assert.equal(colour(), 'dark --muted');
-    page.redrawn();
-    page.systemTheme(false);
-    assert.equal(colour(), '--muted');
-    assert.deepEqual(page.redrawn(), EVERY_CHART.filter((id) => id !== 'graphContChart'));
-    page.click('[value="light"]');
-    page.redrawn();
-    page.systemTheme(true);
-    assert.deepEqual(page.redrawn(), []);
-  }
-  const page = openPage({mediaListener: null, stored: {'retorch.theme': 'blue'}});
-  assert.equal(page.document.documentElement.getAttribute('data-theme'), 'light');
-  assert.ok(page.find('[name="theme"][value="auto"]').checked);
+  const page = openPage({dark: true});
+  const colour = () => page.chart('usage').option.textStyle.color;
+  assert.equal(colour(), 'dark --muted');
+  page.redrawn();
+  page.systemTheme(false);
+  assert.equal(colour(), '--muted');
+  assert.deepEqual(page.redrawn(), EVERY_CHART.filter((id) => id !== 'graphContChart'));
+  page.click('[value="light"]');
+  page.redrawn();
+  page.systemTheme(true);
+  assert.deepEqual(page.redrawn(), []);
+  const without = openPage({mediaListener: null, stored: {'retorch.theme': 'blue'}});
+  assert.equal(without.document.documentElement.getAttribute('data-theme'), 'light');
+  assert.ok(without.find('[name="theme"][value="auto"]').checked);
 });
 
 test('following a link applies it and gives the default to what it does not say, except the language and the theme', () => {

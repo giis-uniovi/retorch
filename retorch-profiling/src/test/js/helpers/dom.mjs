@@ -16,6 +16,14 @@ class Element {
 
   get id() { return this.attributes.id || ''; }
   get clientWidth() { return this.ownerDocument.width; }
+  /* dataset.fooBar is the attribute data-foo-bar. */
+  get dataset() {
+    const attribute = (name) => 'data-' + name.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+    return new Proxy(this, {
+      get: (element, name) => element.getAttribute(attribute(name)) ?? undefined,
+      set: (element, name, value) => { element.setAttribute(attribute(name), value); return true; }
+    });
+  }
   getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   removeAttribute(name) { delete this.attributes[name]; }

@@ -19,7 +19,7 @@ export function load(files, names, options) {
   const opts = options || {};
   const store = {};
   const documentStub = {
-    documentElement: {setAttribute() {}, getAttribute() { return null; }, lang: 'en', style: {}},
+    documentElement: {dataset: {}, setAttribute() {}, getAttribute() { return null; }, lang: 'en', style: {}},
     // options.elements: {id: element stub} (e.g. the #icons data block)
     getElementById(id) { return (opts.elements && opts.elements[id]) || null; },
     querySelectorAll() { return []; },
@@ -32,7 +32,7 @@ export function load(files, names, options) {
     navigator: {language: 'en'},
     // options.vars: the CSS custom properties the page would have {'--fg': '#000', ...}
     getComputedStyle: () => ({fontSize: '16px', getPropertyValue: (name) => (opts.vars && opts.vars[name]) || ''}),
-    console, URLSearchParams, encodeURIComponent, decodeURIComponent
+    console, URL, URLSearchParams, encodeURIComponent, decodeURIComponent
   };
   sandbox.window.document = documentStub;
   // options.globals: the stubs a test needs, over the ones above

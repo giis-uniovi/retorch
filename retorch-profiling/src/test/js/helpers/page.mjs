@@ -70,9 +70,9 @@ function fakeECharts() {
 }
 
 /* options: report (changes over helpers/report.mjs), hash, stored (localStorage), dark (preference of the
-   system), mediaListener (the method of matchMedia: addListener in old browsers, null without matchMedia), app (svg of the logo of the application), width and rootFont in pixels. */
+   system), mediaListener (null without matchMedia), app (svg of the logo of the application), width and rootFont in pixels. */
 export function openPage(options = {}) {
-  const o = {report: {}, hash: '', stored: {}, dark: false, mediaListener: 'addEventListener', width: 1280, rootFont: 16, ...options};
+  const o = {report: {}, hash: '', stored: {}, dark: false, mediaListener: 'change', width: 1280, rootFont: 16, ...options};
   const document = createDocument(HTML, o.width);
   const block = (id, text) => { document.getElementById(id).textContent = text; };
   block('i18n', I18N);
@@ -80,7 +80,7 @@ export function openPage(options = {}) {
   block('data', JSON.stringify({...report, ...o.report}));
   const timers = fakeTimers();
   const echarts = fakeECharts();
-  const media = {matches: o.dark, [o.mediaListener](...args) { this[args.length > 1 ? args[0] : 'change'] = args.at(-1); }};
+  const media = {matches: o.dark, addEventListener(type, listener) { this[type] = listener; }};
   const listeners = {};
   const window = {
     ...timers, document, innerWidth: 700, devicePixelRatio: 1, location: {hash: o.hash, pathname: '/profile.html', search: '?v=1'},
