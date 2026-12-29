@@ -39,7 +39,5 @@ const AlternativesView = (function () {
     renderChart(vm);
   }
 
-  function resize() { Charts.resize('compare'); }
-
-  return {mount: mount, render: render, renderChart: renderChart, resize: resize};
+  return {mount: mount, render: render};
 })();

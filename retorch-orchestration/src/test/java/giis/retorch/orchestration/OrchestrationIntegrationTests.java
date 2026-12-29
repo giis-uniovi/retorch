@@ -1,9 +1,15 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration;
 
 import giis.retorch.orchestration.classifier.RetorchClassifier;
 import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.SystemUnderTest;
 import giis.retorch.orchestration.model.TGroup;
+import giis.retorch.orchestration.model.Resource;
+import giis.retorch.orchestration.generator.OrchestrationGenerator;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.model.ExecutionPlan;
@@ -18,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import static giis.retorch.orchestration.IntegrationUtils.testStringAgainstPath;
@@ -63,6 +70,19 @@ public class OrchestrationIntegrationTests {
                 ExecutionPlan.fromActivities("defaultName", listActivities), RetorchConfig.load(paths));
         testStringAgainstPath(EXPECTED_OUTPUT_PATH+"outputTestIntegration", executionPipeline);
         checkTJobEnvFiles(7);
+    }
+
+    @Test
+    public void testNoStageUsesAResourceMoreTimesThanItsElasticity() throws Exception {
+        ExecutionPlan plan = new OrchestrationGenerator().getExecutionPlan(
+                "giis.retorch.orchestration.testdata.integration", "SyntheticIntegration");
+        for (List<Activity> stage : plan.getSortedActivities().values()) {
+            Map<String, Long> uses = stage.stream().flatMap(activity -> activity.getTJob().getListResourceClasses().stream())
+                    .collect(Collectors.groupingBy(Resource::getResourceID, Collectors.counting()));
+            stage.stream().flatMap(activity -> activity.getTJob().getListResourceClasses().stream())
+                    .forEach(resource -> assertTrue(resource.getResourceID() + " in " + uses,
+                            uses.get(resource.getResourceID()) <= resource.getElasticityModel().getElasticity()));
+        }
     }
 
     public void checkTJobEnvFiles(int numberTJobs) throws IOException {

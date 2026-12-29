@@ -4,11 +4,14 @@
  */
 package giis.retorch.profiling.usageprofile.plan;
 
+import giis.retorch.profiling.shared.ProfilingException;
 import giis.retorch.profiling.shared.ProfilingUtil;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * The TJobs of the execution plan, in file order. A plan that was not given (or whose file does not exist) is
@@ -46,13 +49,18 @@ public final class ExecutionPlan {
         return present;
     }
 
-    /** Ids of the TJobs that use a browser: those with a resource whose name contains {@code pattern} (case-insensitive). */
+    /** Ids of the TJobs that use a browser: those with a resource whose name matches {@code pattern} (case-insensitive regex, anywhere in the name). */
     public Set<String> browserTjobs(String pattern) {
+        Pattern wanted;
+        try {
+            wanted = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE);
+        } catch (PatternSyntaxException e) {
+            throw new ProfilingException("The browser resource pattern is not a valid regular expression: " + pattern, e);
+        }
         Set<String> ids = new HashSet<>();
-        String wanted = ProfilingUtil.lower(pattern);
         for (PlanNode node : nodes) {
             for (String resource : node.resources) {
-                if (ProfilingUtil.lower(resource).contains(wanted)) {
+                if (wanted.matcher(resource).find()) {
                     ids.add(node.id);
                 }
             }

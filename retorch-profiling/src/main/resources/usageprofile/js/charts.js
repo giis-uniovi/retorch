@@ -6,7 +6,7 @@
 const Charts = (function () {
   const engine = ChartEngine.create(echarts);
   const time = ChartTimeAxis.create(engine.get);
-  const mk = engine.mk, resize = engine.resize, resizeAll = engine.resizeAll, dispose = engine.dispose;
+  const mk = engine.mk, resizeAll = engine.resizeAll, dispose = engine.dispose;
   const setHeight = engine.setHeight, describe = engine.describe;
   const setTimeSpan = time.setTimeSpan, timeFrame = time.timeFrame, timeAxis = time.timeAxis;
   const timeZoom = time.timeZoom, linkZoom = time.linkZoom;
@@ -72,26 +72,21 @@ const Charts = (function () {
   function alternatives(rows, opts) {
     const f = fonts('compare');
     const formatter = opts.pct ? Fmt.pct : Fmt.usd;
-    const series = [{name: I18n.t('alt.used'), type: 'bar', stack: 'cost', color: Theme.colors().series.used, itemStyle: {decal: decal('solid')},
-      data: rows.map(function (r) { return r.used; })}];
+    const colors = Theme.colors().series;
+    const stacks = [{name: I18n.t('alt.used'), color: colors.used, pattern: 'solid', values: rows.map(function (r) { return r.used; })}];
     if (opts.showOver) {
-      series.push({name: I18n.t('alt.over'), type: 'bar', stack: 'cost', color: Theme.colors().series.over,
-        itemStyle: {decal: decal(Fmt.PHASE_PATTERNS.oversubscription)}, data: rows.map(function (r) { return r.over; })});
+      stacks.push({name: I18n.t('alt.over'), color: colors.over, pattern: Fmt.PHASE_PATTERNS.oversubscription,
+        values: rows.map(function (r) { return r.over; })});
     }
     setHeight('compare', Math.max(f.root * 16, rows.length * f.root * 2.1 + f.root * 6));
     const totals = rows.map(function (r) { return r.used + r.over; });
-    const chart = mk('compare', {
-      aria: ARIA_DECAL,
-      tooltip: {trigger: 'axis', axisPointer: {type: 'shadow'}, valueFormatter: formatter}, legend: legend(f, {top: 0}),
-      grid: {left: 10, right: f.root * 1.5, top: f.root * 2.4, bottom: f.root * 2.2, containLabel: true},
-      xAxis: axis(f, {type: 'value', name: I18n.t(opts.pct ? 'alt.axisPct' : 'alt.axisUsd'), nameLocation: 'middle', nameGap: f.root * 1.8}),
-      yAxis: axis(f, {type: 'category', inverse: true, data: rows.map(function (r) { return r.label; }), splitLine: {show: false},
-        axisLabel: Object.assign({color: Theme.colors().muted, fontSize: f.text, width: Math.min(f.w * 0.45, f.root * 22), overflow: 'truncate'},
-          Icons.rich(rows.map(function (r) { return r.provider; }), rows.map(function (r) { return r.kind; })))}),
-      series: series
-    }, I18n.t('alt.title') + '. ' + I18n.t('desc.compare', {n: rows.length, min: formatter(Math.min.apply(null, totals.concat([0]))),
-      max: formatter(Math.max.apply(null, totals.concat([0])))}));
-    chart.off('click');
+    const chart = stacked('compare', {
+      categories: rows.map(function (r) { return r.label; }), providers: rows.map(function (r) { return r.provider; }),
+      kinds: rows.map(function (r) { return r.kind; }), stacks: stacks, horizontal: true, format: formatter,
+      axisName: I18n.t(opts.pct ? 'alt.axisPct' : 'alt.axisUsd'),
+      description: I18n.t('alt.title') + '. ' + I18n.t('desc.compare', {n: rows.length, min: formatter(Math.min.apply(null, totals.concat([0]))),
+        max: formatter(Math.max.apply(null, totals.concat([0])))})
+    });
     chart.on('click', function (p) { opts.onClick(p.dataIndex); });
     return chart;
   }
@@ -108,7 +103,7 @@ const Charts = (function () {
     return mk(id, ChartOptions.stacked(fonts(id), spec), spec.description);
   }
 
-  return {setTimeSpan: setTimeSpan, timeFrame: timeFrame, timeAxis: timeAxis, timeZoom: timeZoom, linkZoom: linkZoom, mk: mk, resize: resize, resizeAll: resizeAll, dispose: dispose, setHeight: setHeight,
+  return {setTimeSpan: setTimeSpan, timeFrame: timeFrame, timeAxis: timeAxis, timeZoom: timeZoom, linkZoom: linkZoom, mk: mk, resizeAll: resizeAll, dispose: dispose, setHeight: setHeight,
     axis: axis, legend: legend, fonts: fonts, describe: describe,
     dataTable: dataTable, ARIA_DECAL: ARIA_DECAL, decal: decal, pattern: pattern, cyclePattern: cyclePattern,
     usage: usage, alternatives: alternatives, pie: pie, stacked: stacked};

@@ -14,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -28,7 +27,6 @@ public class RetorchScheduler {
 
 	private final List<TGroup> groups;
 	private final boolean lenient;
-	private List<TJob> selectedJobs = Collections.emptyList();
 
 	public RetorchScheduler(List<TGroup> inputTGroups) throws NoTGroupsInTheSchedulerException {
 		this(inputTGroups, false);
@@ -55,8 +53,8 @@ public class RetorchScheduler {
 
 	/** Selects jobs, places them in the schedule, and produces their activity graph. */
 	public List<Activity> generateActivities() throws SchedulingException {
-		selectedJobs = JobSelector.select(groups);
-		Scheduling schedule = new Scheduling(getAllResources());
+		List<TJob> selectedJobs = JobSelector.select(groups);
+		Scheduling schedule = new Scheduling(elasticInstancesOf(selectedJobs));
 		List<String> unplaced = new ArrayList<>();
 		for (TJob job : selectedJobs) {
 			if (!schedule.addTJob(job)) {
@@ -70,11 +68,11 @@ public class RetorchScheduler {
 		return ActivityBuilder.build(schedule);
 	}
 
-	/** Returns the elastic resource instances for the jobs selected by the latest generation. */
-	public List<Resource> getAllResources() {
+	/** One entry per elastic instance of every resource the jobs use. */
+	private static List<Resource> elasticInstancesOf(List<TJob> jobs) {
 		Set<String> seenIds = new LinkedHashSet<>();
 		List<Resource> resources = new LinkedList<>();
-		for (TJob job : selectedJobs) {
+		for (TJob job : jobs) {
 			for (Resource resource : job.getListResourceClasses()) {
 				if (seenIds.add(resource.getResourceID())) {
 					for (int i = 0; i < resource.getElasticityModel().getElasticity(); i++) {

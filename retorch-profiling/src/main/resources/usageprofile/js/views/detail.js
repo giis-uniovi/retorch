@@ -23,12 +23,10 @@ const DetailView = (function () {
   }
 
   function pies(vm) {
-    const colors = Theme.colors();
-    const entries = [['byPhase', 'detail.byPhase', vm.phases.map(function (e) {
-      return {name: phaseName(e.key), value: e.cost, color: colors.phase[e.key], pattern: Fmt.PHASE_PATTERNS[e.key]};
-    })], ['byObject', 'detail.byObject', vm.objects.map(function (e, n) {
-      return {name: I18n.t('obj.' + e.key), value: e.cost, color: colors.object[e.key], pattern: Charts.cyclePattern(n * 3)};
-    })]];
+    const slice = function (style, cost) { return {name: style.name, value: cost, color: style.color, pattern: style.pattern}; };
+    const entries = [
+      ['byPhase', 'detail.byPhase', vm.phases.map(function (e) { return slice(View.phaseStyle(e.key), e.cost); })],
+      ['byObject', 'detail.byObject', vm.objects.map(function (e, n) { return slice(View.objectStyle(e.key, n), e.cost); })]];
     entries.forEach(function (p) {
       const total = p[2].reduce(function (s, e) { return s + e.value; }, 0);
       Charts.pie(p[0], p[2], I18n.t(p[1]));
@@ -40,12 +38,8 @@ const DetailView = (function () {
   /* Stacked bars: X = TJob stacked by phase, or X = phase stacked by cloud object. */
   function breakdown(vm) {
     const byPhase = vm.group === 'phase';
-    const colors = Theme.colors();
     const stacks = vm.stackKeys.map(function (s, n) {
-      return {
-        name: byPhase ? phaseName(s) : I18n.t('obj.' + s), color: byPhase ? colors.phase[s] : colors.object[s],
-        pattern: byPhase ? Fmt.PHASE_PATTERNS[s] : Charts.cyclePattern(n * 3), values: vm.values[n]
-      };
+      return Object.assign(byPhase ? View.phaseStyle(s) : View.objectStyle(s, n), {values: vm.values[n]});
     });
     const labels = byPhase ? vm.categories : vm.categories.map(phaseName);
     const title = I18n.t(byPhase ? 'detail.tabPhase' : 'detail.tabObject');
@@ -62,7 +56,5 @@ const DetailView = (function () {
     Html.set(View.$(root, 'tabs'), View.tabs('group', vm.group, [['phase', 'detail.tabPhase'], ['object', 'detail.tabObject']]));
   }
 
-  function resize() { ['byTjob', 'byPhase', 'byObject'].forEach(Charts.resize); }
-
-  return {mount: mount, render: render, resize: resize};
+  return {mount: mount, render: render};
 })();

@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.main;
 
+import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
 import giis.retorch.profiling.shared.ProfilingException;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
@@ -29,7 +30,6 @@ import static org.junit.Assert.fail;
 /** {@link UsageProfileApi}: validation, the optional execution plan, the browser pattern and the end to end flow. */
 public class UsageProfileApiTests {
 
-    private static final String DATA = "src/test/resources/usageprofile/inp/";
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
@@ -48,13 +48,13 @@ public class UsageProfileApiTests {
     }
 
     private static UsageProfileApi api() {
-        return new UsageProfileApi("P", DATA + "usage.csv").setPrices(catalog());
+        return new UsageProfileApi("P", TEST_PATH_INPUT + "usage.csv").setPrices(catalog());
     }
 
     @Test
     public void testNeedsPrices() {
         try {
-            new UsageProfileApi("p", DATA + "usage.csv").generate(out("a.html"));
+            new UsageProfileApi("p", TEST_PATH_INPUT + "usage.csv").generate(out("a.html"));
             fail("no prices must be rejected");
         } catch (ProfilingException expected) {
             assertEquals("The usage profile needs prices: a PriceSource or a PriceCatalog", expected.getMessage());
@@ -88,7 +88,7 @@ public class UsageProfileApiTests {
 
     @Test
     public void testBlankBrowserPatternMeansTheDefault() throws IOException {
-        String plan = DATA + "executionplan.json";
+        String plan = TEST_PATH_INPUT + "executionplan.json";
         api().setExecutionPlan(plan).generate(out("a.html"));
         api().setExecutionPlan(plan).setBrowserResourcePattern("   ").generate(out("b.html"));
         api().setExecutionPlan(plan).setBrowserResourcePattern(" browser ").generate(out("c.html"));
@@ -104,7 +104,7 @@ public class UsageProfileApiTests {
         env.put("BRANCH_NAME", "feature");
         env.put("WORKSPACE", tmp.getRoot().getPath());
 
-        new UsageProfileApi("MyPlan", DATA + "usage.csv").setPrices(catalog()).setExecutionPlan(DATA + "executionplan.json")
+        new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(catalog()).setExecutionPlan(TEST_PATH_INPUT + "executionplan.json")
                 .setEnvironment(env).generate(out("sub/page.html"));
 
         String page = read(out("sub/page.html"));

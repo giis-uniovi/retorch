@@ -30,7 +30,7 @@ public class PriceCacheTests {
     public TemporaryFolder tmp = new TemporaryFolder();
 
     /** An opt-in provider that is never asked for prices; the tests only look at the regions it gets. */
-    private static final class OptInStub implements IPriceProvider {
+    private static class OptInStub implements IPriceProvider {
         private final String id;
 
         OptInStub(String id) {
@@ -72,6 +72,24 @@ public class PriceCacheTests {
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("No prices"));
         }
+    }
+
+    @Test
+    public void testCorruptCacheIsIgnoredAndReplaced() throws IOException {
+        File corrupt = new File(tmp.getRoot(), "corrupt.json");
+        Files.write(corrupt.toPath(), "{\"schemaVersion\":3,\"vms\":[{".getBytes(StandardCharsets.UTF_8));
+        assertNull(new PriceCache(corrupt).load("k"));
+
+        PriceProviderRegistry registry = new PriceProviderRegistry().register(new OptInStub("fake") {
+            @Override
+            public PriceCatalog fetch(String region) {
+                return PriceCatalog.builder().addVm(vm("P", "fetched", 1, 1, 1)).build();
+            }
+        });
+        ProviderRegions regions = ProviderRegions.none().with("fake", "r1");
+        PriceCatalog fresh = new PricingFetcher(registry).fetchOrLoad(regions, corrupt, 3600_000L);
+        assertEquals("fetched", fresh.vms.get(0).name);
+        assertEquals("fetched", new PriceCache(corrupt).load(registry.regionsKey(regions)).vms.get(0).name);
     }
 
     @Test

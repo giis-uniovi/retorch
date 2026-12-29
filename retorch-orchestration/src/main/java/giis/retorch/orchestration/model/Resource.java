@@ -5,8 +5,6 @@
 package giis.retorch.orchestration.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import org.slf4j.Marker;
-import org.slf4j.MarkerFactory;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -27,7 +25,6 @@ public class Resource {
     private static final Comparator<String> BY_REPLACEMENT_ID = String.CASE_INSENSITIVE_ORDER;
     private static final Comparator<Capacity> BY_CAPACITY_NAME = Comparator.comparing(Capacity::getName);
 
-    Marker errorMarker = MarkerFactory.getMarker("Error");
     private String resourceID;
     private List<String> hierarchyParent = new LinkedList<>();
     private List<String> replaceable = new LinkedList<>();
@@ -72,7 +69,6 @@ public class Resource {
     public Resource(Resource resource) {
         this.dockerImage = resource.dockerImage;
         this.elasticityModel = resource.getElasticityModel();
-        this.errorMarker = resource.errorMarker;
         this.hierarchyParent = copyHierarchy(resource.getHierarchyParent());
         this.minimalCapacities = new ArrayList<>(resource.getMinimalCapacities());
         this.replaceable = new LinkedList<>(resource.getReplaceable());

@@ -16,11 +16,10 @@ const Simulation = (function () {
   const MAX_CURVES = 4;
 
   /* ---- formulas ---- */
-  const sumStorage = function (alt) {
+  const storageRun = function (alt) {
     return alt.items.filter(function (i) { return i.object === 'storage'; }).reduce(function (s, i) { return s + i.cost; }, 0);
   };
-  const storageRun = sumStorage;
-  const computeRun = function (alt) { return Math.max(0, alt.total - sumStorage(alt)); };
+  const computeRun = function (alt) { return Math.max(0, alt.total - storageRun(alt)); };
 
   /* The disk exists all month (730 h) in the always-on patterns: its hourly rate is the measured storage cost over T. */
   function storageMonthly(storage, T) { return T > 0 ? storage / T * SECONDS_HOUR * HOURS_MONTH : 0; }

@@ -5,7 +5,7 @@
 const Profile = (function () {
   const IDLE_PHASE = CostAnalysis.IDLE_PHASE;
   const DEFAULT_META = {
-    phases: ['coi-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', IDLE_PHASE],
+    phases: ['COI-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', IDLE_PHASE],
     kinds: ['VM', 'CONTAINER', 'BROWSER_SERVICE'],
     objects: ['compute', 'storage', 'browser']
   };
@@ -81,9 +81,5 @@ const Profile = (function () {
     };
   }
 
-  return {create: create, sum: CostAnalysis.sum, idle: CostAnalysis.idle, sorted: CostAnalysis.sorted,
-    cheapest: CostAnalysis.cheapest, chartRows: CostAnalysis.chartRows, ganttLayout: ExecutionGraph.ganttLayout,
-    byStageThenStart: ExecutionGraph.byStageThenStart, measured: ExecutionGraph.measured, duration: ExecutionGraph.duration,
-    total: StorageAnalysis.total, tjobStorage: StorageAnalysis.tjobStorage, isNum: ExecutionGraph.isNum,
-    IDLE_PHASE: IDLE_PHASE, DEFAULT_META: DEFAULT_META, CHEAPEST_COUNT: CostAnalysis.CHEAPEST_COUNT};
+  return {create: create};
 })();

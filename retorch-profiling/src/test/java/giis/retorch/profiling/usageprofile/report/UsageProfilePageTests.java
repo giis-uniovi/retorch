@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.report;
 
+import static giis.retorch.profiling.Base.names;
 import static giis.retorch.profiling.Base.MAPPER;
 import giis.retorch.profiling.usageprofile.dto.cost.CostReportDTO;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
@@ -27,7 +28,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -117,15 +117,6 @@ public class UsageProfilePageTests {
         return MAPPER.readTree(Files.readAllBytes(Paths.get(I18N_DIR + language + ".json")));
     }
 
-    private static Set<String> keys(JsonNode node) {
-        Set<String> names = new TreeSet<>();
-        Iterator<String> it = node.fieldNames();
-        while (it.hasNext()) {
-            names.add(it.next());
-        }
-        return names;
-    }
-
     private static Set<String> placeholders(String text) {
         Set<String> found = new TreeSet<>();
         Matcher m = Pattern.compile("\\{[A-Za-z]+\\}").matcher(text);
@@ -137,13 +128,13 @@ public class UsageProfilePageTests {
 
     /** Fails with the keys a language lacks or adds, and the texts that are empty or lose a {placeholder}. */
     private static void assertSameKeysAsEnglish(String language, JsonNode english, JsonNode other) {
-        Set<String> missing = keys(english);
-        missing.removeAll(keys(other));
-        Set<String> extra = keys(other);
-        extra.removeAll(keys(english));
+        Set<String> missing = names(english);
+        missing.removeAll(names(other));
+        Set<String> extra = names(other);
+        extra.removeAll(names(english));
         assertTrue(language + " lacks the keys " + missing, missing.isEmpty());
         assertTrue(language + " has keys that English does not have " + extra, extra.isEmpty());
-        for (String key : keys(english)) {
+        for (String key : names(english)) {
             assertFalse(language + " has an empty text for " + key, other.get(key).asText().trim().isEmpty());
             assertEquals(language + " changes the placeholders of " + key, placeholders(english.get(key).asText()),
                     placeholders(other.get(key).asText()));
@@ -175,7 +166,7 @@ public class UsageProfilePageTests {
         String open = "<script type=\"application/json\" id=\"i18n\">";
         int start = html.indexOf(open) + open.length();
         JsonNode inlined = MAPPER.readTree(html.substring(start, html.indexOf("</script>", start)).replace("<\\/", "</"));
-        assertEquals(new TreeSet<>(PageResources.LANGUAGES), keys(inlined));
+        assertEquals(new TreeSet<>(PageResources.LANGUAGES), names(inlined));
         for (String language : PageResources.LANGUAGES) {
             assertEquals(translations(language), inlined.get(language));
         }
@@ -197,7 +188,7 @@ public class UsageProfilePageTests {
         String html = new String(Files.readAllBytes(writeFixturePage(Paths.get(SMOKE_PAGE_NO_ICON), null)), StandardCharsets.UTF_8);
         assertFalse(html.contains("/*ICONS*/"));
         JsonNode icons = iconsOf(html);
-        assertEquals(new TreeSet<>(Arrays.asList("providers", "kinds")), keys(icons));
+        assertEquals(new TreeSet<>(Arrays.asList("providers", "kinds")), names(icons));
         Set<String> providers = new TreeSet<>();
         Set<String> kinds = new TreeSet<>();
         for (JsonNode alternative : MAPPER.readTree(html.substring(html.indexOf("id=\"data\">") + 10,
@@ -206,8 +197,8 @@ public class UsageProfilePageTests {
             kinds.add(alternative.get("kind").asText());
         }
         assertEquals(new TreeSet<>(Arrays.asList("AWS", "AWS Device Farm", "Azure")), providers);
-        assertEquals(providers, keys(icons.get("providers")));
-        assertEquals("BROWSER_SERVICE has no icon", new TreeSet<>(Arrays.asList("VM", "CONTAINER")), keys(icons.get("kinds")));
+        assertEquals(providers, names(icons.get("providers")));
+        assertEquals("BROWSER_SERVICE has no icon", new TreeSet<>(Arrays.asList("VM", "CONTAINER")), names(icons.get("kinds")));
         assertTrue(kinds.contains("BROWSER_SERVICE"));
         for (String group : new String[]{"providers", "kinds"}) {
             for (JsonNode svg : icons.get(group)) {
@@ -255,8 +246,8 @@ public class UsageProfilePageTests {
     public void testOnlyTheRequestedNamesGetAnIconAndUnknownOnesNone() throws IOException {
         JsonNode icons = MAPPER.readTree(PageResources.icons(new TreeSet<>(Arrays.asList("GCP", "Nobody")),
                 new TreeSet<>(Arrays.asList("CONTAINER", "BROWSER_SERVICE")), null));
-        assertEquals(new TreeSet<>(Arrays.asList("GCP")), keys(icons.get("providers")));
-        assertEquals(new TreeSet<>(Arrays.asList("CONTAINER")), keys(icons.get("kinds")));
+        assertEquals(new TreeSet<>(Arrays.asList("GCP")), names(icons.get("providers")));
+        assertEquals(new TreeSet<>(Arrays.asList("CONTAINER")), names(icons.get("kinds")));
         assertEquals("{\"providers\":{},\"kinds\":{}}", PageResources.icons(new TreeSet<String>(), new TreeSet<String>(), null));
     }
 

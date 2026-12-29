@@ -187,7 +187,7 @@ public class UsageProfileGeneratorTests {
         String out = new File(tmp.getRoot(), "page/usageprofile.html").getPath();
         new UsageProfileApi("MyPlan", TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog()).setExecutionPlan(TEST_PATH_INPUT + "executionplan.json").generate(out);
         String content = html(Paths.get(out));
-        for (String placeholder : new String[]{"/*CSS*/", "/*TEST_PATH_INPUT*/", "/*ECHARTS*/", "/*APP*/", "/*I18N*/", "/*ICONS*/", "<!--HEADER_LOGO_SVG-->",
+        for (String placeholder : new String[]{"/*CSS*/", "/*DATA*/", "/*ECHARTS*/", "/*APP*/", "/*I18N*/", "/*ICONS*/", "<!--HEADER_LOGO_SVG-->",
                 "<!--FOOTER_SVG-->"}) {
             assertFalse(placeholder, content.contains(placeholder));
         }
@@ -238,7 +238,7 @@ public class UsageProfileGeneratorTests {
         assertTrue(Files.exists(html));
         String content = new String(Files.readAllBytes(html), StandardCharsets.UTF_8);
         assertNotNull(content);
-        assertFalse(content.contains("/*TEST_PATH_INPUT*/"));
+        assertFalse(content.contains("/*DATA*/"));
         assertFalse(content.contains("/*ECHARTS*/"));
         assertTrue(content.contains("\"plan\":\"MyPlan\""));
         assertTrue(content.contains("Licensed to the Apache Software Foundation"));

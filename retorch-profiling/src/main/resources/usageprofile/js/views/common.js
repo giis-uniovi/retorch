@@ -52,6 +52,16 @@ const View = (function () {
       categories.map(function (c, i) { return [c].concat(stacks.map(function (s) { return Fmt.usd(s.values[i]); })); }));
   }
 
-  return {CHECKED: CHECKED, SELECTED: SELECTED, $: $, option: option, tabs: tabs, kpiCard: kpiCard, syncSelect: syncSelect, syncSegment: syncSegment,
-    stackTable: stackTable};
+  /* Name, colour and fill pattern of a lifecycle phase. */
+  function phaseStyle(phase) {
+    return {name: I18n.t('phase.' + phase), color: Theme.colors().phase[phase], pattern: Fmt.PHASE_PATTERNS[phase]};
+  }
+
+  /* The same for a cloud object; n is its position, which gives the pattern. */
+  function objectStyle(object, n) {
+    return {name: I18n.t('obj.' + object), color: Theme.colors().object[object], pattern: Charts.cyclePattern(n * 3)};
+  }
+
+  return {CHECKED: CHECKED, $: $, tabs: tabs, kpiCard: kpiCard, syncSelect: syncSelect, syncSegment: syncSegment,
+    stackTable: stackTable, phaseStyle: phaseStyle, objectStyle: objectStyle};
 })();

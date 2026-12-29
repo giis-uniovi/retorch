@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.main;
 
+import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
 import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import org.junit.Rule;
@@ -27,7 +28,6 @@ import static org.junit.Assert.assertTrue;
 /** {@link UsageProfileMain#run}: arguments, system properties and a whole run with a fresh price cache (no network). */
 public class UsageProfileMainTests {
 
-    private static final String DATA = "src/test/resources/usageprofile/inp/";
     private static final Map<String, String> NO_ENV = Collections.emptyMap();
 
     @Rule
@@ -78,8 +78,8 @@ public class UsageProfileMainTests {
         props.setProperty(UsageProfileApi.BROWSER_RESOURCES_PROPERTY, "chrome");
         props.setProperty(UsageProfileApi.APP_ICON_PROPERTY, new File(tmp.getRoot(), "no-logo.svg").getPath());
 
-        int code = UsageProfileMain.run(new String[]{"MyPlan", DATA + "usage.csv", out, "westeurope", "eu-west-1", cache,
-            DATA + "executionplan.json"}, props, NO_ENV);
+        int code = UsageProfileMain.run(new String[]{"MyPlan", TEST_PATH_INPUT + "usage.csv", out, "westeurope", "eu-west-1", cache,
+            TEST_PATH_INPUT + "executionplan.json"}, props, NO_ENV);
 
         assertEquals(0, code);
         String page = new String(Files.readAllBytes(Paths.get(out)), StandardCharsets.UTF_8);

@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -61,16 +63,11 @@ public class RetorchClassifier {
 			IOException, ClassNotFoundException, URISyntaxException {
 		ClassificationValidator validator = new ClassificationValidator(log);
 		Map<String, Resource> resources = getValidatedResources(systemName, validator);
-		List<Class<?>> classes = discovery.findClasses(packageName);
-		SystemUnderTest system = new SystemUnderTest(systemName);
-		if (!classes.isEmpty()) {
-			system.addListOfResources(new ArrayList<>(resources.values()));
+		Map<Class<?>, List<Method>> classes = new LinkedHashMap<>();
+		for (Class<?> testClass : discovery.findClasses(packageName)) {
+			classes.put(testClass, getClassMethods(testClass));
 		}
-		for (Class<?> testClass : classes) {
-			addTestCases(system, testClass, getClassMethods(testClass), resources, validator);
-		}
-		validator.throwIfInvalid(systemName, lenient);
-		return system;
+		return buildSystem(systemName, classes, resources, validator);
 	}
 
 	/** Classifies the annotated methods declared in a single class. */
@@ -84,9 +81,16 @@ public class RetorchClassifier {
 			log.error(message);
 			throw new EmptyInputException(message);
 		}
+		return buildSystem(systemName, Collections.singletonMap(testCaseClass, methods), resources, validator);
+	}
+
+	private SystemUnderTest buildSystem(String systemName, Map<Class<?>, List<Method>> classes,
+			Map<String, Resource> resources, ClassificationValidator validator) throws InvalidSystemException {
 		SystemUnderTest system = new SystemUnderTest(systemName);
-		system.addListOfResources(new ArrayList<>(resources.values()));
-		addTestCases(system, testCaseClass, methods, resources, validator);
+		if (!classes.isEmpty()) {
+			system.addListOfResources(new ArrayList<>(resources.values()));
+		}
+		classes.forEach((testClass, methods) -> addTestCases(system, testClass, methods, resources, validator));
 		validator.throwIfInvalid(systemName, lenient);
 		return system;
 	}

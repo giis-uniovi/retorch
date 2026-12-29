@@ -19,6 +19,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
+import static giis.retorch.orchestration.BashSupport.bash;
+import static giis.retorch.orchestration.BashSupport.bashAvailable;
+import static giis.retorch.orchestration.BashSupport.posix;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -43,41 +46,6 @@ public class CollectDebugTests {
         new OrchestrationGenerator(new RetorchPaths(workspace)).generateJenkinsfile(
                 "giis.retorch.orchestration.testdata.integration", "SyntheticIntegration", tmp.newFolder().getPath());
         scripts = workspace.resolve(".retorch/scripts");
-    }
-
-/** Git Bash when it is installed (on Windows the first bash of the PATH may be WSL, which has other paths), else bash. */
-    private static String bash() {
-        for (String candidate : new String[] {"C:/Program Files/Git/bin/bash.exe", "C:/Program Files/Git/usr/bin/bash.exe"}) {
-            if (new File(candidate).isFile()) {
-                return candidate;
-            }
-        }
-        return "bash";
-    }
-
-    private static boolean bashAvailable() {
-        try {
-            Process p = new ProcessBuilder(bash(), "-c", "exit 0").redirectErrorStream(true).start();
-            return p.waitFor(30, TimeUnit.SECONDS) && p.exitValue() == 0;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /** The path as the bash of this machine understands it: /c/dir (Git Bash), /mnt/c/dir (WSL) or C:/dir. */
-    private static String posix(Path p) throws Exception {
-        String s = p.toAbsolutePath().toString().replace('\\', '/');
-        if (!s.matches("^[A-Za-z]:.*")) {
-            return s;
-        }
-        String drive = Character.toString(Character.toLowerCase(s.charAt(0)));
-        for (String candidate : new String[] {"/" + drive + s.substring(2), "/mnt/" + drive + s.substring(2), s}) {
-            Process check = new ProcessBuilder(bash(), "-c", "test -d '" + candidate + "'").start();
-            if (check.waitFor(30, TimeUnit.SECONDS) && check.exitValue() == 0) {
-                return candidate;
-            }
-        }
-        return s;
     }
 
     private void write(Path file, String content) throws Exception {

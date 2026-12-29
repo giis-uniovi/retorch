@@ -7,7 +7,7 @@
 const Fmt = (function () {
   /* Second, non-colour cue for every phase: a fill pattern (see Charts.decal / Charts.pattern). */
   const PHASE_PATTERNS = {
-    'coi-setup': 'dots', 'tjob-setup': 'stripes', 'tjob-testexec': 'solid',
+    'COI-setup': 'dots', 'tjob-setup': 'stripes', 'tjob-testexec': 'solid',
     'tjob-teardown': 'backStripes', 'coi-teardown': 'horizontal', 'oversubscription': 'vertical'
   };
 

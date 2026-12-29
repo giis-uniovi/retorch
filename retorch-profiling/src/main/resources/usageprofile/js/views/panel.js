@@ -163,7 +163,5 @@ const PanelView = (function () {
     if (heading) { heading.focus(); }
   }
 
-  function resize() { Charts.resize('graphContChart'); }
-
-  return {mount: mount, render: render, renderCost: renderCost, renderChart: renderChart, focusHeading: focusHeading, resize: resize};
+  return {mount: mount, render: render, renderCost: renderCost, renderChart: renderChart, focusHeading: focusHeading};
 })();

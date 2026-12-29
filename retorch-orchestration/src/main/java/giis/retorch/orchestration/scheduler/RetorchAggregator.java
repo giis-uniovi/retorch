@@ -58,21 +58,14 @@ public class RetorchAggregator {
 		}
 	}
 
-	/** Logs every validation problem and returns whether the system is valid. */
-	public boolean validateSystem(SystemUnderTest systemToCheck) {
-		List<String> problems = SystemValidator.findProblems(systemToCheck);
-		problems.forEach(LOG::error);
-		return problems.isEmpty();
-	}
-
 	/** Generates a fresh, sorted list of groups from the tests and their resource combinations. */
 	public List<TGroup> generateTGroups() {
 		Map<String, TGroup> groups = new HashMap<>();
 		for (TestCase testCase : system.getTestCases()) {
 			List<List<Resource>> options = TestGrouping.resourceOptions(testCase, availableResources,
 					id -> LOG.error(ERROR_MARKER, "The resource with id {} is not configured", id));
-			for (List<Resource> combination : cartesianProduct(options)) {
-				addTestCaseToaTGroup(testCase, groups, combination);
+			for (List<Resource> combination : TestGrouping.cartesianProduct(options)) {
+				TestGrouping.addTest(testCase, groups, combination);
 			}
 		}
 
@@ -81,13 +74,5 @@ public class RetorchAggregator {
 		return result;
 	}
 
-	/** Computes combinations in the order of the input lists. */
-	protected <T> List<List<T>> cartesianProduct(List<List<T>> lists) {
-		return TestGrouping.cartesianProduct(lists);
-	}
 
-	/** Adds a test to the group for its resources and access mode. */
-	public void addTestCaseToaTGroup(TestCase testCase, Map<String, TGroup> groups, List<Resource> resources) {
-		TestGrouping.addTest(testCase, groups, resources);
-	}
 }

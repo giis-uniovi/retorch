@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.usageprofile.pricing;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import giis.retorch.profiling.shared.JsonUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,12 +22,21 @@ final class PriceCache {
         this.file = file;
     }
 
-    /** The cached catalog, or null if there is none, it has another schema version or it was built for other regions. */
+    /**
+     * The cached catalog, or null if there is none, it is not valid JSON (e.g. truncated), it has another schema version
+     * or it was built for other regions.
+     */
     PriceCatalog load(String regionsKey) throws IOException {
         if (!file.exists()) {
             return null;
         }
-        PriceCatalog cached = JsonUtil.mapper().readValue(file, PriceCatalog.class);
+        PriceCatalog cached;
+        try {
+            cached = JsonUtil.mapper().readValue(file, PriceCatalog.class);
+        } catch (JsonProcessingException e) {
+            log.warn("The cached prices in {} cannot be read, ignoring the cache: {}", file, e.getMessage());
+            return null;
+        }
         if (cached.schemaVersion != PriceCatalog.SCHEMA_VERSION) {
             log.info("The cached prices have an old format (version {}), ignoring the cache", cached.schemaVersion);
             return null;

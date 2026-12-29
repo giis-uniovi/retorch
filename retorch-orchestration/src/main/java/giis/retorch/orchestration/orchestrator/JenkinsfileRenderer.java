@@ -4,20 +4,18 @@
  */
 package giis.retorch.orchestration.orchestrator;
 
-import giis.retorch.orchestration.classifier.ResourceSerializer;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.ExecutionPlan;
-import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
-import giis.retorch.orchestration.model.TestCase;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * The {@code JenkinsfileRenderer} class derives the Jenkinsfile text from an {@code ExecutionPlan}. The pipeline is
@@ -27,8 +25,6 @@ import java.util.TreeMap;
  */
 public class JenkinsfileRenderer implements IRetorchOrchestrator {
 
-    static final String TJOB_BASE_PATH = "testsBasePath";
-    static final String APP_URL_PROPERTY = "app-url";
     private static final String TEMPLATES = "generictemplates/";
 
     private final String customJenkinsPostSteps;
@@ -59,33 +55,21 @@ public class JenkinsfileRenderer implements IRetorchOrchestrator {
     }
 
     private String renderStages(ExecutionPlan plan, RetorchConfig config) {
-        StringBuilder stages = new StringBuilder();
+        List<String> stages = new ArrayList<>();
         for (Map.Entry<Integer, LinkedList<Activity>> stage : new TreeMap<>(plan.getSortedActivities()).entrySet()) {
-            StringBuilder tJobs = new StringBuilder();
-            for (Activity activity : stage.getValue()) {
-                if (tJobs.length() > 0) {
-                    tJobs.append('\n');
-                }
-                tJobs.append(renderTJob(activity.getTJob(), stage.getKey(), config));
-            }
+            String tJobs = stage.getValue().stream()
+                    .map(activity -> renderTJob(activity.getTJob(), stage.getKey(), config))
+                    .collect(Collectors.joining("\n"));
             Map<String, String> values = new HashMap<>();
             values.put("${STAGE}", String.valueOf(stage.getKey()));
-            values.put("${TJOBS}", tJobs.toString());
-            if (stages.length() > 0) {
-                stages.append('\n');
-            }
-            stages.append(TemplateEngine.render(template("Jenkinsfile-stage.tmpl"), values));
+            values.put("${TJOBS}", tJobs);
+            stages.add(TemplateEngine.render(template("Jenkinsfile-stage.tmpl"), values));
         }
-        return stages.toString();
-    }
-
-    /** The identifier of the TJob as it appears in the pipeline, the env files and the usage file: lower case. */
-    public static String idOf(TJob tJob) {
-        return tJob.getIdTJob().toLowerCase(Locale.ROOT);
+        return String.join("\n", stages);
     }
 
     /** A gateway activity joins the branches of the plan: it has neither resources nor test cases. */
-    public static boolean isGateway(TJob tJob) {
+    private static boolean isGateway(TJob tJob) {
         return tJob.getListResourceClasses().isEmpty() && tJob.getListTestCases().isEmpty();
     }
 
@@ -97,52 +81,21 @@ public class JenkinsfileRenderer implements IRetorchOrchestrator {
         if (isGateway(tJob)) {
             return template("Jenkinsfile-gateway.tmpl");
         }
-        String id = idOf(tJob);
-        StringBuilder resourceIds = new StringBuilder();
-        for (Resource res : tJob.getListResourceClasses()) {
-            resourceIds.append(res.getResourceID()).append(" ");
-        }
-        StringBuilder tests = new StringBuilder();
-        for (TestCase testcase : tJob.getListTestCases()) {
-            if (tests.length() > 0) {
-                tests.append(",");
-            }
-            tests.append(testcase.getTestClass().getSimpleName()).append("#").append(testcase.getName());
-        }
+        String id = TJobNames.idOf(tJob);
+        String resourceIds = tJob.getListResourceClasses().stream()
+                .map(resource -> resource.getResourceID() + " ")
+                .collect(Collectors.joining());
         Map<String, String> values = new HashMap<>();
         values.put("${TJOB}", id);
         values.put("${STAGE}", String.valueOf(stage));
-        values.put("${RESOURCES}", resourceIds.toString());
+        values.put("${RESOURCES}", resourceIds);
         values.put("${APP_URL}", config.appUrl(id));
-        values.put("${TESTS}", tests.toString());
+        values.put("${TESTS}", String.join(",", TJobNames.testsOf(tJob)));
         return TemplateEngine.render(template("Jenkinsfile-tjob.tmpl"), values);
     }
 
-    /**
-     * Placeholders and values of the environment ({@code .env}) file of a TJob: its name, the tests base path, the
-     * docker image of every resource ({@code PLACEHOLDER;image}) and the application URL.
-     */
-    public static Map<String, String> environmentOf(TJob tJob, RetorchConfig config) {
-        Map<String, String> placeHoldersAndImages = new HashMap<>();
-        List<String> imageProblems = ResourceSerializer.dockerImageProblems(tJob.getListResourceClasses());
-        if (!imageProblems.isEmpty()) {
-            throw new IllegalStateException(imageProblems.get(0));
-        }
-        for (Resource res : tJob.getListResourceClasses()) {
-            String[] placeHolderWithImage = res.getDockerImage().split(";");
-            placeHoldersAndImages.put(placeHolderWithImage[0], placeHolderWithImage[1]);
-        }
-        String tJobNameLower = idOf(tJob);
-        Map<String, String> mapData = new HashMap<>();
-        mapData.put("tjob_name", tJobNameLower);
-        mapData.put(TJOB_BASE_PATH, config.testsBasePath());
-        mapData.putAll(placeHoldersAndImages);
-        mapData.put(APP_URL_PROPERTY, config.appUrl(tJobNameLower));
-        return mapData;
-    }
-
     private static String template(String name) {
-        return TemplateEngine.load(TEMPLATES + name, name.startsWith("Jenkinsfile"));
+        return TemplateEngine.withoutHeader(TemplateEngine.load(TEMPLATES + name));
     }
 
     private static String stripLastLineBreak(String text) {

@@ -10,7 +10,6 @@ import giis.retorch.profiling.shared.ProfilingUtil;
 import giis.retorch.profiling.shared.ResourceUtil;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
@@ -18,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** The static parts of the usage profile page (scripts, translations, icons, favicon), read from the classpath resources. */
 final class PageResources {
@@ -45,14 +45,13 @@ final class PageResources {
 
     /** The page scripts listed in {@code js/scripts.txt}, as classpath resource names, in order (one script, one global scope). */
     static List<String> appScripts() {
-        List<String> names = new ArrayList<>();
-        for (String line : ResourceUtil.read(SCRIPT_LIST).split("\\R")) {
-            String name = line.trim();
-            if (!name.isEmpty() && !name.startsWith("#")) {
-                names.add(DIR + "js/" + name);
-            }
-        }
-        return names;
+        return entries(SCRIPT_LIST).stream().map(name -> DIR + "js/" + name).collect(Collectors.toList());
+    }
+
+    /** The lines of a list file, trimmed, without blank lines and # comments. */
+    private static List<String> entries(String resource) {
+        return Arrays.stream(ResourceUtil.read(resource).split("\\R")).map(String::trim)
+                .filter(line -> !line.isEmpty() && !line.startsWith("#")).collect(Collectors.toList());
     }
 
     /** All the page scripts concatenated. */
@@ -107,10 +106,9 @@ final class PageResources {
     /** The name -> icon file mapping of an icon list such as {@link #PROVIDER_ICONS} (blank lines and # comments ignored). */
     static Map<String, String> iconFiles(String list) {
         Map<String, String> files = new LinkedHashMap<>();
-        for (String line : ResourceUtil.read(DIR + list).split("\\R")) {
-            String entry = line.trim();
+        for (String entry : entries(DIR + list)) {
             int eq = entry.lastIndexOf('=');
-            if (!entry.isEmpty() && !entry.startsWith("#") && eq > 0) {
+            if (eq > 0) {
                 files.put(entry.substring(0, eq).trim(), entry.substring(eq + 1).trim());
             }
         }

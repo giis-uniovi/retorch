@@ -11,7 +11,7 @@ const Theme = (function () {
   const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   /* The keys of the chart palettes: a CSS custom property --<palette>-<key> each. */
   const PALETTES = {
-    phase: ['coi-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', 'oversubscription'],
+    phase: ['COI-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', 'oversubscription'],
     object: ['compute', 'storage', 'browser'],
     series: ['used', 'over', 'cpu', 'mem', 'disk']
   };
@@ -30,12 +30,11 @@ const Theme = (function () {
     document.documentElement.setAttribute('data-theme', effective());
   }
 
-  /* remember: store the choice; silent: do not call the change callback (the caller renders). */
-  function set(newMode, remember, silent) {
+  /* remember: store the choice. The change callback is not called: the caller renders. */
+  function set(newMode, remember) {
     mode = MODES.indexOf(newMode) >= 0 ? newMode : 'auto';
     if (remember) { try { window.localStorage.setItem(STORE_KEY, mode); } catch (e) { /* storage unavailable */ } }
     applyToPage();
-    if (!silent) { onChange(); }
   }
 
   /* The colours in effect, for ECharts options: {fg, muted, line, card, accent, phase: {phase: colour}, object: {...}, series: {...},

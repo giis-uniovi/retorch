@@ -9,8 +9,6 @@ import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +19,13 @@ final class ScriptTemplateParameters {
 	private final RetorchConfig config;
 	private final RetorchPaths paths;
 	private final String sutName;
+	private final CustomHooks hooks;
 
 	ScriptTemplateParameters(RetorchConfig config, RetorchPaths paths, String systemName) {
 		this.config = config;
 		this.paths = paths;
 		this.sutName = safeToken(systemName);
+		this.hooks = new CustomHooks(paths);
 	}
 
 	/** Replaces unsafe characters in the SUT name and supplies the default name for empty input. */
@@ -47,53 +47,57 @@ final class ScriptTemplateParameters {
 		}
 		mapValues.put("${BROWSER_TJOBS_PLACEHOLDER}", String.join(" ", browserTJobs));
 		mapValues.put("${PROFILING_JAR_URL_PLACEHOLDER}", config.profilingJarUrl());
-		mapValues.put("${CUSTOM_USAGEPROFILE_COMMANDS}", getCustomContent(CustomHook.USAGE_PROFILE));
+		mapValues.put("${CUSTOM_USAGEPROFILE_COMMANDS}", hooks.read(CustomHook.USAGE_PROFILE));
 		mapValues.put("${AZURE_REGION_PLACEHOLDER}", config.azureRegion());
 		mapValues.put("${AWS_REGION_PLACEHOLDER}", config.awsRegion());
-		mapValues.put("${OPTIONAL_PRICE_PROVIDERS_COMMANDS}", priceProvidersCommands());
-		mapValues.put("${CUSTOM_SETUP_TJOB_COMMANDS}", getCustomContent(CustomHook.TJOB_SETUP));
-		mapValues.put("${CUSTOM_TEARDOWN_TJOB_COMMANDS}", getCustomContent(CustomHook.TJOB_TEARDOWN));
-		boolean profiling = config.profiling();
-		mapValues.put("${PROFILING_START_COMMAND}", profiling ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" start \"$1\"" : "");
-		mapValues.put("${PROFILING_STOP_COMMAND}", profiling ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" stop \"$1\"" : "");
+		mapValues.put("${OPTIONAL_JAVA_OPTIONS_COMMANDS}", javaOptionsCommands());
+		mapValues.put("${CUSTOM_SETUP_TJOB_COMMANDS}", hooks.read(CustomHook.TJOB_SETUP));
+		mapValues.put("${CUSTOM_TEARDOWN_TJOB_COMMANDS}", hooks.read(CustomHook.TJOB_TEARDOWN));
+		mapValues.put("${PROFILING_START_COMMAND}", monitorCommand("start \"$1\""));
+		mapValues.put("${PROFILING_STOP_COMMAND}", monitorCommand("stop \"$1\""));
 		mapValues.put("${OPTIONAL_BROWSER_IMAGES_CONFIGURED}", config.browserContainerImages()
 				.map(images -> "BROWSER_IMAGES_CONFIGURED='" + images + "'").orElse(""));
 		return mapValues;
 	}
 
 	/**
-	 * Shell lines that pass the regions of the extra price providers ({@code price-providers}) to the java call of
-	 * {@code generateusageprofile.sh} as {@code -Dusageprofile-regions-<id>=<regions>}, by wrapping {@code java} in a
-	 * function; empty (so the line disappears and the script is unchanged) when there are none.
+	 * Shell lines that pass system properties to the java call of {@code generateusageprofile.sh}, by wrapping
+	 * {@code java} in a function: the regions of the extra price providers ({@code price-providers}) as
+	 * {@code -Dusageprofile-regions-<id>=<regions>} and a custom {@code browser-resource-pattern} as
+	 * {@code -Dusageprofile-browser-resources='<regex>'}. Empty (so the line disappears and the script is unchanged) when
+	 * neither is configured.
 	 */
-	private String priceProvidersCommands() {
+	private String javaOptionsCommands() {
+		StringBuilder comments = new StringBuilder();
 		StringBuilder options = new StringBuilder();
-		for (Map.Entry<String, String> provider : config.priceProviders().entrySet()) {
-			options.append(" -Dusageprofile-regions-").append(provider.getKey()).append('=').append(provider.getValue());
+		Map<String, String> providers = config.priceProviders();
+		if (!providers.isEmpty()) {
+			comments.append("# Extra price providers (price-providers in retorchCI.properties): their regions go to the profiling tool\n");
+			providers.forEach((id, regions) -> options.append(" -Dusageprofile-regions-").append(id).append('=').append(regions));
 		}
-		if (options.length() == 0) {
-			return "";
+		String browserPattern = config.browserResourcePattern().pattern();
+		if (!RetorchConfig.DEFAULT_BROWSER_RESOURCE_PATTERN.equals(browserPattern)) {
+			comments.append("# Browser resources (browser-resource-pattern in retorchCI.properties)\n");
+			// the allowed characters of the pattern exclude the single quote
+			options.append(" -Dusageprofile-browser-resources='").append(browserPattern).append('\'');
 		}
-		return "# Extra price providers (price-providers in retorchCI.properties): their regions go to the profiling tool\n"
-				+ "java() { command java" + options + " \"$@\"; }";
+		return options.length() == 0 ? "" : comments + "java() { command java" + options + " \"$@\"; }";
+	}
+
+	/** The {@code resourcemonitor.sh} call, or nothing (so the line disappears) without profiling. */
+	private String monitorCommand(String arguments) {
+		return config.profiling() ? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" " + arguments : "";
 	}
 
 	Map<String, String> coi(String firstTJobName) throws IOException {
 		Map<String, String> mapValues = new HashMap<>();
 		mapValues.put("${FIRST_TJOB_NAME}", firstTJobName);
-		mapValues.put("${CUSTOM_SETUP_COI_COMMANDS}", getCustomContent(CustomHook.COI_SETUP));
-		mapValues.put("${CUSTOM_TEARDOWN_COI_COMMANDS}", getCustomContent(CustomHook.COI_TEARDOWN));
-		mapValues.put("${PROFILING_EXPORT_COMMAND}", config.profiling()
-				? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" export" : "");
-		mapValues.put("${PROFILING_START_BROWSERS_COMMAND}", config.profiling()
-				? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" startbrowsers" : "");
-		mapValues.put("${PROFILING_STOP_BROWSERS_COMMAND}", config.profiling()
-				? "\"$SCRIPTS_FOLDER/resourcemonitor.sh\" stopbrowsers" : "");
+		mapValues.put("${CUSTOM_SETUP_COI_COMMANDS}", hooks.read(CustomHook.COI_SETUP));
+		mapValues.put("${CUSTOM_TEARDOWN_COI_COMMANDS}", hooks.read(CustomHook.COI_TEARDOWN));
+		mapValues.put("${PROFILING_EXPORT_COMMAND}", monitorCommand("export"));
+		mapValues.put("${PROFILING_START_BROWSERS_COMMAND}", monitorCommand("startbrowsers"));
+		mapValues.put("${PROFILING_STOP_BROWSERS_COMMAND}", monitorCommand("stopbrowsers"));
 		return mapValues;
 	}
 
-	private String getCustomContent(CustomHook hook) throws IOException {
-		Path path = paths.customFile(hook);
-		return Files.exists(path) ? EnvFileWriter.readUnixText(path) : "";
-	}
 }

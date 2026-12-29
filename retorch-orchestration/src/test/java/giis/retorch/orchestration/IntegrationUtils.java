@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration;
 
 import giis.retorch.orchestration.classifier.ResourceSerializer;
@@ -251,6 +255,8 @@ public class IntegrationUtils extends GenericUtils {
         tJobNineBFG.addResource(mapResourcesAvailable.get(HEAVY_INELASTIC_ID));
         tJobNineBFG.addResource(mapResourcesAvailable.get(LIGHT_INELASTIC_ID));
         Activity activityNineBFG = new Activity(tJobNineBFG);
+        // the heavy resource is free but the light elastic instance is taken: tJobOneC waits for it
+        activityOneC.addPredecessor(activityNineBFG);
 
         TJob tJobThreeA = new TJob();
         tJobThreeA.addTestCase(this.getTestCaseClass("A"));

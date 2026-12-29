@@ -55,7 +55,7 @@ const Controller = (function () {
   /* The language and the theme chosen by the user are remembered; the ones a link gives are applied only. */
   function applyPreferences(changed, source) {
     if (changed.indexOf('lang') >= 0) { I18n.set(state().lang, source === SOURCE.ui); I18n.apply(); }
-    if (changed.indexOf('theme') >= 0) { Theme.set(state().theme, source === SOURCE.ui, true); }
+    if (changed.indexOf('theme') >= 0) { Theme.set(state().theme, source === SOURCE.ui); }
   }
 
   /* After a change: preferences, the hash, the views that depend on it (but not the units in skip). Returns the changed keys. */
@@ -134,9 +134,8 @@ const Controller = (function () {
 
   /* ---- start ---- */
   function mount() {
-    ['top', 'summary', 'usageCard', 'graphCard', 'graphPanel', 'altCard', 'tableCard', 'cmpCard', 'detail', 'simCard'].forEach(function (id) { roots[id] = el(id); });
+    ['top', 'summary', 'graphCard', 'graphPanel', 'altCard', 'tableCard', 'cmpCard', 'detail', 'simCard'].forEach(function (id) { roots[id] = el(id); });
     HeaderView.mount(roots.top, roots.summary);
-    UsageView.mount(roots.usageCard);
     GraphView.mount(roots.graphCard);
     PanelView.mount(roots.graphPanel);
     AlternativesView.mount(roots.altCard);

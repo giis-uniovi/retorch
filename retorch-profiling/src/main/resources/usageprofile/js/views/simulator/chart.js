@@ -48,6 +48,5 @@ const SimulatorChart = (function () {
     }, t('sim.chart.title') + '. ' + t('desc.sim', {n: vm.chart.series.length, runs: Fmt.num(p.runs, 1)}));
   }
 
-  function resize() { Charts.resize('simChart'); }
-  return {render: renderChart, resize: resize};
+  return {render: renderChart};
 })();

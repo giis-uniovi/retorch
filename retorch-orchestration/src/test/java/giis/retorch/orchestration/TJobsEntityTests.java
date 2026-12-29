@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import giis.retorch.orchestration.model.Capacity;
 import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
-import giis.retorch.orchestration.model.ResourceInstance;
 
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -38,7 +37,8 @@ public class TJobsEntityTests {
         LinkedList<Capacity> listCapacities = new LinkedList<>();
         listCapacities.add(new Capacity("memory", 4));
         listCapacities.add(new Capacity("processor", 3));
-        ResourceInstance resourceOne = new ResourceInstance("webserver", listCapacities);
+        Resource resourceOne = new Resource("webserver");
+        resourceOne.setMinimalCapacities(listCapacities);
         LinkedList<Resource> listResources = new LinkedList<>();
         listResources.add(resourceOne);
         tjob = new TJob("tjoba", 0, listResources);

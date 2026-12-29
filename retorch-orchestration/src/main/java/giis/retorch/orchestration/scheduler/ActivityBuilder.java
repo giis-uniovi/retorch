@@ -32,15 +32,12 @@ final class ActivityBuilder {
 		for (int time = 1; time <= moments.size(); time++) {
 			ScheduleStruct moment = moments.get(time);
 			List<Activity> currentActivities = new ArrayList<>();
-			List<Activity> usedPredecessors = new ArrayList<>();
 			for (TJob job : moment.getListTJobs()) {
 				Activity activity = new Activity(job);
 				if (!previousActivities.isEmpty()) {
-					addPredecessors(activity, previousResources,
-							CollectionUtils.subtract(previousActivities, usedPredecessors));
+					addPredecessors(activity, previousResources, previousActivities);
 				}
 				currentActivities.add(activity);
-				usedPredecessors.addAll(activity.getListPredecessors());
 			}
 			result.addAll(currentActivities);
 			previousActivities = currentActivities;
@@ -64,7 +61,7 @@ final class ActivityBuilder {
 	}
 
 	private static void addPredecessors(Activity activity, List<Resource> available,
-			Collection<Activity> candidates) {
+			List<Activity> candidates) {
 		Collection<Resource> needed = CollectionUtils.subtract(activity.getTJob().getListResourceClasses(), available);
 		for (Resource resource : needed) {
 			for (Activity candidate : candidates) {

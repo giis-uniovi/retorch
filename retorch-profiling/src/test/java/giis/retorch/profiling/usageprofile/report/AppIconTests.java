@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeSet;
 
+import static giis.retorch.profiling.Base.names;
 import static giis.retorch.profiling.Base.*;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -152,12 +153,4 @@ public class AppIconTests {
         return page.substring(start, page.indexOf("</script>", start));
     }
 
-    private static java.util.Set<String> names(JsonNode node) {
-        java.util.Set<String> names = new TreeSet<>();
-        java.util.Iterator<String> it = node.fieldNames();
-        while (it.hasNext()) {
-            names.add(it.next());
-        }
-        return names;
-    }
 }

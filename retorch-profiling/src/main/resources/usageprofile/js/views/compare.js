@@ -12,10 +12,9 @@ const CompareView = (function () {
 
   function stacks(vm) {
     const byPhase = vm.group === 'phase';
-    const colors = Theme.colors();
     return vm.keys.map(function (k, n) {
-      return {name: byPhase ? I18n.t('phase.' + k) : k, color: byPhase ? colors.phase[k] : Fmt.cycleColor(n),
-        pattern: byPhase ? Fmt.PHASE_PATTERNS[k] : Charts.cyclePattern(n), values: vm.values[k]};
+      const style = byPhase ? View.phaseStyle(k) : {name: k, color: Fmt.cycleColor(n), pattern: Charts.cyclePattern(n)};
+      return Object.assign(style, {values: vm.values[k]});
     }).filter(function (s) { return s.values.some(function (v) { return v > 0; }); });
   }
 
@@ -30,7 +29,5 @@ const CompareView = (function () {
     View.stackTable('cmpData', I18n.t('cmp.title'), I18n.t('table.alt'), vm.labels, shown);
   }
 
-  function resize() { Charts.resize('cmpChart'); }
-
-  return {mount: mount, render: render, resize: resize};
+  return {mount: mount, render: render};
 })();

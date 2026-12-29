@@ -4,7 +4,6 @@
  */
 package giis.retorch.profiling.shared;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.File;
@@ -22,16 +21,6 @@ public final class JsonUtil {
     /** The shared mapper (thread safe once configured; do not reconfigure it). */
     public static ObjectMapper mapper() {
         return MAPPER;
-    }
-
-    /** The object as compact JSON. */
-    public static String toJson(Object value) throws JsonProcessingException {
-        return MAPPER.writeValueAsString(value);
-    }
-
-    /** The object as indented JSON. */
-    public static String toPrettyJson(Object value) throws JsonProcessingException {
-        return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(value);
     }
 
     /** Writes the object to the file as indented JSON. */

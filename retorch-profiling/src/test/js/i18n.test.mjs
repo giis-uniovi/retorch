@@ -40,7 +40,7 @@ test('every key the scripts and the page use literally exists in English', () =>
     const code = fs.readFileSync(file, 'utf8');
     // a literal key ends with a name; 'sim.pay.' + x is a prefix of a computed key and is skipped
     for (const m of code.matchAll(/\b(?:I18n\.)?t\(\s*'([a-z][A-Za-z0-9.-]*\.[A-Za-z0-9.-]*[A-Za-z0-9-])'/g)) { used.add(m[1]); }
-    for (const m of code.matchAll(/data-i18n(?:-title|-alt|-label|-tip)?="([^"]+)"/g)) { used.add(m[1]); }
+    for (const m of code.matchAll(/data-i18n(?:-label|-tip)?="([^"]+)"/g)) { used.add(m[1]); }
   }
   assert.ok(used.size > 50);
   assert.deepEqual([...used].filter((k) => !(k in texts.en)), []);

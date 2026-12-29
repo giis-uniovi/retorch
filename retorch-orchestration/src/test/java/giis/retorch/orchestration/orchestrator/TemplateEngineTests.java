@@ -55,10 +55,26 @@ public class TemplateEngineTests {
     }
 
     @Test
+    public void testInsertedValuesAreNotScannedAgain() {
+        assertEquals("${Y} ${X}", TemplateEngine.render("${X} ${Y}", values("${X}", "${Y}", "${Y}", "${X}")));
+    }
+
+    @Test
+    public void testValueWithItsOwnTokenIsInsertedLiterally() {
+        assertEquals("a ${X} b", TemplateEngine.render("${X}", values("${X}", "a ${X} b")));
+    }
+
+    @Test
     public void testLoadStripsTheHeaderAndTheLastLineBreak() {
-        String text = TemplateEngine.load("generictemplates/Jenkinsfile.tmpl", true);
+        String loaded = TemplateEngine.load("generictemplates/Jenkinsfile.tmpl");
+        assertTrue(loaded.startsWith("// Copyright"));
+        String text = TemplateEngine.withoutHeader(loaded);
         assertTrue(text, text.startsWith("pipeline {\n  agent {label '${AGENT_LABEL}'}"));
         assertTrue(text, text.endsWith("} // EndPipeline"));
-        assertTrue(TemplateEngine.load("generictemplates/Jenkinsfile.tmpl", false).startsWith("// Copyright"));
+    }
+
+    @Test
+    public void testTokenNestedInAShellDefaultIsReplaced() {
+        assertEquals("R=\"${A:-x}\"", TemplateEngine.render("R=\"${A:-${B}}\"", values("${B}", "x")));
     }
 }

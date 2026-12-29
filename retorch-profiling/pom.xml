@@ -71,7 +71,6 @@
 			<plugin><!-- Executable jar with all the dependencies, used by the generated Jenkins pipeline -->
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-shade-plugin</artifactId>
-				<version>3.6.0</version>
 				<executions>
 					<execution>
 						<phase>package</phase>
@@ -79,7 +78,6 @@
 							<goal>shade</goal>
 						</goals>
 						<configuration>
-							<shadedArtifactAttached>true</shadedArtifactAttached>
 							<shadedClassifierName>cli</shadedClassifierName>
 							<createDependencyReducedPom>false</createDependencyReducedPom>
 							<transformers>
@@ -88,39 +86,13 @@
 									<mainClass>giis.retorch.profiling.main.UsageProfileMain</mainClass>
 								</transformer>
 							</transformers>
-							<filters>
-								<filter>
-									<artifact>*:*</artifact>
-									<excludes>
-										<exclude>META-INF/*.SF</exclude>
-										<exclude>META-INF/*.DSA</exclude>
-										<exclude>META-INF/*.RSA</exclude>
-									</excludes>
-								</filter>
-							</filters>
 						</configuration>
 					</execution>
 				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-compiler-plugin</artifactId>
-				<configuration>
-					<source>8</source>
-					<target>8</target>
-				</configuration>
-			</plugin>
-			<plugin>
-				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
-				<configuration>
-					<!-- Sets the VM argument line used when unit tests are run under JaCoCo -->
-					<argLine>${surefireArgLine}</argLine>
-					<testFailureIgnore>true</testFailureIgnore>
-					<redirectTestOutputToFile>true</redirectTestOutputToFile>
-					<!-- Avoids Jenkins slave fail in linux and openjdk: https://stackoverflow.com/questions/23260057/the-forked-vm-terminated-without-saying-properly-goodbye-vm-crash-or-system-exi/53070605 -->
-					<useSystemClassLoader>false</useSystemClassLoader>
-				</configuration>
 			</plugin>
 
 		</plugins>

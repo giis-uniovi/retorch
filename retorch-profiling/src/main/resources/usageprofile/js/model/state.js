@@ -126,5 +126,5 @@ const State = (function () {
     };
   }
 
-  return {create: create, defaults: defaults, sanitize: sanitize, resolve: resolve, LANGS: LANGS, THEMES: THEMES, ENUMS: ENUMS};
+  return {create: create, defaults: defaults, sanitize: sanitize, resolve: resolve};
 })();

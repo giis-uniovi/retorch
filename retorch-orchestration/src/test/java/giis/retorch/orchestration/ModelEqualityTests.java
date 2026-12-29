@@ -183,4 +183,17 @@ public class ModelEqualityTests {
         assertFalse(first.equals(new Activity(tJob("t1"))));
         assertFalse(new Activity(tJob("t1")).equals(first));
     }
+
+    @Test
+    public void testEveryAccessModeNameIsParsed() {
+        for (AccessModeTypes.type type : AccessModeTypes.type.values()) {
+            AccessModeTypes mode = new AccessModeTypes(type.name());
+            assertEquals(type, mode.getAccessModeType());
+            assertTrue(AccessModeTypes.isValidAccessMode(type.name()));
+        }
+        AccessModeTypes unknown = new AccessModeTypes("READ");
+        assertEquals(null, unknown.getAccessModeType());
+        assertEquals("READ", unknown.toString());
+        assertFalse(AccessModeTypes.isValidAccessMode("READ"));
+    }
 }

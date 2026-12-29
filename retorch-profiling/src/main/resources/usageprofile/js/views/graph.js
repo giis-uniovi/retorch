@@ -9,7 +9,6 @@
 const GraphView = (function () {
   const SEGMENTS = [['graph.setup', 'tjob-setup'], ['graph.exec', 'tjob-testexec'], ['graph.teardown', 'tjob-teardown']];
   let root = null;
-  let onSelectBar = null;
   let listKey = '';
 
   function mount(rootEl) { root = rootEl; }
@@ -103,15 +102,9 @@ const GraphView = (function () {
     });
     Charts.linkZoom('graphChart');
     describeChart(lay);
-    onSelectBar = vm.onSelect;
-    // chart.off('click') only removes the chart level handlers. Never call getZr().off('click') without the handler:
-    // it also removes the internal handler ECharts uses to dispatch the series events, and clicks on a bar stop working.
-    chart.off('click');
-    chart.on('click', function (p) { if (p.seriesType === 'custom') { onSelectBar(p.data[5]); } });
-    if (!chart.backgroundClickBound) {
-      chart.backgroundClickBound = true;
-      chart.getZr().on('click', function (e) { if (!e.target && onSelectBar) { onSelectBar(null); } });
-    }
+    // every render has a new chart instance (Charts.mk), so the handlers never accumulate
+    chart.on('click', function (p) { if (p.seriesType === 'custom') { vm.onSelect(p.data[5]); } });
+    chart.getZr().on('click', function (e) { if (!e.target) { vm.onSelect(null); } });
   }
 
   /* ---- keyboard / touch path: one button per TJob ---- */
@@ -147,7 +140,5 @@ const GraphView = (function () {
     if (target) { target.focus(); }
   }
 
-  function resize() { Charts.resize('graphChart'); }
-
-  return {mount: mount, render: render, resize: resize, focusItem: focusItem, root: function () { return root; }};
+  return {mount: mount, render: render, focusItem: focusItem};
 })();

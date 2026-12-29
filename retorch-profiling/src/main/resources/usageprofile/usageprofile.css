@@ -31,7 +31,7 @@
     --chip: #eaeff6;
     --target: 24px;
     /* chart palettes: every colour keeps at least 3:1 against the card (WCAG 1.4.11) */
-    --phase-coi-setup: #64748b;
+    --phase-COI-setup: #64748b;
     --phase-tjob-setup: #0284c7;
     --phase-tjob-testexec: #16a34a;
     --phase-tjob-teardown: #d97706;
@@ -244,11 +244,7 @@
   .dot { display: inline-block; inline-size: .5625rem; block-size: .5625rem; border-radius: 50%; margin-inline-end: .375rem; }
 
   /* resources of a TJob (side panel) */
-  .cont-title { margin: .5rem 0 .25rem; font-size: .9375rem; font-weight: 600; }
   .panel p.small { font-size: .875rem; margin-block: .25rem; }
-  .rt-wrap .name { font-weight: 600; }
-  .rt-wrap .sub-name { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; overflow-wrap: anywhere; }
-  .panel .rt-wrap { margin-block-end: .5rem; }
   .cont-list { display: grid; gap: .25rem; }
   .cont-item { border: 1px solid var(--line); border-radius: .375rem; margin-block: .125rem; padding: 0 .625rem; }
   .cont-item > summary { cursor: pointer; display: flex; flex-direction: column; gap: .125rem; justify-content: center; min-block-size: var(--target); padding-block: .25rem; }

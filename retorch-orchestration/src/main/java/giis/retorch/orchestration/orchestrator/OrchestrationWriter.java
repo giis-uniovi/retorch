@@ -14,7 +14,6 @@ import org.apache.commons.io.FileUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -48,7 +47,7 @@ public class OrchestrationWriter {
         if (jobs.isEmpty()) {
             throw new IllegalArgumentException("The plan has no TJob with test cases");
         }
-        String pipeline = new JenkinsfileRenderer(readCustomJenkinsPostSteps()).render(plan, config);
+        String pipeline = new JenkinsfileRenderer(new CustomHooks(paths).read(CustomHook.JENKINS_POST)).render(plan, config);
         Pattern browserResource = config.browserResourcePattern();
 
         if (Files.exists(paths.scriptsDir())) {
@@ -58,14 +57,14 @@ public class OrchestrationWriter {
         EnvFileWriter envFileWriter = new EnvFileWriter(paths);
         List<String> browserTJobs = new ArrayList<>();
         for (TJob tJob : jobs) {
-            envFileWriter.write(JenkinsfileRenderer.environmentOf(tJob, config), tJob);
+            envFileWriter.write(EnvFileWriter.environmentOf(tJob, config), tJob);
             if (usesBrowser(tJob, browserResource)) {
-                browserTJobs.add(JenkinsfileRenderer.idOf(tJob));
+                browserTJobs.add(TJobNames.idOf(tJob));
             }
         }
         ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths, systemName);
         scriptGenerator.generateScriptsTJob(browserTJobs);
-        scriptGenerator.generateScriptsCOI(JenkinsfileRenderer.idOf(jobs.get(0)));
+        scriptGenerator.generateScriptsCOI(TJobNames.idOf(jobs.get(0)));
         if (config.profiling()) {
             new ExecutionPlanWriter(paths).write(plan.getSortedActivities());
         }
@@ -82,16 +81,4 @@ public class OrchestrationWriter {
         return false;
     }
 
-    /**
-     * Steps provided by the user in {@code .retorch/customscriptscode/custom-jenkins-post}, inserted verbatim in the
-     * {@code post { always { } }} block (e.g. to publish a coverage report); empty if the file does not exist.
-     */
-    private String readCustomJenkinsPostSteps() throws IOException {
-        Path path = paths.customFile(CustomHook.JENKINS_POST);
-        if (!Files.exists(path)) {
-            return "";
-        }
-        String content = EnvFileWriter.readUnixText(path);
-        return content.isEmpty() || content.endsWith("\n") ? content : content + "\n";
-    }
 }

@@ -4,14 +4,19 @@
  */
 package giis.retorch.orchestration.orchestrator;
 
+import giis.retorch.orchestration.classifier.ResourceSerializer;
 import giis.retorch.orchestration.config.CustomHook;
+import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
+import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -29,13 +34,34 @@ public class EnvFileWriter {
     }
 
     /**
-     * @param environment placeholders and values of the TJob (see {@code JenkinsfileRenderer.environmentOf})
+     * Placeholders and values of the environment ({@code .env}) file of a TJob: its name, the tests base path, the
+     * docker image of every resource ({@code PLACEHOLDER;image}) and the application URL.
+     */
+    static Map<String, String> environmentOf(TJob tJob, RetorchConfig config) {
+        List<String> imageProblems = ResourceSerializer.dockerImageProblems(tJob.getListResourceClasses());
+        if (!imageProblems.isEmpty()) {
+            throw new IllegalStateException(imageProblems.get(0));
+        }
+        String id = TJobNames.idOf(tJob);
+        Map<String, String> environment = new HashMap<>();
+        environment.put("tjob_name", id);
+        environment.put("testsBasePath", config.testsBasePath());
+        for (Resource resource : tJob.getListResourceClasses()) {
+            String[] placeHolderWithImage = resource.getDockerImage().split(";");
+            environment.put(placeHolderWithImage[0], placeHolderWithImage[1]);
+        }
+        environment.put("app-url", config.appUrl(id));
+        return environment;
+    }
+
+    /**
+     * @param environment placeholders and values of the TJob (see {@link #environmentOf})
      * @param tJob        TJob that owns the file
      */
     public void write(Map<String, String> environment, TJob tJob) throws IOException {
         Path envFolder = paths.envFilesDir();
         Files.createDirectories(envFolder);
-        String id = JenkinsfileRenderer.idOf(tJob);
+        String id = TJobNames.idOf(tJob);
         StringBuilder contentEnvFile = new StringBuilder();
         contentEnvFile.append("# Environment file for the TJob: ").append(id);
         contentEnvFile.append("\n# like ports, docker images or the tjobname itself.\n");
@@ -45,10 +71,7 @@ public class EnvFileWriter {
                     .append(entry.getValue())
                     .append("\n");
         }
-        Path customEnv = paths.customFile(CustomHook.ENV);
-        if (Files.exists(customEnv)) {
-            contentEnvFile.append(readUnixText(customEnv));
-        }
+        contentEnvFile.append(new CustomHooks(paths).read(CustomHook.ENV));
         Path envFilePath = envFolder.resolve(id + ".env");
         Files.write(envFilePath, contentEnvFile.toString().getBytes(StandardCharsets.UTF_8));
     }
@@ -59,9 +82,4 @@ public class EnvFileWriter {
                   .toUpperCase(Locale.ROOT);
     }
 
-    /** Content of a text file with {@code \n} line endings. */
-    static String readUnixText(Path file) throws IOException {
-        return new String(Files.readAllBytes(file), StandardCharsets.UTF_8)
-                .replace("\r\n", "\n").replace("\r", "\n");
-    }
 }

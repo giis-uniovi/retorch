@@ -356,7 +356,7 @@ This compiles the test sources into `target/` and copies all test-scoped depende
 #### Step 2 — Run the standalone JAR
 
 ```bash
-java -jar retorch-orchestration-<version>-standalone.jar <rootPackageNameTests> <systemName> <jenkinsFilePath> [--profiling|--no-profiling]
+java -jar retorch-orchestration-<version>-standalone.jar <rootPackageNameTests> <systemName> <jenkinsFilePath> [--profiling|--no-profiling] [--lenient] [--help]
 ```
 
 The JAR is available in [Maven Central](https://central.sonatype.com/artifact/io.github.giis-uniovi/retorch-orchestration)
@@ -369,6 +369,8 @@ with the `standalone` classifier. The arguments are:
 - `jenkinsFilePath`: directory path where the `Jenkinsfile` will be written (e.g. `./` for the project root).
 - `--profiling` / `--no-profiling` (optional): add or not the measurement of the resources and the usage profile to the
   pipeline, overriding the `profiling` property of `retorchCI.properties`.
+- `--lenient` (optional): log invalid tests, resources and TJobs and leave them out instead of failing.
+- `--help` (optional): print the usage.
 
 For example, for the [FullTeaching test suite](https://github.com/giis-uniovi/retorch-st-fullteaching):
 

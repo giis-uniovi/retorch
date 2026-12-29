@@ -6,35 +6,8 @@ const CostAnalysis = (function () {
   const IDLE_PHASE = 'oversubscription';
   const CHEAPEST_COUNT = 5;
   /* ---- costs ---- */
-  /* Sum of the cost of the items that satisfy pred (all of them without pred). */
-  function sum(items, pred) {
-    return items.reduce(function (s, i) { return !pred || pred(i) ? s + i.cost : s; }, 0);
-  }
-
-  /* Cost of the part of the VM that no TJob used. */
-  function idle(a) { return sum(a.items, function (i) { return i.phase === IDLE_PHASE; }); }
-
-  function sorted(alts, by, getIdle) {
-    const over = getIdle || idle;
-    const order = {
-      cost: function (a, b) { return a.total - b.total; },
-      provider: function (a, b) { return a.provider.localeCompare(b.provider) || a.total - b.total; },
-      over: function (a, b) { return over(b) - over(a); }
-    };
-    return alts.slice().sort(order[by] || order.cost);
-  }
-
   function cheapest(alts, n) {
     return alts.slice().sort(function (a, b) { return a.total - b.total; }).slice(0, n === undefined ? CHEAPEST_COUNT : n);
-  }
-
-  /* Rows of the alternatives chart: {label, provider, kind, used, over} in USD or in % of the cheapest shown (opts: {showOver, metric: 'usd'|'pct'}). */
-  function chartRows(alts, labelOf, opts, getIdle) {
-    const over = getIdle || idle;
-    const shown = function (a) { return opts.showOver ? a.total : a.total - over(a); };
-    const base = Math.min.apply(null, alts.map(shown).concat([Infinity]));
-    const scale = function (v) { return opts.metric === 'pct' && base > 0 ? 100 * v / base : v; };
-    return alts.map(function (a) { return {label: labelOf(a), provider: a.provider, kind: a.kind, used: scale(a.total - over(a)), over: opts.showOver ? scale(over(a)) : 0}; });
   }
 
   function create(meta) {
@@ -104,11 +77,26 @@ const CostAnalysis = (function () {
       return {keys: keys, values: values};
     }
 
-    return {
-      costBy: costBy, matrix: matrix, costTable: costTable, tjobCost: tjobCost, idle: idleCost,
-      sorted: function (alts, by) { return sorted(alts, by, idleCost); },
-      chartRows: function (alts, label, opts) { return chartRows(alts, label, opts, idleCost); }
-    };
+    function sorted(alts, by) {
+      const order = {
+        cost: function (a, b) { return a.total - b.total; },
+        provider: function (a, b) { return a.provider.localeCompare(b.provider) || a.total - b.total; },
+        over: function (a, b) { return idleCost(b) - idleCost(a); }
+      };
+      return alts.slice().sort(order[by] || order.cost);
+    }
+
+    /* Rows of the alternatives chart: {label, provider, kind, used, over} in USD or in % of the cheapest shown (opts: {showOver, metric: 'usd'|'pct'}). */
+    function chartRows(alts, labelOf, opts) {
+      const shown = function (a) { return opts.showOver ? a.total : a.total - idleCost(a); };
+      const base = Math.min.apply(null, alts.map(shown).concat([Infinity]));
+      const scale = function (v) { return opts.metric === 'pct' && base > 0 ? 100 * v / base : v; };
+      return alts.map(function (a) {
+        return {label: labelOf(a), provider: a.provider, kind: a.kind, used: scale(a.total - idleCost(a)), over: opts.showOver ? scale(idleCost(a)) : 0};
+      });
+    }
+
+    return {costBy: costBy, matrix: matrix, costTable: costTable, tjobCost: tjobCost, idle: idleCost, sorted: sorted, chartRows: chartRows};
   }
-  return {create: create, sum: sum, idle: idle, sorted: sorted, cheapest: cheapest, chartRows: chartRows, IDLE_PHASE: IDLE_PHASE, CHEAPEST_COUNT: CHEAPEST_COUNT};
+  return {create: create, cheapest: cheapest, IDLE_PHASE: IDLE_PHASE};
 })();

@@ -68,6 +68,9 @@ public class ExecutionPlanTests {
         assertEquals(1, plan.browserTjobs("browser").size());
         assertTrue(plan.browserTjobs("browser").contains("b"));
         assertTrue(plan.browserTjobs("SELENIUM").contains("c"));
+        assertEquals("the pattern is a regular expression", plan.browserTjobs("browser|selenium"),
+                new java.util.HashSet<>(java.util.Arrays.asList("b", "c")));
+        org.junit.Assert.assertThrows(giis.retorch.profiling.shared.ProfilingException.class, () -> plan.browserTjobs("("));
         assertTrue(ExecutionPlan.none().browserTjobs("browser").isEmpty());
     }
 

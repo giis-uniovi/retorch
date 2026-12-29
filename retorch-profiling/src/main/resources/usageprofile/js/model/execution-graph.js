@@ -46,5 +46,5 @@ const ExecutionGraph = (function () {
     return parts.length ? parts.reduce(function (s, v) { return s + v; }, 0) : null;
   }
 
-  return {byStageThenStart: byStageThenStart, measured: measured, ganttLayout: ganttLayout, duration: duration, isNum: isNum};
+  return {measured: measured, ganttLayout: ganttLayout, duration: duration};
 })();

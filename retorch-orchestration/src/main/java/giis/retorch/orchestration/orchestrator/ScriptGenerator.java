@@ -13,9 +13,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * The {@code ScriptGenerator}  provides the methods that generate the different scripts for set-up, execute and
@@ -25,9 +25,6 @@ public class ScriptGenerator {
 
     private static final String DIRECTORY_TEMPLATES = "generictemplates/";
 
-    /** Folder (under {@code .retorch/scripts}) a script is written to. */
-    private enum Location { SCRIPTS, TJOB_LIFECYCLES, COI_LIFECYCLES }
-
     /** Which of the two generation steps writes a script. */
     private enum Phase { TJOB, COI }
 
@@ -36,30 +33,32 @@ public class ScriptGenerator {
      * only generated when profiling is enabled.
      */
     private enum Template {
-        TJOB_SETUP("basetjob-setup.sh", Location.TJOB_LIFECYCLES, "tjob-setup.sh", Phase.TJOB, false),
-        TJOB_TEST_EXECUTION("basetjob-testexecution.sh", Location.TJOB_LIFECYCLES, "tjob-testexecution.sh", Phase.TJOB, false),
-        TJOB_TEARDOWN("basetjob-teardown.sh", Location.TJOB_LIFECYCLES, "tjob-teardown.sh", Phase.TJOB, false),
-        WAIT_FOR_SUT("base-waitforSUT.sh", Location.SCRIPTS, "waitforSUT.sh", Phase.TJOB, false),
-        WRITE_TIME("base-writetime.sh", Location.SCRIPTS, "writetime.sh", Phase.TJOB, false),
-        RESOURCE_MONITOR("base-resourcemonitor.sh", Location.SCRIPTS, "resourcemonitor.sh", Phase.TJOB, true),
-        USAGE_FILE("base-usagefile.sh", Location.SCRIPTS, "usagefile.sh", Phase.TJOB, true),
-        USAGE_PROFILE("base-generateusageprofile.sh", Location.SCRIPTS, "generateusageprofile.sh", Phase.TJOB, true),
-        COLLECT_DEBUG("base-collectdebug.sh", Location.SCRIPTS, "collectdebug.sh", Phase.TJOB, false),
-        STORE_CONTAINER_LOGS("base-storeContainerLogs.sh", Location.SCRIPTS, "storeContainerLogs.sh", Phase.TJOB, false),
-        PRINT_LOG("base-printLog.sh", Location.SCRIPTS, "printLog.sh", Phase.TJOB, false),
-        COI_SETUP("basecoi-setup.sh", Location.COI_LIFECYCLES, "coi-setup.sh", Phase.COI, false),
-        COI_TEARDOWN("basecoi-teardown.sh", Location.COI_LIFECYCLES, "coi-teardown.sh", Phase.COI, false),
-        SAVE_TJOB_LIFECYCLE_DATA("base-savetjoblifecycledata.sh", Location.SCRIPTS, "savetjoblifecycledata.sh", Phase.COI, false);
+        TJOB_SETUP("basetjob-setup.sh", RetorchPaths::tjobScriptsDir, "tjob-setup.sh", Phase.TJOB, false),
+        TJOB_TEST_EXECUTION("basetjob-testexecution.sh", RetorchPaths::tjobScriptsDir, "tjob-testexecution.sh", Phase.TJOB, false),
+        TJOB_TEARDOWN("basetjob-teardown.sh", RetorchPaths::tjobScriptsDir, "tjob-teardown.sh", Phase.TJOB, false),
+        WAIT_FOR_SUT("base-waitforSUT.sh", RetorchPaths::scriptsDir, "waitforSUT.sh", Phase.TJOB, false),
+        WRITE_TIME("base-writetime.sh", RetorchPaths::scriptsDir, "writetime.sh", Phase.TJOB, false),
+        RESOURCE_MONITOR("base-resourcemonitor.sh", RetorchPaths::scriptsDir, "resourcemonitor.sh", Phase.TJOB, true),
+        USAGE_FILE("base-usagefile.sh", RetorchPaths::scriptsDir, "usagefile.sh", Phase.TJOB, true),
+        USAGE_PROFILE("base-generateusageprofile.sh", RetorchPaths::scriptsDir, "generateusageprofile.sh", Phase.TJOB, true),
+        COLLECT_DEBUG("base-collectdebug.sh", RetorchPaths::scriptsDir, "collectdebug.sh", Phase.TJOB, false),
+        STORE_CONTAINER_LOGS("base-storeContainerLogs.sh", RetorchPaths::scriptsDir, "storeContainerLogs.sh", Phase.TJOB, false),
+        PRINT_LOG("base-printLog.sh", RetorchPaths::scriptsDir, "printLog.sh", Phase.TJOB, false),
+        COI_SETUP("basecoi-setup.sh", RetorchPaths::coiScriptsDir, "coi-setup.sh", Phase.COI, false),
+        COI_TEARDOWN("basecoi-teardown.sh", RetorchPaths::coiScriptsDir, "coi-teardown.sh", Phase.COI, false),
+        SAVE_TJOB_LIFECYCLE_DATA("base-savetjoblifecycledata.sh", RetorchPaths::scriptsDir, "savetjoblifecycledata.sh", Phase.COI, false);
 
         private final String templateFile;
-        private final Location location;
+        /** Folder (under {@code .retorch/scripts}) the script is written to. */
+        private final Function<RetorchPaths, Path> folder;
         private final String outputFile;
         private final Phase phase;
         private final boolean profilingOnly;
 
-        Template(String templateFile, Location location, String outputFile, Phase phase, boolean profilingOnly) {
+        Template(String templateFile, Function<RetorchPaths, Path> folder, String outputFile, Phase phase,
+                 boolean profilingOnly) {
             this.templateFile = DIRECTORY_TEMPLATES + templateFile;
-            this.location = location;
+            this.folder = folder;
             this.outputFile = outputFile;
             this.phase = phase;
             this.profilingOnly = profilingOnly;
@@ -71,10 +70,6 @@ public class ScriptGenerator {
     private final RetorchPaths paths;
     private final ScriptTemplateParameters parameters;
 
-    public ScriptGenerator(RetorchConfig config, RetorchPaths paths) {
-        this(config, paths, null);
-    }
-
     /**
      * @param systemName system name given to the orchestrator: the name of the SUT in the usage file name when the
      *                   Jenkins variable GIT_URL is empty (see {@code usagefile.sh})
@@ -83,14 +78,6 @@ public class ScriptGenerator {
         this.config = config;
         this.paths = paths;
         this.parameters = new ScriptTemplateParameters(config, paths, systemName);
-    }
-
-    /**
-     * This method generates all the set-up, execution and disposing scripts required to execute the {@code ExecutionPlan}
-     * in the continuous integration system.
-     */
-    public void generateScriptsTJob() throws IOException {
-        generateScriptsTJob(Collections.emptyList());
     }
 
     /**
@@ -115,23 +102,13 @@ public class ScriptGenerator {
     private void generate(Phase phase, Map<String, String> mapValues) throws IOException {
         for (Template template : Template.values()) {
             if (template.phase == phase && (!template.profilingOnly || config.profiling())) {
-                replacePlaceholderTemplate(mapValues, template.templateFile, outputOf(template));
+                replacePlaceholderTemplate(mapValues, template.templateFile,
+                        template.folder.apply(paths).resolve(template.outputFile));
             }
         }
     }
 
-    private Path outputOf(Template template) {
-        switch (template.location) {
-            case TJOB_LIFECYCLES:
-                return paths.tjobScriptsDir().resolve(template.outputFile);
-            case COI_LIFECYCLES:
-                return paths.coiScriptsDir().resolve(template.outputFile);
-            default:
-                return paths.scriptsDir().resolve(template.outputFile);
-        }
-    }
-
-    public static void checkFolderExists(Path directoryPath) throws IOException {
+    private static void checkFolderExists(Path directoryPath) throws IOException {
         if (!Files.exists(directoryPath)) {
             Files.createDirectories(directoryPath);
             log.debug("Directory created successfully.");
@@ -150,7 +127,7 @@ public class ScriptGenerator {
      */
     public void replacePlaceholderTemplate(Map<String, String> values, String inputTemplate, Path outputFile)
             throws IOException {
-        String text = TemplateEngine.render(TemplateEngine.load(inputTemplate, false), values);
+        String text = TemplateEngine.render(TemplateEngine.load(inputTemplate), values);
         Files.write(outputFile, (text + '\n').getBytes(StandardCharsets.UTF_8));
         log.debug("File {} created from {}", outputFile, inputTemplate);
     }

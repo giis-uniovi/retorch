@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration;
 
 import giis.retorch.orchestration.classifier.EmptyInputException;
@@ -47,7 +51,7 @@ public class JenkinsOrchestratorTests {
         Map<Integer, LinkedList<Activity>> activities = plan.getSortedActivities();
 
         giis.retorch.orchestration.orchestrator.ExecutionPlanWriter.PlanFile planFile =
-                new giis.retorch.orchestration.orchestrator.ExecutionPlanWriter().toPlanFile(activities);
+                new giis.retorch.orchestration.orchestrator.ExecutionPlanWriter(new RetorchPaths()).toPlanFile(activities);
 
         java.util.Map<String, Integer> stageById = new java.util.HashMap<>();
         for (giis.retorch.orchestration.orchestrator.ExecutionPlanWriter.Node node : planFile.tjobs) {
@@ -237,4 +241,4 @@ public class JenkinsOrchestratorTests {
         plan = ExecutionPlan.fromActivities("defaultName", listSimpleActivities);
     }
 
-}
+}

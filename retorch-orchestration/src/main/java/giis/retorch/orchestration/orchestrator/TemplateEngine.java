@@ -4,11 +4,12 @@
  */
 package giis.retorch.orchestration.orchestrator;
 
+import org.apache.commons.io.IOUtils;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.Scanner;
 
 /**
  * The placeholder engine shared by the scripts and the Jenkinsfile. A template is text with {@code ${KEY}} tokens that
@@ -27,30 +28,31 @@ final class TemplateEngine {
     private TemplateEngine() {
     }
 
-    /**
-     * Reads a classpath resource as UTF-8 with {@code \n} line endings and without the last line break.
-     *
-     * @param stripHeader remove the leading {@code //} comment lines (the copyright notice of the Jenkinsfile
-     *                    templates, which must not reach the generated pipeline)
-     */
-    static String load(String resourceName, boolean stripHeader) {
+    /** Reads a classpath resource as UTF-8 with {@code \n} line endings and without the last line break. */
+    static String load(String resourceName) {
         try (InputStream in = TemplateEngine.class.getClassLoader().getResourceAsStream(resourceName)) {
             if (in == null) {
                 throw new IllegalStateException("Template resource not found on classpath: " + resourceName);
             }
-            Scanner scanner = new Scanner(in, StandardCharsets.UTF_8.name()).useDelimiter("\\A");
-            String text = scanner.hasNext() ? scanner.next() : "";
-            text = text.replace("\r\n", "\n").replace("\r", "\n");
-            if (stripHeader) {
-                while (text.startsWith("//")) {
-                    int end = text.indexOf('\n');
-                    text = end < 0 ? "" : text.substring(end + 1);
-                }
-            }
+            String text = unixLineEndings(IOUtils.toString(in, StandardCharsets.UTF_8));
             return text.endsWith("\n") ? text.substring(0, text.length() - 1) : text;
         } catch (IOException e) {
             throw new IllegalStateException("Template resource cannot be read: " + resourceName, e);
         }
+    }
+
+    static String unixLineEndings(String text) {
+        return text.replace("\r\n", "\n").replace("\r", "\n");
+    }
+
+    /** Removes the leading {@code //} comment lines (the copyright notice of the Jenkinsfile templates). */
+    static String withoutHeader(String text) {
+        String result = text;
+        while (result.startsWith("//")) {
+            int end = result.indexOf('\n');
+            result = end < 0 ? "" : result.substring(end + 1);
+        }
+        return result;
     }
 
     /**
@@ -85,21 +87,39 @@ final class TemplateEngine {
         }
         String indentation = line.substring(0, indentLength);
         String value = values.get(trimmed);
-        if (value != null && !indentation.isEmpty() && !value.isEmpty() && value.indexOf('\n') >= 0) {
+        if (value != null && !indentation.isEmpty() && value.indexOf('\n') >= 0) {
             return indentLines(value, indentation);
         }
-        StringBuilder sb = new StringBuilder(line);
-        for (Map.Entry<String, String> entry : values.entrySet()) {
-            String key = entry.getKey();
-            int start;
-            while ((start = sb.indexOf(key)) != -1) {
-                sb.replace(start, start + key.length(), entry.getValue());
-            }
-        }
-        if (sb.toString().trim().isEmpty() && isOptionalToken(trimmed)) {
+        String rendered = replaceTokens(line, values);
+        if (rendered.trim().isEmpty() && isOptionalToken(trimmed)) {
             return null; // a disabled optional block leaves no trace in the output
         }
-        return sb.toString();
+        return rendered;
+    }
+
+    /** One left to right pass: the inserted values are never scanned again. */
+    private static String replaceTokens(String line, Map<String, String> values) {
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        while (i < line.length()) {
+            String key = line.startsWith("${", i) ? keyAt(line, i, values) : null;
+            if (key == null) {
+                out.append(line.charAt(i++));
+            } else {
+                out.append(values.get(key));
+                i += key.length();
+            }
+        }
+        return out.toString();
+    }
+
+    private static String keyAt(String line, int start, Map<String, String> values) {
+        for (String key : values.keySet()) {
+            if (line.startsWith(key, start)) {
+                return key;
+            }
+        }
+        return null;
     }
 
     private static boolean isOptionalToken(String trimmedLine) {

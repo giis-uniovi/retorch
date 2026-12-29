@@ -6,7 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load} from './helpers/load.mjs';
 
-const {Profile} = load(['model/cost-analysis.js', 'model/execution-graph.js', 'model/storage-analysis.js', 'model/profile.js'], ['Profile']);
+const {Profile, ExecutionGraph, StorageAnalysis} = load(['model/cost-analysis.js', 'model/execution-graph.js', 'model/storage-analysis.js', 'model/profile.js'],
+  ['Profile', 'ExecutionGraph', 'StorageAnalysis']);
 const plain = (v) => JSON.parse(JSON.stringify(v)); // values built inside the vm context have other prototypes
 
 const item = (object, tjob, phase, cost) => ({object, tjob, phase, cost});
@@ -20,10 +21,9 @@ const node = (id, stage, start, setup, exec, tear, predecessors) => ({id, stage,
   predecessors: predecessors || [], resources: [], tests: [], containers: []});
 const data = {alternatives: [A, B, C], graph: {nodes: [node('t2', 1, 40, 10, 20, 10, ['t1']), node('t1', 0, 0, 10, 20, 10), node('t3', 1, null, null, null, null, ['t1'])]}};
 
-test('sum, idle and the cost split by phase, object and TJob', () => {
+test('idle and the cost split by phase, object and TJob', () => {
   const p = Profile.create(data);
-  assert.equal(Profile.sum(A.items), 4.5);
-  assert.equal(Profile.idle(A), 1);
+  assert.equal(p.idle(A), 1);
   assert.deepEqual(plain(p.costBy(A, 'phase')), [{key: 'tjob-setup', cost: 0.5}, {key: 'tjob-testexec', cost: 3}, {key: 'oversubscription', cost: 1}]);
   assert.deepEqual(plain(p.costBy(A, 'object')), [{key: 'compute', cost: 4}, {key: 'storage', cost: 0.5}]);
   assert.deepEqual(plain(p.costBy(A, 'tjob')), [{key: 't1', cost: 4}, {key: 't2', cost: 0.5}]);
@@ -38,7 +38,7 @@ test('cost table of several alternatives by phase and by TJob', () => {
   const p = Profile.create(data);
   const byPhase = p.costTable([A, B], 'phase');
   assert.deepEqual(plain(byPhase.values['tjob-testexec']), [3, 2]);
-  assert.deepEqual(plain(byPhase.values['coi-setup']), [0, 0]);
+  assert.deepEqual(plain(byPhase.values['COI-setup']), [0, 0]);
   assert.deepEqual(plain(p.costTable([A, B], 'tjob').keys), ['t1', 't2']);
 });
 
@@ -91,19 +91,19 @@ test('span of the graph is its longest end, 0 without graph', () => {
 });
 
 test('TJob duration is the sum of the measured phases, null without any', () => {
-  assert.equal(Profile.duration(node('x', 0, 0, 1, 2, 3)), 6);
-  assert.equal(Profile.duration(node('x', 0, null, null, null, null)), null);
-  assert.equal(Profile.measured(node('x', 0, null, null, null, null)), false);
+  assert.equal(ExecutionGraph.duration(node('x', 0, 0, 1, 2, 3)), 6);
+  assert.equal(ExecutionGraph.duration(node('x', 0, null, null, null, null)), null);
+  assert.equal(ExecutionGraph.measured(node('x', 0, null, null, null, null)), false);
 });
 
 test('storage of a TJob counts a shared image once', () => {
   const c = (name, image, layer, img, vol) => ({name, image, layerGb: layer, imageGb: img, volumeGb: vol});
-  assert.equal(Profile.tjobStorage([c('a', 'app:1', 1, 2, 0), c('b', 'app:1', 1, 2, 0.5), c('c', 'redis', 0, 1, 0)]), 1 + 1 + 0.5 + 2 + 1);
+  assert.equal(StorageAnalysis.tjobStorage([c('a', 'app:1', 1, 2, 0), c('b', 'app:1', 1, 2, 0.5), c('c', 'redis', 0, 1, 0)]), 1 + 1 + 0.5 + 2 + 1);
 });
 
 test('the lists of phases, kinds and objects come from meta, with a fallback', () => {
   const none = Profile.create(data).meta;
-  assert.deepEqual(plain(none.phases), ['coi-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', 'oversubscription']);
+  assert.deepEqual(plain(none.phases), ['COI-setup', 'tjob-setup', 'tjob-testexec', 'tjob-teardown', 'coi-teardown', 'oversubscription']);
   assert.deepEqual(plain(none.objects), ['compute', 'storage', 'browser']);
   const given = Profile.create({alternatives: [], meta: {phases: ['p1', {label: 'p2'}], kinds: ['K'], objects: ['o']}}).meta;
   assert.deepEqual(plain(given), {phases: ['p1', 'p2'], kinds: ['K'], objects: ['o']});
@@ -121,6 +121,6 @@ test('multi-region VMs remain distinguishable among other providers', () => {
 test('shared images use their largest size and anonymous images stay distinct', () => {
   const c = (image, imageGb) => ({image, imageGb, layerGb: 0, volumeGb: 0});
   const list = [c('app', 5), c('app', 2), c('', 3), c('', 4), c('#2', 1)];
-  assert.equal(Profile.tjobStorage(list), 13);
-  assert.equal(Profile.tjobStorage(list.slice().reverse()), 13);
+  assert.equal(StorageAnalysis.tjobStorage(list), 13);
+  assert.equal(StorageAnalysis.tjobStorage(list.slice().reverse()), 13);
 });

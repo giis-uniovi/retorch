@@ -107,25 +107,21 @@ public class RetorchConfig {
                 problems.add("The required property '" + name + "' is missing");
             }
         }
-        for (String name : new String[] {"sut-wait-interval", "sut-wait-limit"}) {
-            try {
-                positiveInt(name, 1);
-            } catch (IllegalStateException e) {
-                problems.add(e.getMessage());
-            }
-        }
-        try {
-            priceProviders();
-        } catch (IllegalStateException e) {
-            problems.add(e.getMessage());
-        }
-        try {
-            browserContainerImages();
-        } catch (IllegalStateException e) {
-            problems.add(e.getMessage());
-        }
+        collect(this::sutWaitInterval, problems);
+        collect(this::sutWaitLimit, problems);
+        collect(this::priceProviders, problems);
+        collect(this::browserContainerImages, problems);
+        collect(this::browserResourcePattern, problems);
         if (!problems.isEmpty()) {
             throw new InvalidConfigurationException("Invalid configuration file " + source, problems);
+        }
+    }
+
+    private static void collect(Runnable check, List<String> problems) {
+        try {
+            check.run();
+        } catch (IllegalStateException e) {
+            problems.add(e.getMessage());
         }
     }
 

@@ -60,7 +60,7 @@ const ChartEngine = (function () {
       if (instances[id]) { instances[id].resize(); }
     }
 
-    return {get: get, mk: mk, resize: resize, resizeAll: resizeAll, dispose: dispose, setHeight: setHeight, describe: describe};
+    return {get: get, mk: mk, resizeAll: resizeAll, dispose: dispose, setHeight: setHeight, describe: describe};
   }
   return {create: create};
 })();

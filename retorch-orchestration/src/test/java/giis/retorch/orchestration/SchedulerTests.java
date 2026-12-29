@@ -10,6 +10,9 @@ import giis.retorch.orchestration.model.SystemUnderTest;
 import giis.retorch.orchestration.model.TestCase;
 import giis.retorch.orchestration.exception.SchedulingException;
 import giis.retorch.orchestration.model.TGroup;
+import giis.retorch.orchestration.model.TJob;
+import giis.retorch.orchestration.model.Resource;
+import giis.retorch.orchestration.scheduler.ScheduleStruct;
 import giis.retorch.orchestration.scheduler.NoTGroupsInTheSchedulerException;
 import giis.retorch.orchestration.scheduler.NotValidSystemException;
 import giis.retorch.orchestration.scheduler.RetorchAggregator;
@@ -27,6 +30,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -197,5 +201,17 @@ public class SchedulerTests {
         scheduler = new RetorchScheduler(initialTGroups);
         List<String> listMessages = log.messages(Level.ERROR);
         Assert.assertEquals("There are repeated resources in one of the providedTGroups", listMessages.get(0));
+    }
+
+    @Test
+    public void testScheduleStructConsumesOneInstancePerResource() {
+        Resource a = new Resource("a");
+        Resource b = new Resource("b");
+        ScheduleStruct moment = new ScheduleStruct(new LinkedList<>(Arrays.asList(a, a, b)));
+        assertTrue(moment.addTJob(new TJob("one", 0, Collections.singletonList(a))));
+        assertEquals(Arrays.asList(a, b), moment.getResourcesAvailable());
+        assertTrue(moment.addTJob(new TJob("two", 0, Arrays.asList(a, b))));
+        assertTrue(moment.getResourcesAvailable().isEmpty());
+        assertFalse(moment.addTJob(new TJob("three", 0, Collections.singletonList(a))));
     }
 }

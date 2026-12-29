@@ -10,10 +10,10 @@ import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
-import giis.retorch.orchestration.model.TestCase;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -30,10 +30,6 @@ import java.util.TreeMap;
 public class ExecutionPlanWriter {
 
     private final RetorchPaths paths;
-
-    public ExecutionPlanWriter() {
-        this(new RetorchPaths());
-    }
 
     public ExecutionPlanWriter(RetorchPaths paths) {
         this.paths = paths;
@@ -83,24 +79,18 @@ public class ExecutionPlanWriter {
         for (Resource resource : tjob.getListResourceClasses()) {
             resources.add(resource.getResourceID());
         }
-        List<String> tests = new ArrayList<>();
-        for (TestCase test : tjob.getListTestCases()) {
-            tests.add(test.getTestClass().getSimpleName() + "#" + test.getName());
-        }
         // the scheduler can list the same predecessor more than once: the graph needs each dependency once
         Set<String> predecessors = new LinkedHashSet<>();
         for (Activity predecessor : activity.getListPredecessors()) {
-            predecessors.add(JenkinsfileRenderer.idOf(predecessor.getTJob()));
+            predecessors.add(TJobNames.idOf(predecessor.getTJob()));
         }
-        return new Node(JenkinsfileRenderer.idOf(tjob), stage, resources, tests, new ArrayList<>(predecessors));
+        return new Node(TJobNames.idOf(tjob), stage, resources, TJobNames.testsOf(tjob), new ArrayList<>(predecessors));
     }
 
     /** Writes {@code .retorch/executionplan.json} (creating {@code .retorch} if needed). */
     public void write(Map<Integer, LinkedList<Activity>> activitiesByStage) throws IOException {
+        Files.createDirectories(paths.retorchDir());
         File file = paths.executionPlanFile().toFile();
-        if (file.getParentFile() != null) {
-            file.getParentFile().mkdirs();
-        }
         new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT).writeValue(file, toPlanFile(activitiesByStage));
     }
 }

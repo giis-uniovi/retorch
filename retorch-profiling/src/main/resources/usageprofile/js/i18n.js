@@ -7,7 +7,6 @@
    key falls back to English, and then to the key itself. */
 const I18n = (function () {
   const LANGS = ['es', 'en', 'fr', 'de'];
-  const NATIVE = {es: 'Español', en: 'English', fr: 'Français', de: 'Deutsch'};
   const STORE_KEY = 'retorch.lang';
 
   let TEXT = {}; // {lang: {key: text}}, read from the page (see load)
@@ -39,17 +38,11 @@ const I18n = (function () {
     return text;
   }
 
-  /* Updates every element declared with data-i18n / data-i18n-title and the document language and title. */
+  /* Updates every element declared with data-i18n / -label / -tip and the document language and title. */
   function apply() {
     document.documentElement.lang = current;
     document.title = t('app.title');
     document.querySelectorAll('[data-i18n]').forEach(function (e) { e.textContent = t(e.getAttribute('data-i18n')); });
-    document.querySelectorAll('[data-i18n-title]').forEach(function (e) {
-      const text = t(e.getAttribute('data-i18n-title'));
-      e.setAttribute('title', text);
-      e.setAttribute('aria-label', text);
-    });
-    document.querySelectorAll('[data-i18n-alt]').forEach(function (e) { e.setAttribute('aria-label', t(e.getAttribute('data-i18n-alt'))); });
     document.querySelectorAll('[data-i18n-label]').forEach(function (e) { e.setAttribute('aria-label', t(e.getAttribute('data-i18n-label'))); });
     document.querySelectorAll('[data-i18n-tip]').forEach(function (e) { e.setAttribute('title', t(e.getAttribute('data-i18n-tip'))); });
   }
@@ -64,5 +57,5 @@ const I18n = (function () {
     set(stored() || detect(), false);
   }
 
-  return {LANGS: LANGS, NATIVE: NATIVE, t: t, lang: function () { return current; }, set: set, init: init, apply: apply, detect: detect, load: load};
+  return {LANGS: LANGS, t: t, lang: function () { return current; }, set: set, init: init, apply: apply, detect: detect, load: load};
 })();

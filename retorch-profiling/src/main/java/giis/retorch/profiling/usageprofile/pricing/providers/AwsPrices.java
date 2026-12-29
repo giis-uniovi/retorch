@@ -84,11 +84,6 @@ public final class AwsPrices extends AbstractPriceProvider {
         }
     }
 
-    void parseEc2(Map<JsonNode, Double> offer, String region, PriceCatalog.Builder out) {
-        parseEc2(offer, Collections.<JsonNode, List<ReservationOptionDTO>>emptyMap(), region, out);
-    }
-
-    /** Adds the cheapest offer of each instance type and the EBS gp3 rate; an instance without a numeric vCPU or memory is skipped. */
     void parseEc2(Map<JsonNode, Double> offer, Map<JsonNode, List<ReservationOptionDTO>> reserved, String region,
                   PriceCatalog.Builder out) {
         Map<String, PriceCatalog.VmOffer> cheapest = new LinkedHashMap<>();

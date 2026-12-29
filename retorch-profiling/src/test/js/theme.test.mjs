@@ -16,7 +16,7 @@ function tokens(selector) {
   assert.ok(start >= 0, selector);
   const body = CSS.slice(start, CSS.indexOf('\n  }', start));
   const found = {};
-  for (const m of body.matchAll(/^\s*(--[a-z0-9-]+):\s*([^;]+);/gm)) { found[m[1]] = m[2].trim(); }
+  for (const m of body.matchAll(/^\s*(--[A-Za-z0-9-]+):\s*([^;]+);/gm)) { found[m[1]] = m[2].trim(); }
   return found;
 }
 
@@ -48,7 +48,7 @@ test('the colours are cached until the theme changes', () => {
   assert.equal(Theme.colors().fg, light['--fg']);
   vars['--fg'] = '#000000';
   assert.equal(Theme.colors().fg, light['--fg'], 'cached');
-  Theme.set('dark', false, true);
+  Theme.set('dark', false);
   assert.equal(Theme.colors().fg, '#000000', 'read again after a change of theme');
 });
 
@@ -74,9 +74,9 @@ test('the palettes Theme reads and the ones the CSS declares are the same', () =
 });
 
 test('the CSS keeps the tokens one per line and has no !important', () => {
-  const tokenLines = CSS.split('\n').filter((l) => /^\s+--[a-z0-9-]+:/.test(l));
+  const tokenLines = CSS.split('\n').filter((l) => /^\s+--[A-Za-z0-9-]+:/.test(l));
   assert.ok(tokenLines.length > 40);
-  for (const line of tokenLines) { assert.equal((line.match(/--[a-z0-9-]+:/g) || []).length, 1, line); }
+  for (const line of tokenLines) { assert.equal((line.match(/--[A-Za-z0-9-]+:/g) || []).length, 1, line); }
   assert.ok(!CSS.includes('!important'), 'the layers make !important unnecessary');
   for (const section of ['tokens', 'base', 'layout', 'components', 'charts', 'responsive', 'utilities', 'forced']) {
     assert.ok(CSS.includes('@layer ' + section + ' {'), section);

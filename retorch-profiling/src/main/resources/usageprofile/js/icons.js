@@ -57,28 +57,23 @@ const Icons = (function () {
     return svg.replace(/fill="(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})"/g, function (all, hex) { return isDarkInk(hex) ? 'fill="' + fg + '"' : all; });
   }
 
-  function themed(group, name) { return themedSvg(sources()[group][name]); }
-
-  /* Data URI of the icon for the theme in effect (cached until the theme or its foreground colour changes), or '' without icon. */
-  function uriOf(group, name) {
-    if (!hasIn(group, name)) { return ''; }
+  /* Data URI of the svg for the theme in effect, cached by id until the theme or its foreground colour changes. */
+  function cachedUri(id, svg) {
     const key = Theme.effective() + Theme.colors().fg;
     if (cache.key !== key) { cache = {key: key, uris: {}}; }
-    const id = group + '/' + name;
-    if (!cache.uris[id]) { cache.uris[id] = 'data:image/svg+xml,' + encodeURIComponent(themed(group, name)); }
+    if (!cache.uris[id]) { cache.uris[id] = 'data:image/svg+xml,' + encodeURIComponent(themedSvg(svg)); }
     return cache.uris[id];
+  }
+
+  /* Data URI of the icon, or '' without icon. */
+  function uriOf(group, name) {
+    return hasIn(group, name) ? cachedUri(group + '/' + name, sources()[group][name]) : '';
   }
 
   /* The logo of the application under test: present only when the page embeds it. */
   function hasApp() { return sources().app !== ''; }
 
-  function appUri() {
-    if (!hasApp()) { return ''; }
-    const key = Theme.effective() + Theme.colors().fg;
-    if (cache.key !== key) { cache = {key: key, uris: {}}; }
-    if (!cache.uris.app) { cache.uris.app = 'data:image/svg+xml,' + encodeURIComponent(themedSvg(sources().app)); }
-    return cache.uris.app;
-  }
+  function appUri() { return hasApp() ? cachedUri('app', sources().app) : ''; }
 
   /* The logo as a trusted <img> (class app-logo) or nothing. It is informative, not decorative: alt says which application it is. */
   function appImg(alt) {
@@ -125,5 +120,5 @@ const Icons = (function () {
     return {rich: styles, formatter: formatter};
   }
 
-  return {has: has, hasKind: hasKind, hasApp: hasApp, appUri: appUri, appImg: appImg, uri: uri, kindUri: kindUri, img: img, kindImg: kindImg, both: both, rich: rich, isDarkInk: isDarkInk, SIZE: SIZE};
+  return {has: has, hasKind: hasKind, hasApp: hasApp, appUri: appUri, appImg: appImg, uri: uri, kindUri: kindUri, img: img, kindImg: kindImg, both: both, rich: rich};
 })();

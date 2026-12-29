@@ -18,6 +18,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,7 +82,7 @@ public class PricingTests {
         Map<JsonNode, Double> offer = AwsOfferReader.readOffer(
                 new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)), p -> p.path("attributes").path("operatingSystem").asText("Linux").equals("Linux"));
         PriceCatalog.Builder builder = PriceCatalog.builder();
-        new AwsPrices(NO_HTTP).parseEc2(offer, "eu-west-1", builder);
+        new AwsPrices(NO_HTTP).parseEc2(offer, Collections.emptyMap(), "eu-west-1", builder);
         PriceCatalog out = builder.build();
         assertEquals(1, out.vms.size());
         assertEquals(0.096, out.vms.get(0).hourly, 1e-9);

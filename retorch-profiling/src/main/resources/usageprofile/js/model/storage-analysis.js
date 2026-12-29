@@ -19,5 +19,5 @@ const StorageAnalysis = (function () {
   function containerTotals(list) {
     return {peakCpu: total(list, 'peakCpu'), peakMemGb: total(list, 'peakMemGb'), storageGb: tjobStorage(list)};
   }
-  return {total: total, tjobStorage: tjobStorage, containerTotals: containerTotals};
+  return {tjobStorage: tjobStorage, containerTotals: containerTotals};
 })();

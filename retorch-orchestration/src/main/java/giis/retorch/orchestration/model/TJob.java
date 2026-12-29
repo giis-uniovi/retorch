@@ -153,31 +153,4 @@ public class TJob {
         this.listTestCases.remove(tc);
         this.updateIntraTestCaseSchedule();
     }
-    /**
-     * Support method, search between the elasticities of the Resources and returns the minimal value
-     */
-    public int getMinimalElasticity() {
-        int minimalElasticity = DEFAULT_MAX_CONCURRENCY;
-        for (Resource res : this.getListResourceClasses()) {
-            int currentElasticity = res.getElasticityModel().getElasticity();
-            if (currentElasticity < minimalElasticity) minimalElasticity = currentElasticity;
-        }
-
-        return minimalElasticity;
-    }
-
-    /**
-     * Gets the minimal concurrency of the given TJob
-     */
-    public int getMinimalConcurrency() {
-        int minimalConcurrency = DEFAULT_MAX_CONCURRENCY;
-        for (TestCase tc : this.getListTestCases()) {
-            for (AccessMode acc : tc.getAccessMode()) {
-                int concurrency = acc.getConcurrency();
-                if (concurrency < minimalConcurrency) minimalConcurrency = concurrency;
-            }
-        }
-
-        return minimalConcurrency;
-    }
 }
