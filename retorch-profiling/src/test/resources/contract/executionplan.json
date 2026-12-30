@@ -1,5 +1,5 @@
 {"tjobs":[
-  {"id":"tjoba","stage":0,"resources":["executor"],"tests":["LoginTest#loginOk","LoginTest#loginKo"],"predecessors":[]},
-  {"id":"tjobb","stage":1,"resources":["executor","browser"],"tests":["CartTest#addItem"],"predecessors":["tjoba"]},
-  {"id":"tjobgate","stage":1,"resources":[],"tests":[],"predecessors":["tjoba"]}
+  {"id":"tjoba","stage":0,"resources":["executor"],"tests":["ExecutionPlanTests#loginOk","ExecutionPlanTests#loginKo"],"predecessors":[]},
+  {"id":"tjobb","stage":1,"resources":["executor","browser"],"tests":["ExecutionPlanTests#addItem"],"predecessors":["tjoba"]},
+  {"id":"gatewayactivity","stage":1,"resources":[],"tests":[],"predecessors":["tjoba"]}
 ]}

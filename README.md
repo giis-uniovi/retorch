@@ -382,6 +382,27 @@ java -jar retorch-orchestration-<version>-standalone.jar \
   ./
 ```
 
+### Migrating Java callers
+
+When upgrading from the API at `2fe81ae`, recompile Java clients and check these changes.
+
+- Import `EmptyInputException`, `NoTGroupsInTheSchedulerException` and `NotValidSystemException`
+  from `giis.retorch.orchestration.exception`.
+- Use `RetorchClassifier.getSystemFromClass` or `getSystemFromPackage` for classification.
+  Supply resources through the system JSON file or the classifier's resource map constructor.
+  The former reflection helpers and resource serialization methods have been removed.
+- Use `RetorchAggregator.generateTGroups()` and `RetorchScheduler.generateActivities()`.
+  The old scheduling types `Scheduling`, `ScheduleStruct` and `ResourceInstance` are no longer public entry points.
+- Call `ExecutionPlan.fromActivities(activities)` and keep the system name separately.
+  Use `OrchestrationWriter(paths).generate(plan, config, systemName)` for the pipeline and its supporting files.
+  The old `IRetorchOrchestrator` interface and separate script generation methods have been removed.
+  Direct users of `ExecutionPlanWriter` must supply `RetorchPaths` to its constructor.
+- Merge price catalogs through `PriceCatalog.builder().merge(first).merge(second).build()`.
+  Use `JsonUtil.mapper()` for JSON strings and `JsonUtil.writePretty` for files.
+- The browser resource pattern is a case-insensitive Java regular expression searched within resource IDs.
+  Escape literal metacharacters or use `Pattern.quote` in Java. The CLI property is
+  `usageprofile-browser-resources` and the pipeline setting is `browser-resource-pattern`.
+
 ### RETORCH Orchestration generator outputs
 
 The generator provides four different outputs: the pipelining code, the necessary scripts to set up, tear down and

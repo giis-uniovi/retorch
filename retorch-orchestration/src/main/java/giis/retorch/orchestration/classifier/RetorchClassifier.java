@@ -10,7 +10,6 @@ import java.lang.reflect.Method;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -62,11 +61,7 @@ public class RetorchClassifier {
 			IOException, ClassNotFoundException, URISyntaxException {
 		ClassificationValidator validator = new ClassificationValidator(log);
 		Map<String, Resource> resources = getValidatedResources(systemName, validator);
-		Map<Class<?>, List<Method>> classes = new LinkedHashMap<>();
-		for (Class<?> testClass : discovery.findClasses(packageName)) {
-			classes.put(testClass, getClassMethods(testClass));
-		}
-		return buildSystem(systemName, classes, resources, validator);
+		return buildSystem(systemName, discovery.findClasses(packageName), resources, validator, false);
 	}
 
 	/** Classifies the annotated methods declared in a single class. */
@@ -74,22 +69,26 @@ public class RetorchClassifier {
 			IOException {
 		ClassificationValidator validator = new ClassificationValidator(log);
 		Map<String, Resource> resources = getValidatedResources(systemName, validator);
-		List<Method> methods = getClassMethods(testCaseClass);
-		if (methods.isEmpty()) {
-			String message = "No annotated methods found in class " + testCaseClass.getName();
-			log.error(message);
-			throw new EmptyInputException(message);
-		}
-		return buildSystem(systemName, Collections.singletonMap(testCaseClass, methods), resources, validator);
+		return buildSystem(systemName, Collections.singletonList(testCaseClass), resources, validator, true);
 	}
 
-	private SystemUnderTest buildSystem(String systemName, Map<Class<?>, List<Method>> classes,
-			Map<String, Resource> resources, ClassificationValidator validator) throws InvalidSystemException {
+	private SystemUnderTest buildSystem(String systemName, List<Class<?>> classes,
+			Map<String, Resource> resources, ClassificationValidator validator, boolean requireMethods) throws InvalidSystemException {
 		SystemUnderTest system = new SystemUnderTest(systemName);
+		List<TestCase> tests = new ArrayList<>();
+		for (Class<?> testClass : classes) {
+			List<Method> methods = annotations.getClassMethods(testClass);
+			if (requireMethods && methods.isEmpty()) {
+				String message = "No annotated methods found in class " + testClass.getName();
+				log.error(message);
+				throw new EmptyInputException(message);
+			}
+			addTestCases(tests, testClass, methods, resources, validator);
+		}
 		if (!classes.isEmpty()) {
 			system.addListOfResources(new ArrayList<>(resources.values()));
 		}
-		classes.forEach((testClass, methods) -> addTestCases(system, testClass, methods, resources, validator));
+		system.addListTestCases(tests);
 		validator.throwIfInvalid(systemName, lenient);
 		return system;
 	}
@@ -100,20 +99,16 @@ public class RetorchClassifier {
 		return validator.validateResources(resources.values());
 	}
 
-	private void addTestCases(SystemUnderTest system, Class<?> testClass, List<Method> methods,
+	private void addTestCases(List<TestCase> tests, Class<?> testClass, List<Method> methods,
 			Map<String, Resource> resources, ClassificationValidator validator) {
 		for (Method method : methods) {
 			if (annotations.isAnnotated(method)) {
 				TestCase test = annotations.readTestCase(method, testClass, resources, validator);
 				if (validator.validateTestCase(test)) {
-					system.addTestCase(test);
+					tests.add(test);
 				}
 			}
 		}
 	}
 
-	/** Lists declared methods in signature order, excluding synthetic and instrumentation methods. */
-	private List<Method> getClassMethods(Class<?> testClass) {
-		return annotations.getClassMethods(testClass);
-	}
 }

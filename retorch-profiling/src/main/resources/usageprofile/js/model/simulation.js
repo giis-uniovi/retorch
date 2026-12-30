@@ -17,7 +17,7 @@ const Simulation = (() => {
 
   /* ---- formulas ---- */
   const storageRun = (alt) => alt.items.filter((i) => i.object === 'storage').reduce((s, i) => s + i.cost, 0);
-  const computeRun = (alt) => Math.max(0, alt.total - storageRun(alt));
+  const computeRun = (alt, storage = storageRun(alt)) => Math.max(0, alt.total - storage);
 
   /* The disk exists all month (730 h) in the always-on patterns: its hourly rate is the measured storage cost over T. */
   const storageMonthly = (storage, T) => T > 0 ? storage / T * SECONDS_HOUR * HOURS_MONTH : 0;
@@ -61,9 +61,8 @@ const Simulation = (() => {
 
   /* ---- projection of one alternative ---- */
   /* p: {runs, days, pattern, hours, disc, buy}; res: the reservation of this alternative for p.buy, or null. */
-  const project = (alt, T, p, res) => {
-    const storage = storageRun(alt);
-    const compute = computeRun(alt);
+  const project = (alt, T, p, res, storage = storageRun(alt)) => {
+    const compute = computeRun(alt, storage);
     const unit = perRunCost(compute, storage, p.disc);
     const row = {alt, perRunCost: unit, res, util: null, fits: true, missing: false, mode: 'perRun',
       monthly: perRunMonthly(compute, storage, p.runs, p.days, p.disc)};
@@ -83,19 +82,18 @@ const Simulation = (() => {
   };
 
   /* Projection of every alternative, cheapest per month first; best = the cheapest that fits (or the cheapest if none fits). */
-  const compute = (alternatives, T, p) => {
-    const rows = alternatives.map((a) => project(a, T, p, p.buy === 'od' ? null : findReservation(a, p.buy)));
+  const compute = (alternatives, T, p, storage = new Map()) => {
+    const rows = alternatives.map((a) => project(a, T, p, p.buy === 'od' ? null : findReservation(a, p.buy), storage.get(a)));
     rows.sort((a, b) => a.monthly - b.monthly);
     const fitting = rows.filter((r) => r.fits);
     return {rows, best: (fitting.length ? fitting : rows)[0] || null};
   };
 
   /* Always-on option (24x7) of a VM against the per-execution on-demand price. */
-  const breakEvenRow = (alt, T, p) => {
-    const storage = storageRun(alt);
+  const breakEvenRow = (alt, T, p, storage = storageRun(alt)) => {
     const res = p.buy === 'od' ? null : findReservation(alt, p.buy);
     const row = {alt, priced: p.buy === 'od' || !!res, max: maxRuns(T, DAY_HOURS),
-      perRun: perRunCost(computeRun(alt), storage, p.disc)};
+      perRun: perRunCost(computeRun(alt, storage), storage, p.disc)};
     row.always = res ? reservedMonthly(res.effectiveHourly, storage, T)
       : onDemandMonthly(alt.hourlyPrice, p.disc, HOURS_MONTH, storage, T);
     row.runs = breakEven(row.always, p.days, row.perRun);
@@ -105,7 +103,8 @@ const Simulation = (() => {
   };
 
   /* Break-even rows of the VM alternatives, cheapest always-on first. */
-  const breakEvenRows = (alternatives, T, p) => alternatives.filter(isVm).map((a) => breakEvenRow(a, T, p)).sort((a, b) => a.always - b.always);
+  const breakEvenRows = (alternatives, T, p, storage = new Map()) => alternatives.filter(isVm)
+    .map((a) => breakEvenRow(a, T, p, storage.get(a))).sort((a, b) => a.always - b.always);
 
   /* ---- chart: monthly cost against runs per day ---- */
   /* Last runs-per-day value of the x axis. */
@@ -118,8 +117,7 @@ const Simulation = (() => {
 
   /* Lines of one projected alternative: [{kind: 'perRun'|'od'|'res', data: [[runs, usd]]}] (the od line also has `hours` in the
      'hours' pattern, so the view can name it). Always-on lines stop where the VM is full. */
-  const curves = (row, p, xs, T) => {
-    const storage = storageRun(row.alt);
+  const curves = (row, p, xs, T, storage = storageRun(row.alt)) => {
     const flat = (value, cap) => xs.filter((x) => x <= cap).map((x) => [x, value]);
     const lines = [{kind: 'perRun', data: xs.map((x) => [x, x * p.days * row.perRunCost])}];
     if (!isVm(row.alt)) { return lines; }

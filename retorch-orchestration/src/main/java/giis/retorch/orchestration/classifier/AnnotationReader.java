@@ -50,27 +50,16 @@ final class AnnotationReader {
 	}
 
 	List<AccessMode> readAccessModes(Method method, Map<String, Resource> resources, ClassificationValidator validator) {
-		List<giis.retorch.annotations.AccessMode> annotations = new ArrayList<>();
-		giis.retorch.annotations.AccessMode single = method.getAnnotation(giis.retorch.annotations.AccessMode.class);
-		if (single != null) {
-			annotations.add(single);
-		}
-		AccessModes repeated = method.getAnnotation(AccessModes.class);
-		if (repeated != null) {
-			annotations.addAll(Arrays.asList(repeated.value()));
-		}
+		giis.retorch.annotations.AccessMode[] annotations =
+				method.getAnnotationsByType(giis.retorch.annotations.AccessMode.class);
 
 		List<AccessMode> accessModes = new ArrayList<>();
 		for (giis.retorch.annotations.AccessMode annotation : annotations) {
 			if (validator.validateAccessMode(annotation, method.getName())) {
 				Optional<Resource> resource = validator.getRequiredResource(annotation.resID(), resources);
 				if (resource.isPresent()) {
-					AccessMode accessMode = new AccessMode();
-					accessMode.setConcurrency(annotation.concurrency());
-					accessMode.setResource(resource.get());
-					accessMode.setSharing(annotation.sharing());
-					accessMode.setType(new AccessModeTypes(annotation.accessMode()));
-					accessModes.add(accessMode);
+					accessModes.add(new AccessMode(new AccessModeTypes(annotation.accessMode()),
+							annotation.sharing(), annotation.concurrency(), resource.get()));
 				}
 			}
 		}

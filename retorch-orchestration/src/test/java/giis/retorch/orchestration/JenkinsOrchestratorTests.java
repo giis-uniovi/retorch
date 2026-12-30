@@ -11,10 +11,12 @@ import giis.retorch.orchestration.model.ExecutionPlan;
 import giis.retorch.orchestration.orchestrator.ExecutionPlanWriter;
 import giis.retorch.orchestration.orchestrator.OrchestrationWriter;
 import org.junit.Before;
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
 import org.junit.Test;
 
 import java.io.IOException;
-import java.nio.file.Paths;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -30,18 +32,20 @@ public class JenkinsOrchestratorTests {
 
     private static final String EXPECTED_OUTPUT_PATH = "src/test/resources/expected_out/";
 
-    private ExecutionPlan plan;
+    @Rule
+    public final TemporaryFolder tmp = new TemporaryFolder();
+    private Path workspace;
+    private final OrchestratorUtils utils = new OrchestratorUtils();
 
-    /** Renders the plan and writes the scripts and env files under the working directory. */
-    private String generate(ExecutionPlan planToGenerate) throws Exception {
-        RetorchPaths paths = new RetorchPaths();
-        return new OrchestrationWriter(paths).generate(planToGenerate, RetorchConfig.load(paths));
+    /** Renders the plan and writes the scripts and env files under the temporary workspace. */
+    private String generate(ExecutionPlan plan) throws Exception {
+        RetorchPaths paths = new RetorchPaths(workspace);
+        return new OrchestrationWriter(paths).generate(plan, RetorchConfig.load(paths));
     }
-    private OrchestratorUtils utils;
 
     @Before
-    public void setUp() {
-        utils = new OrchestratorUtils();
+    public void setUp() throws IOException {
+        workspace = WorkspaceSupport.withHooks(tmp);
     }
 
     @Test
@@ -49,14 +53,14 @@ public class JenkinsOrchestratorTests {
         List<Activity> listComplexActivities = utils.getListComplexActivities();
         Activity last = listComplexActivities.get(10);
         last.addPredecessor(last.getListPredecessors().get(0)); // the scheduler can repeat a predecessor
-        plan = ExecutionPlan.fromActivities(listComplexActivities);
+        ExecutionPlan plan = ExecutionPlan.fromActivities(listComplexActivities);
 
         utils.compareOutputToFile(EXPECTED_OUTPUT_PATH + "/outputTestUnitArchOrchValidComplexGraph", generate(plan));
-        utils.checkTJobEnvFiles("", 10);
+        utils.checkTJobEnvFiles("", 10, workspace);
         assertEquals(Arrays.asList("0 tjoba []", "1 tjobb [tjoba]", "1 tjobc [tjoba]", "1 tjobd [tjoba]",
                 "2 gatewayactivity [tjobb, tjobc, tjobd]", "3 tjobe [gatewayactivity]", "3 tjobf [gatewayactivity]",
                 "4 tjobg [tjobe, tjobf]", "5 tjobh [tjobg]", "6 tjobi [tjobh]", "6 tjobj [tjobh]"),
-                new ExecutionPlanWriter(new RetorchPaths()).toPlanFile(plan.getSortedActivities()).tjobs.stream()
+                new ExecutionPlanWriter(new RetorchPaths(workspace)).toPlanFile(plan.getSortedActivities()).tjobs.stream()
                         .map(node -> node.stage + " " + node.id + " " + node.predecessors).collect(Collectors.toList()));
     }
 
@@ -64,18 +68,17 @@ public class JenkinsOrchestratorTests {
     public void testUnitArchOrchValidSimpleGraph() throws Exception {
         String expectedOutputPath = EXPECTED_OUTPUT_PATH + "/outputTestUnitArchOrchValidSimpleGraph";
 
-        List<Activity> listSimpleActivities = utils.getListSimpleActivities();
-        plan = ExecutionPlan.fromActivities(listSimpleActivities);
-        String executionPipeline = generate(plan);
+        String executionPipeline = generate(ExecutionPlan.fromActivities(utils.getListSimpleActivities()));
 
         utils.compareOutputToFile(expectedOutputPath, executionPipeline);
         //Checking that the scripts were created correctly:
-        utils.checkTJobEnvFiles("", 5);
+        utils.checkTJobEnvFiles("", 5, workspace);
         checkScriptsGenerated();
     }
-    public void checkScriptsGenerated() throws IOException {
+
+    private void checkScriptsGenerated() throws IOException {
         String expOutputFolder = "src/test/resources/expected_out/scriptler/";
-        String actualOutputFolder = ".retorch/scripts/";
+        String actualOutputFolder = workspace.resolve(".retorch/scripts").toString() + "/";
         utils.compareFiles(expOutputFolder + "tjob-teardown.sh", actualOutputFolder + "tjoblifecycles/tjob-teardown.sh");
         utils.compareFiles(expOutputFolder + "tjob-setup.sh", actualOutputFolder + "tjoblifecycles/tjob-setup.sh");
         utils.compareFiles(expOutputFolder + "tjob-testexecution.sh", actualOutputFolder + "tjoblifecycles/tjob" +
@@ -93,14 +96,13 @@ public class JenkinsOrchestratorTests {
 
     @Test
     public void testUnitArchOrchProfilingOptionAddsMeasurementAndUsageProfile() throws Exception {
-        System.setProperty("retorch.profiling", "true");
+        String property = RetorchConfig.PROFILING_SYSTEM_PROPERTY;
+        String originalProfiling = System.setProperty(property, "true");
         try {
-            List<Activity> listSimpleActivities = utils.getListSimpleActivities();
-            plan = ExecutionPlan.fromActivities(listSimpleActivities);
-            String executionPipeline = generate(plan);
+            String executionPipeline = generate(ExecutionPlan.fromActivities(utils.getListSimpleActivities()));
 
             String expFolder = EXPECTED_OUTPUT_PATH + "/profiling/";
-            String actualFolder = ".retorch/scripts/";
+            String actualFolder = workspace.resolve(".retorch/scripts").toString() + "/";
             utils.compareOutputToFile(expFolder + "outputTestUnitArchOrchValidSimpleGraph", executionPipeline);
             utils.compareFiles(expFolder + "tjob-setup.sh", actualFolder + "tjoblifecycles/tjob-setup.sh");
             utils.compareFiles(expFolder + "tjob-teardown.sh", actualFolder + "tjoblifecycles/tjob-teardown.sh");
@@ -111,19 +113,23 @@ public class JenkinsOrchestratorTests {
             utils.compareFiles(expFolder + "generateusageprofile.sh", actualFolder + "generateusageprofile.sh");
             utils.compareFiles(expFolder + "usagefile.sh", actualFolder + "usagefile.sh");
             utils.compareFiles(expFolder + "collectdebug.sh", actualFolder + "collectdebug.sh");
-            utils.compareFiles(expFolder + "executionplan.json", ".retorch/executionplan.json");
+            utils.compareFiles(expFolder + "executionplan.json", workspace.resolve(".retorch/executionplan.json").toString());
         } finally {
-            System.clearProperty("retorch.profiling");
+            if (originalProfiling == null) {
+                System.clearProperty(property);
+            } else {
+                System.setProperty(property, originalProfiling);
+            }
         }
     }
 
     @Test
     public void testSystemNameIsASafeTokenInTheUsageFileHelper() throws Exception {
-        plan = ExecutionPlan.fromActivities(utils.getListSimpleActivities());
-        RetorchPaths paths = new RetorchPaths();
+        ExecutionPlan plan = ExecutionPlan.fromActivities(utils.getListSimpleActivities());
+        RetorchPaths paths = new RetorchPaths(workspace);
         RetorchConfig config = RetorchConfig.load(paths).withProfiling(true);
         new OrchestrationWriter(paths).generate(plan, config, "Pet Clinic'; rm -rf /; echo '");
-        String helper = GenericUtils.read(Paths.get(".retorch/scripts/usagefile.sh"));
+        String helper = GenericUtils.read(workspace.resolve(".retorch/scripts/usagefile.sh"));
         assertTrue(helper, helper.contains("SUT_NAME_DEFAULT='Pet_Clinic___rm_-rf____echo__'"));
     }
 }

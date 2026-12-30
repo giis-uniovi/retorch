@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -85,15 +86,26 @@ public class ScriptGenerator {
      *                      environment file
      */
     public void generateScripts(List<String> browserTJobs, String firstTJobName) throws IOException {
+        writePrepared(prepare(browserTJobs, firstTJobName));
+    }
+
+    Map<Path, String> prepare(List<String> browserTJobs, String firstTJobName) throws IOException {
         Map<String, String> values = parameters.values(browserTJobs, firstTJobName);
+        Map<Path, String> scripts = new LinkedHashMap<>();
         for (Template template : Template.values()) {
             if (!template.profilingOnly || config.profiling()) {
                 Path outputFile = template.folder.apply(paths).resolve(template.outputFile);
-                Files.createDirectories(outputFile.getParent());
-                String text = TemplateEngine.render(TemplateEngine.load(template.templateFile), values);
-                Files.write(outputFile, (text + '\n').getBytes(StandardCharsets.UTF_8));
-                log.debug("File {} created from {}", outputFile, template.templateFile);
+                scripts.put(outputFile, TemplateEngine.render(TemplateEngine.load(template.templateFile), values) + '\n');
             }
+        }
+        return scripts;
+    }
+
+    void writePrepared(Map<Path, String> scripts) throws IOException {
+        for (Map.Entry<Path, String> script : scripts.entrySet()) {
+            Files.createDirectories(script.getKey().getParent());
+            Files.write(script.getKey(), script.getValue().getBytes(StandardCharsets.UTF_8));
+            log.debug("File {} created", script.getKey());
         }
     }
 }

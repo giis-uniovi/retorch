@@ -11,13 +11,17 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
-import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -69,46 +73,51 @@ public class RetorchMainTests {
     public void testJenkinsfileIsWrittenInsideTheGivenDirectory() throws Exception {
         File out = tmp.newFolder("out");
         File jenkinsfile = new File(out, "Jenkinsfile");
-        ClassLoader original = Thread.currentThread().getContextClassLoader();
-        // as in the standalone jar: the tests are not in the classpath, they are found in target/test-classes
-        ClassLoader withoutTests = new ClassLoader(original) {
-            @Override
-            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-                if (name.startsWith(PACKAGE)) {
-                    throw new ClassNotFoundException(name);
-                }
-                return super.loadClass(name, resolve);
-            }
-
-            @Override
-            public URL getResource(String name) {
-                return name.startsWith(PACKAGE.replace('.', '/')) ? null : super.getResource(name);
-            }
-        };
-        Thread.currentThread().setContextClassLoader(withoutTests);
-        try {
-            assertEquals(RetorchMain.EXIT_OK, run(PACKAGE, "SyntheticIntegration", out.getPath(), "--no-profiling"));
-            assertSame("the class loader is restored", withoutTests, Thread.currentThread().getContextClassLoader());
-        } finally {
-            Thread.currentThread().setContextClassLoader(original);
-        }
+        Path workspace = WorkspaceSupport.withHooks(tmp);
+        runChild(workspace, RetorchMain.class, PACKAGE, "SyntheticIntegration", out.getPath(), "--no-profiling");
         IntegrationUtils.testStringAgainstPath(OrchestrationIntegrationTests.EXPECTED_OUTPUT_PATH + "outputTestIntegration",
                 GenericUtils.read(jenkinsfile.toPath()));
         assertTrue(jenkinsfile.delete());
 
         // with and without the trailing separator the file is out/Jenkinsfile (it used to be outJenkinsfile)
-        assertEquals(RetorchMain.EXIT_OK,
-                run("--lenient", PACKAGE, "SyntheticIntegration", out.getPath() + File.separator));
+        runChild(workspace, RetorchMain.class, "--lenient", PACKAGE, "SyntheticIntegration", out.getPath() + File.separator);
         assertTrue(jenkinsfile.exists());
         assertFalse(new File(out.getParentFile(), "outJenkinsfile").exists());
 
-        // a folder that does not exist is replaced by the working directory
-        File inWorkingDirectory = new File("Jenkinsfile");
-        try {
-            assertEquals(RetorchMain.EXIT_OK, run(PACKAGE, "SyntheticIntegration", new File(out, "missing").getPath()));
-            assertTrue(inWorkingDirectory.exists());
-        } finally {
-            Files.deleteIfExists(inWorkingDirectory.toPath());
-        }
+        // A child process gives the fallback its own working directory.
+        Path sentinel = workspace.getParent().resolve("Jenkinsfile");
+        Files.write(sentinel, "sentinel".getBytes(StandardCharsets.UTF_8));
+        runChild(workspace, RetorchMain.class, PACKAGE, "SyntheticIntegration", workspace.resolve("missing").toString());
+        assertTrue(Files.exists(workspace.resolve("Jenkinsfile")));
+        assertEquals("sentinel", GenericUtils.read(sentinel));
     }
+
+    @Test
+    public void testRepeatedRunsRestoreLoaderAndReleaseDependencyJar() throws Exception {
+        Path workspace = WorkspaceSupport.withHooks(tmp);
+        runChild(workspace, ClassloaderProbe.class, tmp.newFolder("probe output").getPath());
+    }
+
+    private void runChild(Path workspace, Class<?> entryPoint, String... args) throws Exception {
+        String[] entries = System.getProperty("java.class.path").split(Pattern.quote(File.pathSeparator));
+        for (int i = 0; i < entries.length; i++) {
+            entries[i] = new File(entries[i]).getAbsolutePath();
+        }
+        List<String> command = new ArrayList<>();
+        command.add(new File(System.getProperty("java.home"), "bin/java").getPath());
+        command.add("-cp");
+        command.add(String.join(File.pathSeparator, entries));
+        command.add(entryPoint.getName());
+        command.addAll(Arrays.asList(args));
+        Path logFile = workspace.resolve("child.log");
+        Process process = new ProcessBuilder(command).directory(workspace.toFile()).redirectErrorStream(true)
+                .redirectOutput(logFile.toFile()).start();
+        boolean finished = process.waitFor(60, TimeUnit.SECONDS);
+        if (!finished) {
+            process.destroyForcibly();
+        }
+        assertTrue("Child timed out; output: " + GenericUtils.read(logFile), finished);
+        assertEquals("Child output: " + GenericUtils.read(logFile), 0, process.exitValue());
+    }
+
 }

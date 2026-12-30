@@ -12,6 +12,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -23,7 +25,7 @@ final class BashSupport {
     }
 
     /** Git Bash when it is installed (on Windows the first bash of the PATH may be WSL, which has other paths), else bash. */
-    static String bash() {
+    private static String bash() {
         for (String candidate : new String[] {"C:/Program Files/Git/bin/bash.exe", "C:/Program Files/Git/usr/bin/bash.exe"}) {
             if (new File(candidate).isFile()) {
                 return candidate;
@@ -41,12 +43,21 @@ final class BashSupport {
         }
     }
 
+    /** Jenkins makes the generated scripts executable before calling them. */
+    static void makeExecutable(Path scripts) throws Exception {
+        try (Stream<Path> paths = Files.walk(scripts)) {
+            for (Path file : paths.filter(Files::isRegularFile).collect(Collectors.toList())) {
+                assertTrue(file.toString(), file.toFile().setExecutable(true) || file.toFile().canExecute());
+            }
+        }
+    }
+
     /**
-     * Runs a script with bash in the workspace and fails with its output if it does not end with 0.
+     * Runs a script with bash and returns the combined output, failing if the script exits with an error.
      *
      * @param environment variables added to the current ones; a null value removes the variable
      */
-    static void run(Path workspace, Map<String, String> environment, String script, String... args) throws Exception {
+    static String run(Path workspace, Map<String, String> environment, String script, String... args) throws Exception {
         List<String> command = new ArrayList<>(Arrays.asList(bash(), script));
         command.addAll(Arrays.asList(args));
         ProcessBuilder pb = new ProcessBuilder(command).directory(workspace.toFile()).redirectErrorStream(true);
@@ -61,7 +72,9 @@ final class BashSupport {
         try {
             Process p = pb.redirectOutput(log.toFile()).start();
             assertTrue(p.waitFor(60, TimeUnit.SECONDS));
-            assertEquals(GenericUtils.read(log), 0, p.exitValue());
+            String output = GenericUtils.read(log);
+            assertEquals(output, 0, p.exitValue());
+            return output;
         } finally {
             Files.delete(log);
         }
@@ -75,7 +88,7 @@ final class BashSupport {
         }
         String drive = Character.toString(Character.toLowerCase(s.charAt(0)));
         for (String candidate : new String[] {"/" + drive + s.substring(2), "/mnt/" + drive + s.substring(2), s}) {
-            Process check = new ProcessBuilder(bash(), "-c", "test -d '" + candidate + "'").start();
+            Process check = new ProcessBuilder(bash(), "-c", "[[ -e $1 ]]", "bash", candidate).start();
             if (check.waitFor(30, TimeUnit.SECONDS) && check.exitValue() == 0) {
                 return candidate;
             }

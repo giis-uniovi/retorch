@@ -77,11 +77,11 @@ public class PriceCacheTests {
         assertThrows(IOException.class, () -> new PriceCache(inAFile).save(current));
     }
 
-    /** Without version (the first format), with another one and with a file that was not completely written. */
+    /** A null catalog, an absent or obsolete version and an incomplete download are cache misses. */
     @Test
     public void testInvalidCachesAreIgnored() throws IOException {
         File file = new File(tmp.getRoot(), "cache.json");
-        for (String json : new String[]{"{\"regionsKey\":\"k\",\"vms\":[]}", "{\"schemaVersion\":2,\"regionsKey\":\"k\",\"vms\":[]}",
+        for (String json : new String[]{"null", "{\"regionsKey\":\"k\",\"vms\":[]}", "{\"schemaVersion\":2,\"regionsKey\":\"k\",\"vms\":[]}",
             "{\"schemaVersion\":3,\"regionsKey\":\"k\",\"vms\":[{"}) {
             Files.write(file.toPath(), json.getBytes(StandardCharsets.UTF_8));
             assertNull(json, new PriceCache(file).load("k"));

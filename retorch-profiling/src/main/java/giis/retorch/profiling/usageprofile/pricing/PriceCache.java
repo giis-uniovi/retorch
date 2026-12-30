@@ -37,6 +37,9 @@ final class PriceCache {
             log.warn("The cached prices in {} cannot be read, ignoring the cache: {}", file, e.getMessage());
             return null;
         }
+        if (cached == null) {
+            return null;
+        }
         if (cached.schemaVersion != PriceCatalog.SCHEMA_VERSION) {
             log.info("The cached prices have an old format (version {}), ignoring the cache", cached.schemaVersion);
             return null;

@@ -34,6 +34,21 @@ import static giis.retorch.profiling.Base.*;
 public class CostCalculatorTests {
 
     @Test
+    public void testChargesKeepFirstOccurrenceOrderAndPublishedValues() {
+        CostAccumulator costs = new CostAccumulator();
+        costs.add(CostObject.COMPUTE, "a", Phase.TJOB_SETUP, 0.125);
+        costs.add(CostObject.STORAGE, "a", Phase.TJOB_SETUP, 2);
+        costs.add(CostObject.COMPUTE, "b", Phase.TJOB_SETUP, 3);
+        costs.add(CostObject.COMPUTE, "a", Phase.TJOB_TESTEXEC, 4);
+        List<CostItemDTO> first = costs.items();
+        costs.add(CostObject.COMPUTE, "a", Phase.TJOB_SETUP, 0.25);
+        costs.add(CostObject.STORAGE, "a", Phase.TJOB_SETUP, 0.5);
+        assertEquals(0.125, first.get(0).cost, 0);
+        assertEquals(Arrays.asList(0.375, 2.5, 3.0, 4.0),
+                costs.items().stream().map(item -> item.cost).collect(Collectors.toList()));
+    }
+
+    @Test
     public void testInjectedStrategiesReceiveImmutableSnapshots() throws IOException {
         List<IAlternativeCost> strategies = new ArrayList<>();
         List<List<AlternativeDTO>> snapshots = new ArrayList<>();

@@ -14,8 +14,10 @@ import org.apache.commons.io.FileUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -47,23 +49,31 @@ public class OrchestrationWriter {
         if (jobs.isEmpty()) {
             throw new IllegalArgumentException("The plan has no TJob with test cases");
         }
-        String pipeline = new JenkinsfileRenderer(new CustomHooks(paths).read(CustomHook.JENKINS_POST)).render(plan, config);
+        CustomHooks hooks = new CustomHooks(paths);
+        String pipeline = new JenkinsfileRenderer(hooks.read(CustomHook.JENKINS_POST)).render(plan, config);
         Pattern browserResource = config.browserResourcePattern();
 
-        if (Files.exists(paths.scriptsDir())) {
-            FileUtils.deleteDirectory(paths.scriptsDir().toFile());
-        }
-        Files.deleteIfExists(paths.executionPlanFile()); // never keep the plan of a previous generation
         EnvFileWriter envFileWriter = new EnvFileWriter(paths);
+        String customEnv = hooks.read(CustomHook.ENV);
+        List<String> environments = new ArrayList<>();
         List<String> browserTJobs = new ArrayList<>();
         for (TJob tJob : jobs) {
-            envFileWriter.write(tJob, config);
+            environments.add(envFileWriter.prepare(tJob, config, customEnv));
             if (usesBrowser(tJob, browserResource)) {
                 browserTJobs.add(TJobNames.idOf(tJob));
             }
         }
         ScriptGenerator scriptGenerator = new ScriptGenerator(config, paths, systemName);
-        scriptGenerator.generateScripts(browserTJobs, TJobNames.idOf(jobs.get(0)));
+        Map<Path, String> scripts = scriptGenerator.prepare(browserTJobs, TJobNames.idOf(jobs.get(0)));
+
+        if (Files.exists(paths.scriptsDir())) {
+            FileUtils.deleteDirectory(paths.scriptsDir().toFile());
+        }
+        Files.deleteIfExists(paths.executionPlanFile());
+        for (int i = 0; i < jobs.size(); i++) {
+            envFileWriter.writePrepared(jobs.get(i), environments.get(i));
+        }
+        scriptGenerator.writePrepared(scripts);
         if (config.profiling()) {
             new ExecutionPlanWriter(paths).write(plan.getSortedActivities());
         }

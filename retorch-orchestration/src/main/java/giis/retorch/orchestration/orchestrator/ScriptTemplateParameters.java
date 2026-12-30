@@ -59,7 +59,7 @@ final class ScriptTemplateParameters {
 		mapValues.put("${FIRST_TJOB_NAME}", firstTJobName);
 		mapValues.put("${CUSTOM_SETUP_COI_COMMANDS}", hooks.read(CustomHook.COI_SETUP));
 		mapValues.put("${CUSTOM_TEARDOWN_COI_COMMANDS}", hooks.read(CustomHook.COI_TEARDOWN));
-		mapValues.put("${PROFILING_EXPORT_COMMAND}", monitorCommand("export"));
+		mapValues.put("${PROFILING_EXPORT_COMMAND}", config.profiling() ? monitorCommand("export") + " || exit 2" : "");
 		mapValues.put("${PROFILING_START_BROWSERS_COMMAND}", monitorCommand("startbrowsers"));
 		mapValues.put("${PROFILING_STOP_BROWSERS_COMMAND}", monitorCommand("stopbrowsers"));
 		return mapValues;

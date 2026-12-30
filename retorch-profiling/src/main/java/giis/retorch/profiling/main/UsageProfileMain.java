@@ -28,8 +28,9 @@ import java.util.Properties;
  * {@code usageprofile-regions-oracle} / {@code usageprofile-regions-ibm} (comma separated), e.g.
  * {@code java -Dusageprofile-regions-ibm=us-south,eu-de -jar ...}; without them they are disabled.
  * The logo of the application under test is {@code .retorch/app-icon.svg} of the workspace; the system property
- * {@code usageprofile-app-icon=<path>} uses another SVG file instead, and {@code usageprofile-browser-resources} sets the text
- * that marks a browser resource. This is the only class that reads the system properties and the environment.
+ * {@code usageprofile-app-icon=<path>} uses another SVG file instead. {@code usageprofile-browser-resources} sets the
+ * case-insensitive regular expression matched anywhere in a browser resource id. This class reads the system properties
+ * and the environment.
  */
 public final class UsageProfileMain {
 

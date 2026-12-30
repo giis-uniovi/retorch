@@ -135,7 +135,10 @@ public class Base {
         String open = "<script type=\"application/json\" id=\"" + id + "\">";
         int start = html.indexOf(open);
         assertTrue("the page has the " + id + " block", start >= 0);
-        return html.substring(start + open.length(), html.indexOf("</script>", start + open.length()));
+        int content = start + open.length();
+        int end = html.indexOf("</script>", content);
+        assertTrue("the " + id + " block is closed", end >= content);
+        return html.substring(content, end);
     }
 
     /** {@code usage-containers.csv}: the 12-column file with {@code container} rows. */
@@ -189,11 +192,9 @@ public class Base {
         return new HashSet<>(Arrays.asList(values));
     }
 
-    /** The JSON embedded in a generated page (the first value after {@code {"plan":}). */
+    /** The report data, independent of the order of its fields or the contents of other script blocks. */
     public static JsonNode embeddedJson(String html) throws IOException {
-        int start = html.indexOf("{\"plan\":");
-        assertTrue(start >= 0);
-        return MAPPER.readTree(html.substring(start)); // reads the first value, ignores what follows
+        return MAPPER.readTree(scriptBlock(html, "data"));
     }
 
     public static String html(Path out) throws IOException {

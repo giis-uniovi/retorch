@@ -4,6 +4,8 @@
  */
 package giis.retorch.profiling.usageprofile.pricing.providers;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
 import giis.retorch.profiling.usageprofile.pricing.IHttpClient;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
@@ -141,6 +143,28 @@ public class CatalogBenchmarkTests extends Base {
     private static String awsOffer(List<String> products, List<String> prices, String reserved) {
         return "{\"products\":{" + String.join(",", products) + "},\"terms\":{\"OnDemand\":{" + String.join(",", prices)
                 + "},\"Reserved\":{" + reserved + "}}}";
+    }
+
+    @Test
+    public void testOfferAppliesTheSameFilterToBothPriceSections() throws IOException {
+        List<String> products = Arrays.asList(awsVm("A", "skip", "2", "8 GiB", -1),
+                awsVm("B", "keep", "2", "8 GiB", -1));
+        String term = awsTerm("R", "1yr", "standard", "No Upfront", "0.001", null);
+        String offer = awsOffer(products, Arrays.asList(awsPrice("A", "1"), awsPrice("B", "2")),
+                "\"A\":{" + term + "},\"B\":{" + term + "}");
+        Map<JsonNode, List<ReservationOptionDTO>> reserved = new LinkedHashMap<>();
+        Map<JsonNode, Double> prices = AwsOfferReader.readOffer(stream(offer),
+                product -> "keep".equals(AwsOfferReader.attr(product, "instanceType")), reserved);
+        assertEquals(1, prices.size());
+        assertEquals(prices.keySet(), reserved.keySet());
+        JsonNode product = prices.keySet().iterator().next();
+        assertEquals(2.0, prices.get(product), 0);
+        assertEquals(1, reserved.get(product).size());
+
+        reserved.clear();
+        String noTerms = "{\"products\":{" + String.join(",", products) + "}}";
+        assertEquals(0, AwsOfferReader.readOffer(stream(noTerms), item -> true, reserved).size());
+        assertEquals(0, reserved.size());
     }
 
     /** Every product that must be ignored is cheaper than the good one, or would be an extra entry of the catalog. */

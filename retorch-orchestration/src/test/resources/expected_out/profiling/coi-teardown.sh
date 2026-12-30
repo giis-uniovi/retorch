@@ -55,7 +55,6 @@ fi
 "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "End executing custom commands"
 # END Custom COI tear-down commands
 "$SCRIPTS_FOLDER/resourcemonitor.sh" stopbrowsers
-"$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Teardown process completed successfully."
 
 COITEARDOWNEND="$(date +%s%3N)"
 OUTPUTDIRCOI="$WORKSPACE/retorchcostestimationdata/exec$BUILD_NUMBER/COI.data"
@@ -64,5 +63,13 @@ echo -n ";$COITEARDOWNSTART;$COITEARDOWNEND" >> "$OUTPUTDIRCOI"
 
 # Run saveTJobLifecycledata.sh script
 echo "Running saveTJobLifecycledata.sh script..."
-bash "$SCRIPTS_FOLDER/savetjoblifecycledata.sh"
-"$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Script completed successfully."
+if bash "$SCRIPTS_FOLDER/savetjoblifecycledata.sh"; then
+    "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Teardown process completed successfully."
+    "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Script completed successfully."
+else
+    status=$?
+    "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "COI-tear-down" "Lifecycle export failed."
+    # Profiling is optional; the report stage will report the failed conversion.
+    [ "$status" -eq 2 ] && exit 0
+    exit "$status"
+fi

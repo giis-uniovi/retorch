@@ -35,45 +35,39 @@ public class UsageProfileApi {
     /** System property with the path of an SVG logo of the application under test (read by {@link UsageProfileMain}). */
     public static final String APP_ICON_PROPERTY = "usageprofile-app-icon";
 
-    private final String planName;
-    private final String usageCsv;
-    private UsageProfileProcessor.IPriceLoader prices;
-    private String executionPlanJson;
-    private String browserResourcePattern = DEFAULT_BROWSER_RESOURCES;
-    private Path appIcon;
-    private Map<String, String> environment = Collections.emptyMap();
+    private final UsageProfileProcessor.Options options = new UsageProfileProcessor.Options();
 
     /**
      * @param planName name shown in the usage profile
      * @param usageCsv single usage file exported by the orchestration scripts ({@code resourcemonitor.sh export})
      */
     public UsageProfileApi(String planName, String usageCsv) {
-        this.planName = planName;
-        this.usageCsv = usageCsv;
+        this.options.planName = planName;
+        this.options.usageCsv = usageCsv;
     }
 
     /** Fetch the prices of these regions (with their cache). The last of the two {@code setPrices} wins. */
     public UsageProfileApi setPrices(PriceSource source) {
-        this.prices = source == null ? null : source::load;
+        this.options.prices = source == null ? null : source::load;
         return this;
     }
 
     /** Use these prices, e.g. loaded from a file or defined by the user. The last of the two {@code setPrices} wins. */
     public UsageProfileApi setPrices(PriceCatalog readyCatalog) {
-        this.prices = readyCatalog == null ? null : () -> readyCatalog;
+        this.options.prices = readyCatalog == null ? null : () -> readyCatalog;
         return this;
     }
 
     /** Path of {@code .retorch/executionplan.json}; optional: null, blank or a missing file means no execution graph. */
     public UsageProfileApi setExecutionPlan(String path) {
-        this.executionPlanJson = path;
+        this.options.executionPlanJson = path;
         return this;
     }
 
     /** Case-insensitive regular expression searched in the resource names: a TJob with a match uses a browser; blank means
      * {@value #DEFAULT_BROWSER_RESOURCES}. */
     public UsageProfileApi setBrowserResourcePattern(String pattern) {
-        this.browserResourcePattern = ProfilingUtil.isBlank(pattern) ? DEFAULT_BROWSER_RESOURCES : pattern.trim();
+        this.options.browserResourcePattern = ProfilingUtil.isBlank(pattern) ? DEFAULT_BROWSER_RESOURCES : pattern.trim();
         return this;
     }
 
@@ -82,7 +76,7 @@ public class UsageProfileApi {
      * environment". A missing or invalid file means no logo.
      */
     public UsageProfileApi setAppIcon(Path file) {
-        this.appIcon = file;
+        this.options.appIcon = file;
         return this;
     }
 
@@ -92,7 +86,7 @@ public class UsageProfileApi {
      * environment): the git metadata of the current directory is then used.
      */
     public UsageProfileApi setEnvironment(Map<String, String> env) {
-        this.environment = env == null ? Collections.<String, String>emptyMap() : env;
+        this.options.environment = env == null ? Collections.<String, String>emptyMap() : env;
         return this;
     }
 
@@ -103,13 +97,12 @@ public class UsageProfileApi {
      * @throws ProfilingException if there are no prices or a file cannot be read or written
      */
     public void generate(String outputHtml) {
-        if (prices == null) {
+        if (options.prices == null) {
             throw new ProfilingException("The usage profile needs prices: a PriceSource or a PriceCatalog");
         }
         Path out = Paths.get(outputHtml);
         try {
-            new UsageProfileProcessor(planName, usageCsv, prices, executionPlanJson, browserResourcePattern,
-                    appIcon, environment).generate(out);
+            new UsageProfileProcessor(options).generate(out);
         } catch (IOException e) {
             throw new ProfilingException("Cannot generate the usage profile " + out, e);
         }

@@ -16,6 +16,8 @@ import giis.retorch.orchestration.orchestrator.OrchestrationWriter;
 import giis.retorch.orchestration.scheduler.RetorchAggregator;
 import giis.retorch.orchestration.scheduler.RetorchScheduler;
 import org.junit.Before;
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
 import org.junit.Test;
 
 import java.io.IOException;
@@ -36,6 +38,8 @@ import static org.junit.Assert.assertTrue;
 public class OrchestrationIntegrationTests {
 
     protected static final String EXPECTED_OUTPUT_PATH = "src/test/resources/expected_out/";
+    @Rule
+    public final TemporaryFolder tmp = new TemporaryFolder();
     private RetorchClassifier classifier;
     private IntegrationUtils utils;
 
@@ -60,11 +64,11 @@ public class OrchestrationIntegrationTests {
         List<Activity> listExpectedActivities =
                 utils.getListExpectedActivities().stream().sorted(Comparator.comparing(Activity::toString)).collect(Collectors.toList());
         assertEquals(listExpectedActivities.toString(), listActivities.toString());
-        RetorchPaths paths = new RetorchPaths();
+        RetorchPaths paths = new RetorchPaths(WorkspaceSupport.withHooks(tmp));
         ExecutionPlan plan = ExecutionPlan.fromActivities(listActivities);
-        String executionPipeline = new OrchestrationWriter(paths).generate(plan, RetorchConfig.load(paths));
+        String executionPipeline = new OrchestrationWriter(paths).generate(plan, RetorchConfig.load(paths).withProfiling(false));
         testStringAgainstPath(EXPECTED_OUTPUT_PATH+"outputTestIntegration", executionPipeline);
-        utils.checkTJobEnvFiles("int-", 7);
+        utils.checkTJobEnvFiles("int-", 7, paths.root());
         checkNoStageUsesAResourceMoreTimesThanItsElasticity(plan);
     }
 

@@ -5,6 +5,7 @@
 package giis.retorch.orchestration;
 
 import giis.retorch.annotations.AccessMode;
+import giis.retorch.annotations.AccessModes;
 import giis.retorch.orchestration.classifier.RetorchClassifier;
 import giis.retorch.orchestration.exception.EmptyInputException;
 import giis.retorch.orchestration.exception.InvalidSystemException;
@@ -45,6 +46,34 @@ public class ClassifierTests {
         private String helper() {
             return "The classifier only inspects this method to verify that unannotated helpers are ignored.";
         }
+    }
+
+    private static class RepeatedModes {
+        @AccessModes({})
+        public String empty() {
+            return "explicit empty container";
+        }
+
+        @AccessMode(resID = "heavyInElasticResource", accessMode = "READWRITE", concurrency = 2, sharing = true)
+        @AccessMode(resID = "lightElasticResource", accessMode = "READONLY", concurrency = 1, sharing = false)
+        public String repeated() {
+            return "two modes";
+        }
+    }
+
+    @Test
+    public void testEmptyAndRepeatedAnnotations() throws Exception {
+        InvalidSystemException error = assertThrows(InvalidSystemException.class,
+                () -> classifier.getSystemFromClass(SYSTEM_NAME, RepeatedModes.class));
+        assertEquals(Collections.singletonList("The test method empty has no access mode"), error.getProblems());
+
+        SystemUnderTest system = classifier.lenient(true).getSystemFromClass(SYSTEM_NAME, RepeatedModes.class);
+        assertEquals(Collections.singletonList("repeated"), testNames(system));
+        assertEquals(Arrays.asList("heavyInElasticResource:READWRITE:2:true", "lightElasticResource:READONLY:1:false"),
+                system.getTestCases().get(0).getAccessMode().stream()
+                        .map(mode -> mode.getResource().getResourceID() + ":" + mode.getType().getAccessModeType()
+                                + ":" + mode.getConcurrency() + ":" + mode.getSharing())
+                        .collect(Collectors.toList()));
     }
 
     private static Resource resource(String id) {

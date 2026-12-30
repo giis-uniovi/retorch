@@ -14,9 +14,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** Reads the resources of a system from its {@code <system>SystemResources.json} file. */
 public class ResourceSerializer {
@@ -57,14 +59,30 @@ public class ResourceSerializer {
      */
     public static List<String> dockerImageProblems(Collection<Resource> resources) {
         List<String> problems = new LinkedList<>();
+        readImages(resources, problems::add);
+        return problems;
+    }
+
+    /** Returns the image for each environment placeholder, failing on the first invalid declaration. */
+    public static Map<String, String> dockerImages(Collection<Resource> resources) {
+        return readImages(resources, problem -> {
+            throw new IllegalStateException(problem);
+        });
+    }
+
+    private static Map<String, String> readImages(Collection<Resource> resources, Consumer<String> report) {
+        Map<String, String> images = new HashMap<>();
         for (Resource resource : resources) {
-            String[] parts = resource.getDockerImage() == null ? new String[0] : resource.getDockerImage().split(";", -1);
-            if (parts.length != 2 || parts[0].trim().isEmpty() || parts[1].trim().isEmpty()) {
-                problems.add(String.format("The dockerImage of resource %s must be 'PLACEHOLDER;image' but is '%s'",
-                        resource.getResourceID(), resource.getDockerImage()));
+            String image = resource.getDockerImage();
+            String[] parts = image == null ? new String[0] : image.split(";", -1);
+            if (parts.length == 2 && !parts[0].trim().isEmpty() && !parts[1].trim().isEmpty()) {
+                images.put(parts[0], parts[1]);
+            } else {
+                report.accept(String.format("The dockerImage of resource %s must be 'PLACEHOLDER;image' but is '%s'",
+                        resource.getResourceID(), image));
             }
         }
-        return problems;
+        return images;
     }
 
     /**

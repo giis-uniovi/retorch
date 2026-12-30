@@ -116,8 +116,9 @@ public class RetorchMain {
         }
 
         ClassLoader originalLoader = Thread.currentThread().getContextClassLoader();
+        URLClassLoader addedLoader = null;
         try {
-            extendClasspathFromCwd();
+            addedLoader = extendClasspathFromCwd();
             new OrchestrationGenerator().withProfiling(arguments.profiling).withLenient(arguments.lenient)
                     .generateJenkinsfile(arguments.rootPackageNameTests, arguments.systemName,
                             arguments.jenkinsFilePath);
@@ -131,6 +132,13 @@ public class RetorchMain {
             return EXIT_FAILURE;
         } finally {
             Thread.currentThread().setContextClassLoader(originalLoader);
+            if (addedLoader != null) {
+                try {
+                    addedLoader.close();
+                } catch (IOException e) {
+                    log.warn("Could not close the target classloader", e);
+                }
+            }
         }
     }
 
@@ -149,11 +157,14 @@ public class RetorchMain {
      * Adds the compiled classes of the current working directory ({@link TargetClasspath}) to the thread context
      * classloader so the user does not have to set {@code -cp}.
      */
-    private static void extendClasspathFromCwd() throws IOException {
+    private static URLClassLoader extendClasspathFromCwd() throws IOException {
         List<URL> urls = TargetClasspath.find(Paths.get("target").toAbsolutePath());
         if (!urls.isEmpty()) {
-            Thread.currentThread().setContextClassLoader(new URLClassLoader(
-                    urls.toArray(new URL[0]), Thread.currentThread().getContextClassLoader()));
+            URLClassLoader loader = new URLClassLoader(
+                    urls.toArray(new URL[0]), Thread.currentThread().getContextClassLoader());
+            Thread.currentThread().setContextClassLoader(loader);
+            return loader;
         }
+        return null;
     }
 }

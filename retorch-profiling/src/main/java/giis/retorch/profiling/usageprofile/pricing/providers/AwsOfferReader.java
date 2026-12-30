@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 /**
@@ -62,9 +63,19 @@ final class AwsOfferReader {
                 if ("products".equals(field)) {
                     readProducts(parser, filter, products);
                 } else if ("OnDemand".equals(field)) {
-                    readOnDemandPrices(parser, products, priced);
+                    readTerms(parser, products, (product, terms) -> {
+                        Double price = firstUsdPrice(terms);
+                        if (price != null) {
+                            priced.put(product, price);
+                        }
+                    });
                 } else if (reserved != null && "Reserved".equals(field)) {
-                    AwsReservations.read(parser, products, reserved);
+                    readTerms(parser, products, (product, terms) -> {
+                        List<ReservationOptionDTO> options = AwsReservations.options(terms);
+                        if (!options.isEmpty()) {
+                            reserved.put(product, options);
+                        }
+                    });
                 }
             }
         }
@@ -85,20 +96,18 @@ final class AwsOfferReader {
         }
     }
 
-    /** Positioned on the "OnDemand" field: reads the price of the kept products and skips the rest. */
-    private static void readOnDemandPrices(JsonParser parser, Map<String, JsonNode> products,
-                                           Map<JsonNode, Double> priced) throws IOException {
+    /** Reads accepted SKU terms and skips all other subtrees without loading them. */
+    private static void readTerms(JsonParser parser, Map<String, JsonNode> products,
+                                  BiConsumer<JsonNode, JsonNode> accept) throws IOException {
         parser.nextToken();
         while (parser.nextToken() == JsonToken.FIELD_NAME) {
             String sku = parser.currentName();
             parser.nextToken();
-            if (!products.containsKey(sku)) {
+            JsonNode product = products.get(sku);
+            if (product == null) {
                 parser.skipChildren();
-                continue;
-            }
-            Double price = firstUsdPrice(JsonUtil.mapper().readTree(parser));
-            if (price != null) {
-                priced.put(products.get(sku), price);
+            } else {
+                accept.accept(product, JsonUtil.mapper().readTree(parser));
             }
         }
     }

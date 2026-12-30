@@ -4,6 +4,8 @@
  */
 package giis.retorch.orchestration;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.exception.EmptyInputException;
 import giis.retorch.orchestration.exception.InvalidPlanException;
 import giis.retorch.orchestration.model.AccessMode;
@@ -14,7 +16,10 @@ import giis.retorch.orchestration.model.ExecutionPlan;
 import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
 import giis.retorch.orchestration.model.TestCase;
+import giis.retorch.orchestration.orchestrator.ExecutionPlanWriter;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,6 +35,28 @@ import static org.junit.Assert.assertThrows;
  * Validation, stages and numbering of the {@code ExecutionPlan}.
  */
 public class ExecutionPlanTests {
+
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
+
+    @Test
+    public void testGeneratedPlanMatchesTheProfilerContract() throws Exception {
+        Resource executor = new Resource("executor");
+        TJob login = new TJob("login", 0, Collections.singletonList(executor));
+        login.addTestCase(new TestCase("loginOk", getClass()));
+        login.addTestCase(new TestCase("loginKo", getClass()));
+        TJob cart = new TJob("cart", 0, Arrays.asList(executor, new Resource("browser")));
+        cart.addTestCase(new TestCase("addItem", getClass()));
+        Activity first = new Activity(login);
+        ExecutionPlan plan = ExecutionPlan.fromActivities(Arrays.asList(first, new Activity(cart, first),
+                new Activity(new TJob(), first)));
+        RetorchPaths paths = new RetorchPaths(tmp.getRoot().toPath());
+        new ExecutionPlanWriter(paths).write(plan.getSortedActivities());
+
+        ObjectMapper mapper = new ObjectMapper();
+        assertEquals(mapper.readTree(GenericUtils.CONTRACT.resolve("executionplan.json").toFile()),
+                mapper.readTree(paths.executionPlanFile().toFile()));
+    }
 
     private Activity activity(String testName) {
         Resource resource = new Resource("res");

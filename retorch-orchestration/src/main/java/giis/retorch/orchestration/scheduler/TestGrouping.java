@@ -12,7 +12,6 @@ import giis.retorch.orchestration.model.TestCase;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -55,31 +54,26 @@ final class TestGrouping {
 		return options;
 	}
 
-	static <T> List<List<T>> cartesianProduct(List<List<T>> lists) {
-		List<List<T>> result = new LinkedList<>();
-		if (lists.isEmpty()) {
-			result.add(new ArrayList<>());
-			return result;
-		}
-		List<List<T>> suffixes = cartesianProduct(lists.subList(1, lists.size()));
-		for (T first : lists.get(0)) {
-			for (List<T> suffix : suffixes) {
-				List<T> combination = new LinkedList<>();
-				combination.add(first);
-				combination.addAll(suffix);
-				result.add(combination);
-			}
-		}
-		return result;
+	static void addTest(TestCase testCase, Map<String, TGroup> groups, List<List<Resource>> options) {
+		boolean writes = testCase.getAccessMode().stream().map(AccessMode::getType).anyMatch(TestGrouping::isWrite);
+		visit(options, 0, new ArrayList<>(), resources -> {
+			String resourceIds = resources.stream().map(Resource::getResourceID).sorted().collect(Collectors.joining(" "));
+			String key = (writes ? "WRITE-" : "READ-") + resourceIds;
+			TGroup group = groups.computeIfAbsent(key, ignored -> createGroup(resources));
+			group.addTestCase(testCase);
+		});
 	}
 
-	static void addTest(TestCase testCase, Map<String, TGroup> groups, List<Resource> resources) {
-		boolean writes = testCase.getAccessMode().stream().map(AccessMode::getType)
-				.anyMatch(TestGrouping::isWrite);
-		String resourceIds = resources.stream().map(Resource::getResourceID).sorted().collect(Collectors.joining(" "));
-		String key = (writes ? "WRITE-" : "READ-") + resourceIds;
-		TGroup group = groups.computeIfAbsent(key, ignored -> createGroup(resources));
-		group.addTestCase(testCase);
+	private static <T> void visit(List<List<T>> options, int index, List<T> combination, Consumer<List<T>> visitor) {
+		if (index == options.size()) {
+			visitor.accept(combination);
+			return;
+		}
+		for (T option : options.get(index)) {
+			combination.add(option);
+			visit(options, index + 1, combination, visitor);
+			combination.remove(combination.size() - 1);
+		}
 	}
 
 	private static boolean isWrite(AccessModeTypes mode) {

@@ -17,6 +17,7 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 
+import static giis.retorch.profiling.Base.MAPPER;
 import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
 import static giis.retorch.profiling.Base.embeddedJson;
 import static giis.retorch.profiling.Base.html;
@@ -75,6 +76,20 @@ public class AppIconTests {
         for (Path missing : new Path[]{null, tmp.getRoot().toPath(), tmp.getRoot().toPath().resolve("missing.svg")}) {
             assertNull(AppIcon.read(missing));
         }
+    }
+
+    @Test
+    public void testTemplateMarkersInAnIconRemainLiteral() throws IOException {
+        String svg = "<svg><title>/*DATA*/ $1 \\ /*ICONS*/</title><script>x</script></svg>";
+        String plan = "/*APP*/ $1 \\ </script>";
+        Path page = tmp.getRoot().toPath().resolve("markers.html");
+        new UsageProfileApi(plan, TEST_PATH_INPUT + "usage.csv").setPrices(smallCatalog())
+                .setAppIcon(write("markers.svg", svg)).generate(page.toString());
+
+        String report = html(page);
+        assertEquals(svg, MAPPER.readTree(scriptBlock(report, "icons")).get("app").asText());
+        assertEquals(plan, embeddedJson(report).get("plan").asText());
+        assertTrue(MAPPER.readTree(scriptBlock(report, "i18n")).has("en"));
     }
 
     /** The logo of the workspace, or the given one instead of it; an invalid one leaves the page without logo. */

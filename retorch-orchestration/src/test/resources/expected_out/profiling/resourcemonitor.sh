@@ -176,18 +176,32 @@ case "$1" in
     fi
     ;;
   export)
-    out=$("$SCRIPTS_FOLDER/usagefile.sh")
+    out=$("$SCRIPTS_FOLDER/usagefile.sh") || exit 1
     lifecycle="$WORKSPACE/artifacts/lifecycletimingsexec${BRANCH_NAME///}-${BUILD_NUMBER}.csv"
-    mkdir -p "$WORKSPACE/artifacts"
-    echo "$HEADER" >"$out"
-    if [ -f "$lifecycle" ]; then
-      phases "$lifecycle" >>"$out"
-      [ -f "$BROWSERS_FILE" ] && assign_browsers "$lifecycle" "$BROWSERS_FILE" >>"$out"
-      rm -f "$lifecycle"
+    mkdir -p "$WORKSPACE/artifacts" || exit 1
+    tmp="${out}.tmp"
+    rm -f "$out" "$tmp" || exit 1
+    if ! (
+      echo "$HEADER" || exit 1
+      if [ -f "$lifecycle" ]; then
+        phases "$lifecycle" || exit 1
+        if [ -f "$BROWSERS_FILE" ]; then
+          assign_browsers "$lifecycle" "$BROWSERS_FILE" || exit 1
+        fi
+      fi
+      for f in "$DATA_DIR"/resources-*.csv; do
+        if [ -e "$f" ] && [ "$f" != "$BROWSERS_FILE" ]; then
+          cat "$f" || exit 1
+        fi
+      done
+    ) >"$tmp"; then
+      rm -f "$tmp"
+      exit 1
     fi
-    for f in "$DATA_DIR"/resources-*.csv; do
-      [ -e "$f" ] && [ "$f" != "$BROWSERS_FILE" ] && cat "$f" >>"$out"
-    done
+    mv "$tmp" "$out" || exit 1
+    if [ -f "$lifecycle" ]; then
+      rm -f "$lifecycle" || exit 1
+    fi
     ;;
   *)
     "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "resourcemonitor" "Usage: $0 start|stop <TJobName> | startbrowsers | stopbrowsers | export"

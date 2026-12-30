@@ -93,12 +93,13 @@ const ViewModels = (() => {
 
     const sim = () => {
       const params = state().sim;
-      const model = simulation.compute(data.alternatives, data.durationSec, params);
+      const storage = new Map(data.alternatives.map((alt) => [alt, simulation.calc.storageRun(alt)]));
+      const model = simulation.compute(data.alternatives, data.durationSec, params, storage);
       const maxRuns = simulation.calc.maxRuns(data.durationSec, simulation.DAY_HOURS);
       const xs = simulation.range(simulation.runAxis(params, maxRuns));
-      const series = model.rows.slice(0, simulation.MAX_CURVES).map((row) => ({row, lines: simulation.curves(row, params, xs, data.durationSec)}));
+      const series = model.rows.slice(0, simulation.MAX_CURVES).map((row) => ({row, lines: simulation.curves(row, params, xs, data.durationSec, storage.get(row.alt))}));
       return {
-        sim: params, model, breakEven: simulation.breakEvenRows(data.alternatives, data.durationSec, params),
+        sim: params, model, breakEven: simulation.breakEvenRows(data.alternatives, data.durationSec, params, storage),
         hasReservations: context.buyKeys.length > 0, buyKeys: ['od', ...context.buyKeys], durationSec: data.durationSec,
         labelOf: profile.label, chart: {xs, series}
       };

@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collections;
 import java.util.Map;
 
 /** Runs the measurements, pricing and report pipeline for one execution. */
@@ -36,43 +37,40 @@ final class UsageProfileProcessor {
 		PriceCatalog load() throws IOException;
 	}
 
-	private final String planName;
-	private final String usageCsv;
-	private final IPriceLoader prices;
-	private final String executionPlanJson;
-	private final String browserResourcePattern;
-	private final Path appIcon;
-	private final Map<String, String> environment;
+	static final class Options {
+		String planName;
+		String usageCsv;
+		IPriceLoader prices;
+		String executionPlanJson;
+		String browserResourcePattern = UsageProfileApi.DEFAULT_BROWSER_RESOURCES;
+		Path appIcon;
+		Map<String, String> environment = Collections.emptyMap();
+	}
 
-	UsageProfileProcessor(String planName, String usageCsv, IPriceLoader prices, String executionPlanJson,
-			String browserResourcePattern, Path appIcon, Map<String, String> environment) {
-		this.planName = planName;
-		this.usageCsv = usageCsv;
-		this.prices = prices;
-		this.executionPlanJson = executionPlanJson;
-		this.browserResourcePattern = browserResourcePattern;
-		this.appIcon = appIcon;
-		this.environment = environment;
+	private final Options config;
+
+	UsageProfileProcessor(Options config) {
+		this.config = config;
 	}
 
 	void generate(Path output) throws IOException {
-		PriceCatalog catalog = prices.load();
-		ExecutionMeasurements measurements = ExecutionMeasurements.read(Paths.get(usageCsv));
+		PriceCatalog catalog = config.prices.load();
+		ExecutionMeasurements measurements = ExecutionMeasurements.read(Paths.get(config.usageCsv));
 		Timeline timeline = measurements.toTimeline();
 		ExecutionPlan plan = readPlan();
-		CostReportDTO report = new CostCalculator().calculate(timeline, catalog, plan.browserTjobs(browserResourcePattern));
+		CostReportDTO report = new CostCalculator().calculate(timeline, catalog, plan.browserTjobs(config.browserResourcePattern));
 		ExecutionGraphDTO graph = plan.isPresent()
 				? ExecutionGraphBuilder.build(plan, measurements.tjobMetrics(timeline), measurements.containerUsage())
 				: null;
-		UsageProfileDTO data = UsageProfileGenerator.data(planName, timeline, report, catalog, graph,
-				SutDetector.detect(environment));
-		Path icon = appIcon == null ? AppIcon.detect(environment) : appIcon;
+		UsageProfileDTO data = UsageProfileGenerator.data(config.planName, timeline, report, catalog, graph,
+				SutDetector.detect(config.environment));
+		Path icon = config.appIcon == null ? AppIcon.detect(config.environment) : config.appIcon;
 		new UsageProfileGenerator().generate(data, AppIcon.read(icon), output);
 		log.info("Usage profile written to {}", output);
 	}
 
 	private ExecutionPlan readPlan() throws IOException {
-		Path path = ProfilingUtil.isBlank(executionPlanJson) ? null : Paths.get(executionPlanJson.trim());
+		Path path = ProfilingUtil.isBlank(config.executionPlanJson) ? null : Paths.get(config.executionPlanJson.trim());
 		ExecutionPlan plan = ExecutionPlanReader.read(path);
 		if (!plan.isPresent()) {
 			log.info("No execution plan file, the usage profile will not include the execution graph");

@@ -6,10 +6,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load, plain} from './helpers/load.mjs';
 
-const {Simulation} = load(['model/simulation.js'], ['Simulation']);
+const {Simulation, ViewModels} = load(['model/simulation.js', 'controller/view-models.js'], ['Simulation', 'ViewModels']);
 const item = (object, cost) => ({object, tjob: 'a', phase: 'tjob-testexec', cost});
 const vm = {id: 'vm', kind: 'VM', hourlyPrice: 1, total: 0.5, items: [item('compute', 0.375), item('storage', 0.125)], reservations: [{termYears: 1, payment: 'ALL_UPFRONT', effectiveHourly: 0.25}]};
 const service = {id: 'service', kind: 'CONTAINER', hourlyPrice: 0, total: 0.25, items: [item('compute', 0.25)]};
+
+test('one scan per alternative serves the table, curves and break-even rows for each calculation', () => {
+  const scans = [0, 0];
+  const alternatives = [vm, service].map((alt, index) => ({
+    ...alt, get items() { scans[index]++; return alt.items; }
+  }));
+  const views = ViewModels.create({data: {alternatives, durationSec: 317}, profile: {label: alt => alt.id},
+    context: {buyKeys: []}, state: () => ({sim: Simulation.DEFAULTS}), simulation: Simulation});
+  const result = views.sim();
+  assert.equal(result.chart.series.length, 2);
+  assert.equal(result.breakEven.length, 1);
+  assert.deepEqual(scans, [1, 1]);
+  views.sim();
+  assert.deepEqual(scans, [2, 2]);
+});
+
 const params = (changes) => ({runs: 10, days: 20, pattern: 'perRun', hours: 10, disc: 50, buy: 'od', ...changes});
 
 test('the monthly cost depends on the pattern and on the reservation, and the best alternative is the cheapest that fits', () => {

@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -65,13 +66,14 @@ public class RetorchAggregator {
 		for (TestCase testCase : system.getTestCases()) {
 			List<List<Resource>> options = TestGrouping.resourceOptions(testCase, availableResources,
 					id -> LOG.error(ERROR_MARKER, "The resource with id {} is not configured", id));
-			for (List<Resource> combination : TestGrouping.cartesianProduct(options)) {
-				TestGrouping.addTest(testCase, groups, combination);
-			}
+			TestGrouping.addTest(testCase, groups, options);
 		}
 
 		List<TGroup> result = new ArrayList<>(groups.values());
-		result.sort(Comparator.comparing(TestGrouping::resourceOrder).thenComparing(TestGrouping::testOrder));
+		// The same group participates in many comparisons. Build its resource string just once.
+		Map<TGroup, String> order = new IdentityHashMap<>(result.size());
+		result.forEach(group -> order.put(group, TestGrouping.resourceOrder(group)));
+		result.sort(Comparator.comparing((TGroup group) -> order.get(group)).thenComparing(TestGrouping::testOrder));
 		return result;
 	}
 }

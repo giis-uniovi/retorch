@@ -8,7 +8,6 @@ import giis.retorch.orchestration.classifier.ResourceSerializer;
 import giis.retorch.orchestration.config.CustomHook;
 import giis.retorch.orchestration.config.RetorchConfig;
 import giis.retorch.orchestration.config.RetorchPaths;
-import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
 
 import java.io.IOException;
@@ -16,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -38,22 +36,26 @@ public class EnvFileWriter {
      * @param config the CI configuration (tests base path and application URL)
      */
     public void write(TJob tJob, RetorchConfig config) throws IOException {
+        String customEnv = new CustomHooks(paths).read(CustomHook.ENV);
+        writePrepared(tJob, prepare(tJob, config, customEnv));
+    }
+
+    String prepare(TJob tJob, RetorchConfig config, String customEnv) {
         Map<String, String> environment = environmentOf(tJob, config);
-        Path envFolder = paths.envFilesDir();
-        Files.createDirectories(envFolder);
         String id = TJobNames.idOf(tJob);
         StringBuilder contentEnvFile = new StringBuilder();
         contentEnvFile.append("# Environment file for the TJob: ").append(id);
         contentEnvFile.append("\n# like ports, docker images or the tjobname itself.\n");
         for (Map.Entry<String, String> entry : new TreeMap<>(environment).entrySet()) {
-            contentEnvFile.append(toEnvVarName(entry.getKey()))
-                    .append("=")
-                    .append(entry.getValue())
-                    .append("\n");
+            contentEnvFile.append(toEnvVarName(entry.getKey())).append("=").append(entry.getValue()).append("\n");
         }
-        contentEnvFile.append(new CustomHooks(paths).read(CustomHook.ENV));
-        Path envFilePath = envFolder.resolve(id + ".env");
-        Files.write(envFilePath, contentEnvFile.toString().getBytes(StandardCharsets.UTF_8));
+        return contentEnvFile.append(customEnv).toString();
+    }
+
+    void writePrepared(TJob tJob, String content) throws IOException {
+        Path envFolder = paths.envFilesDir();
+        Files.createDirectories(envFolder);
+        Files.write(envFolder.resolve(TJobNames.idOf(tJob) + ".env"), content.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -61,18 +63,11 @@ public class EnvFileWriter {
      * docker image of every resource ({@code PLACEHOLDER;image}) and the application URL.
      */
     private static Map<String, String> environmentOf(TJob tJob, RetorchConfig config) {
-        List<String> imageProblems = ResourceSerializer.dockerImageProblems(tJob.getListResourceClasses());
-        if (!imageProblems.isEmpty()) {
-            throw new IllegalStateException(imageProblems.get(0));
-        }
         String id = TJobNames.idOf(tJob);
         Map<String, String> environment = new HashMap<>();
         environment.put("tjob_name", id);
         environment.put("testsBasePath", config.testsBasePath());
-        for (Resource resource : tJob.getListResourceClasses()) {
-            String[] placeHolderWithImage = resource.getDockerImage().split(";");
-            environment.put(placeHolderWithImage[0], placeHolderWithImage[1]);
-        }
+        environment.putAll(ResourceSerializer.dockerImages(tJob.getListResourceClasses()));
         environment.put("app-url", config.appUrl(id));
         return environment;
     }

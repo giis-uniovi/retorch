@@ -4,16 +4,11 @@
  */
 package giis.retorch.profiling.usageprofile.pricing.providers;
 
-import giis.retorch.profiling.shared.JsonUtil;
 import giis.retorch.profiling.usageprofile.dto.cost.ReservationOptionDTO;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Reads the {@code terms.Reserved} section of an AWS EC2 offer file. Per sku it keeps the standard-class reservations of
@@ -28,27 +23,6 @@ final class AwsReservations {
     private static final String UNIT = "unit";
 
     private AwsReservations() {
-    }
-
-    /**
-     * Positioned on the "Reserved" field: for every sku of {@code products} stores its reservation options in
-     * {@code out} (keyed by the product); the other skus are skipped without loading them.
-     */
-    static void read(JsonParser parser, Map<String, JsonNode> products, Map<JsonNode, List<ReservationOptionDTO>> out)
-            throws IOException {
-        parser.nextToken();
-        while (parser.nextToken() == JsonToken.FIELD_NAME) {
-            String sku = parser.currentName();
-            parser.nextToken();
-            if (!products.containsKey(sku)) {
-                parser.skipChildren();
-                continue;
-            }
-            List<ReservationOptionDTO> options = options(JsonUtil.mapper().readTree(parser));
-            if (!options.isEmpty()) {
-                out.put(products.get(sku), options);
-            }
-        }
     }
 
     /** The reservation options of the terms of one sku, the cheapest effective price for each (term, payment). */

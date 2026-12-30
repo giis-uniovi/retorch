@@ -10,9 +10,14 @@ import giis.retorch.profiling.usageprofile.dto.cost.AlternativeDTO;
 import giis.retorch.profiling.usageprofile.dto.report.UsageProfileDTO;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static giis.retorch.profiling.usageprofile.report.PageResources.DIR;
 
@@ -22,18 +27,26 @@ final class UsageProfilePage {
 	}
 
 	static String render(UsageProfileDTO data, String appIconSvg) throws IOException {
-		// Insert user JSON after every other placeholder has been filled.
-		return ResourceUtil.read(DIR + "usageprofile.html")
-				.replace("/*CSS*/", ResourceUtil.read(DIR + "usageprofile.css"))
-				.replace("<!--HEADER_LOGO_SVG-->", ResourceUtil.read(DIR + "giis-logo.svg"))
-				.replace("<!--FOOTER_SVG-->", ResourceUtil.read(DIR + "giis-footer.svg"))
-				.replace("/*FAVICON*/", PageResources.favicon())
-				.replace("/*ECHARTS*/", PageResources.inlineScript(ResourceUtil.read(DIR + "echarts.min.js")))
-				.replace("/*APP*/", PageResources.inlineScript(PageResources.appScript()))
-				.replace("/*I18N*/", PageResources.translations().replace("</", "<\\/"))
-				.replace("/*ICONS*/", PageResources.icons(valuesOf(data, a -> a.provider),
-						valuesOf(data, a -> a.kind.name()), appIconSvg).replace("</", "<\\/"))
-				.replace("/*DATA*/", toJson(data).replace("</", "<\\/"));
+		Map<String, String> values = new LinkedHashMap<>();
+		values.put("/*CSS*/", ResourceUtil.read(DIR + "usageprofile.css"));
+		values.put("<!--HEADER_LOGO_SVG-->", ResourceUtil.read(DIR + "giis-logo.svg"));
+		values.put("<!--FOOTER_SVG-->", ResourceUtil.read(DIR + "giis-footer.svg"));
+		values.put("/*FAVICON*/", PageResources.favicon());
+		values.put("/*ECHARTS*/", PageResources.inlineScript(ResourceUtil.read(DIR + "echarts.min.js")));
+		values.put("/*APP*/", PageResources.inlineScript(PageResources.appScript()));
+		values.put("/*I18N*/", PageResources.translations().replace("</", "<\\/"));
+		values.put("/*ICONS*/", PageResources.icons(valuesOf(data, a -> a.provider),
+				valuesOf(data, a -> a.kind.name()), appIconSvg).replace("</", "<\\/"));
+		values.put("/*DATA*/", toJson(data).replace("</", "<\\/"));
+		// Match only the original template. Inserted SVG and JSON can contain literal template markers.
+		String pattern = values.keySet().stream().map(Pattern::quote).collect(Collectors.joining("|"));
+		Matcher matcher = Pattern.compile(pattern).matcher(ResourceUtil.read(DIR + "usageprofile.html"));
+		StringBuffer result = new StringBuffer();
+		while (matcher.find()) {
+			matcher.appendReplacement(result, Matcher.quoteReplacement(values.get(matcher.group())));
+		}
+		matcher.appendTail(result);
+		return result.toString();
 	}
 
 	/** The values of the alternatives (their providers or their kinds), sorted. */

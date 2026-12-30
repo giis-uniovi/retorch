@@ -16,17 +16,22 @@ import giis.retorch.orchestration.model.Resource;
 import giis.retorch.orchestration.model.TJob;
 import giis.retorch.orchestration.orchestrator.OrchestrationWriter;
 import org.apache.commons.io.FileUtils;
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.function.Consumer;
 
@@ -280,4 +285,105 @@ public class WorkspaceConfigTests {
         assertArrayEquals(oldPlan, Files.readAllBytes(paths.executionPlanFile()));
         assertEquals(oldScript, GenericUtils.read(script));
     }
+
+    @Test
+    public void testGeneratedProfileCommandPassesQuotedArgumentsAndPublishesHtml() throws Exception {
+        Assume.assumeTrue(BashSupport.bashAvailable());
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
+        WorkspaceSupport.addProperties(workspace, "profiling=true", "browser-resource-pattern=chrome|firefox");
+        WorkspaceSupport.generate(workspace, tmp.newFolder());
+        Path scripts = workspace.resolve(".retorch/scripts");
+        BashSupport.makeExecutable(scripts);
+        Path home = tmp.newFolder("home with spaces").toPath();
+        Path bin = tmp.newFolder("fake bin").toPath();
+        Files.createDirectories(home.resolve(".retorch"));
+        Files.write(home.resolve(".retorch/retorch-profiling-cli.jar"), new byte[0]);
+        Path java = bin.resolve("java");
+        String fakeJava = "#!/bin/bash\nprintf '%s\\n' \"$@\" > \"$CAPTURE\"\n"
+                + "while [[ $1 == -D* ]]; do shift; done\n"
+                + "[[ $2 -ef $EXPECTED_JAR ]] || exit 1\nprintf page > \"$5\"\n";
+        Files.write(java, fakeJava.getBytes(StandardCharsets.UTF_8));
+        BashSupport.makeExecutable(bin);
+        Files.createDirectories(workspace.resolve("artifacts"));
+        Path usage = workspace.resolve("artifacts/usageprofile-SyntheticIntegration-featurex-7.csv");
+        Files.write(usage, new byte[0]);
+        Path capture = workspace.resolve("arguments.txt");
+        Map<String, String> env = new HashMap<>();
+        env.put("HOME", BashSupport.posix(home));
+        env.put("EXPECTED_JAR", env.get("HOME") + "/.retorch/retorch-profiling-cli.jar");
+        env.put("PATH", BashSupport.posix(bin) + ":" + System.getenv("PATH"));
+        env.put("AZURE_REGIONS", "region1,region2");
+        env.put("AWS_REGIONS", "region3");
+        env.put("WORKSPACE", BashSupport.posix(workspace));
+        env.put("SCRIPTS_FOLDER", BashSupport.posix(scripts));
+        env.put("CAPTURE", BashSupport.posix(capture));
+        env.put("BRANCH_NAME", "feature/x");
+        env.put("BUILD_NUMBER", "7");
+        env.put("JOB_NAME", "job with spaces");
+        env.put("GIT_URL", "");
+        Path plan = workspace.resolve(".retorch/executionplan.json");
+        for (boolean withPlan : new boolean[] {true, false}) {
+            if (!withPlan) {
+                Files.delete(plan);
+                Files.delete(workspace.resolve("artifacts/usageprofile.html"));
+                Files.delete(workspace.resolve("target/usageprofile-report/usageprofile.html"));
+            }
+            BashSupport.run(workspace, env, BashSupport.posix(scripts.resolve("generateusageprofile.sh")));
+            List<String> arguments = Files.readAllLines(capture, StandardCharsets.UTF_8);
+            assertEquals(withPlan ? 10 : 9, arguments.size());
+            assertEquals("-Dusageprofile-browser-resources=chrome|firefox", arguments.get(0));
+            assertEquals("-jar", arguments.get(1));
+            // Git Bash can rewrite HOME to a /tmp alias. The fake executable checks file identity.
+            assertTrue(arguments.get(2).endsWith("/home with spaces/.retorch/retorch-profiling-cli.jar"));
+            assertEquals("job with spaces-7", arguments.get(3));
+            assertEquals(BashSupport.posix(usage), arguments.get(4));
+            assertEquals(env.get("WORKSPACE") + "/artifacts/usageprofile.html", arguments.get(5));
+            assertEquals("region1,region2", arguments.get(6));
+            assertEquals("region3", arguments.get(7));
+            assertEquals(arguments.get(2).replace("retorch-profiling-cli.jar", "prices.json"), arguments.get(8));
+            if (withPlan) {
+                assertEquals(BashSupport.posix(plan), arguments.get(9));
+            }
+            assertEquals("page", GenericUtils.read(workspace.resolve("artifacts/usageprofile.html")));
+            assertEquals("page", GenericUtils.read(workspace.resolve("target/usageprofile-report/usageprofile.html")));
+        }
+    }
+
+    @Test
+    public void testInvalidHooksAndImagesPreserveExistingOutputs() throws Exception {
+        Path workspace = WorkspaceSupport.newWorkspace(tmp);
+        RetorchPaths paths = new RetorchPaths(workspace);
+        RetorchConfig config = RetorchConfig.load(paths).withProfiling(true);
+        ExecutionPlan plan = ExecutionPlan.fromActivities(new OrchestratorUtils().getListSimpleActivities());
+        OrchestrationWriter writer = new OrchestrationWriter(paths);
+        writer.generate(plan, config);
+        Path script = paths.scriptsDir().resolve("tjoblifecycles/tjob-setup.sh");
+        Path env = paths.envFilesDir().resolve("tjoba.env");
+        String oldScript = GenericUtils.read(script);
+        String oldEnv = GenericUtils.read(env);
+        String oldPlan = GenericUtils.read(paths.executionPlanFile());
+        Files.createDirectories(paths.customScriptsDir());
+        Files.createDirectory(paths.customFile(CustomHook.TJOB_SETUP));
+        assertThrows(IOException.class, () -> writer.generate(plan, config));
+        assertEquals(oldScript, GenericUtils.read(script));
+        assertEquals(oldEnv, GenericUtils.read(env));
+        assertEquals(oldPlan, GenericUtils.read(paths.executionPlanFile()));
+        Files.delete(paths.customFile(CustomHook.TJOB_SETUP));
+        Files.write(paths.customFile(CustomHook.TJOB_SETUP), Arrays.asList("echo changed"), StandardCharsets.UTF_8);
+        writer.generate(plan, config);
+        assertTrue(GenericUtils.read(script).contains("echo changed"));
+        oldScript = GenericUtils.read(script);
+        Resource resource = plan.getTJobs().get(0).getListResourceClasses().get(0);
+        String original = resource.getDockerImage();
+        resource.setDockerImage("broken");
+        try {
+            assertThrows(IllegalStateException.class, () -> writer.generate(plan, config));
+            assertEquals(oldScript, GenericUtils.read(script));
+            assertEquals(oldEnv, GenericUtils.read(env));
+            assertEquals(oldPlan, GenericUtils.read(paths.executionPlanFile()));
+        } finally {
+            resource.setDockerImage(original);
+        }
+    }
+
 }

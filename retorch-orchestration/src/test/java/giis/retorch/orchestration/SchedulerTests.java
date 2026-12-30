@@ -72,6 +72,33 @@ public class SchedulerTests {
     }
 
     @Test
+    public void testReplacementCombinationsAndEqualCostSelection() throws Exception {
+        Resource a = resource("a");
+        Resource b = resource("b");
+        Resource c = resource("c");
+        Resource d = resource("d");
+        a.addReplaceableResource("c");
+        b.addReplaceableResource("d");
+        TestCase test = testCase("reader", mode(AccessModeTypes.type.READONLY, b), mode(AccessModeTypes.type.READONLY, a));
+        List<Resource> resources = Arrays.asList(a, b, c, d);
+        SystemUnderTest system = new SystemUnderTest("s", Collections.singletonList(test), Arrays.asList(a, b));
+        RetorchAggregator aggregator = new RetorchAggregator(system, resources.stream()
+                .collect(Collectors.toMap(Resource::getResourceID, resource -> resource)));
+        List<TGroup> groups = aggregator.generateTGroups();
+        assertEquals(Arrays.asList(group(test, a, b), group(test, a, d), group(test, c, b), group(test, c, d)), groups);
+        List<Activity> selected = new RetorchScheduler(groups).generateActivities();
+        assertEquals(1, selected.size());
+        assertEquals(Arrays.asList(c, d), selected.get(0).getTJob().getListResourceClasses());
+
+        a.addReplaceableResource("c");
+        List<TGroup> repeated = aggregator.generateTGroups();
+        assertEquals(4, repeated.size());
+        assertEquals(Arrays.asList(test, test), repeated.get(2).getTGroupTestCases());
+        assertEquals(Collections.singletonList(group(test)),
+                new RetorchAggregator(system, Collections.emptyMap()).generateTGroups());
+    }
+
+    @Test
     public void testResourcesThatAreNotConfiguredAreLeftOut() throws Exception {
         Resource configured = resource("configured");
         Resource unknown = resource("unknown");

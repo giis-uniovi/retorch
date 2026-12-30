@@ -24,6 +24,9 @@ import java.util.LinkedList;
  */
 public class GenericUtils {
 
+    // Both modules use these examples only in tests. No dependency on the profiling classes is needed.
+    static final Path CONTRACT = Paths.get("../retorch-profiling/src/test/resources/contract");
+
     protected static final String READONLY = "READONLY";
     protected static final String READWRITE = "READWRITE";
     protected static final String NO_ACCESS = "NOACCESS";
@@ -54,11 +57,11 @@ public class GenericUtils {
     }
 
     /** Compares the env files of the first TJobs with the expected ones, named with the given prefix. */
-    public void checkTJobEnvFiles(String prefix, int numberTJobs) throws IOException {
+    public void checkTJobEnvFiles(String prefix, int numberTJobs, Path workspace) throws IOException {
         for (int i = 0; i < numberTJobs; i++) {
             String tjobEnvFile = "tjob" + (char) ('a' + (i % 26)) + ".env";
             compareFiles("src/test/resources/expected_out/orchestrationgenerator/" + prefix + tjobEnvFile,
-                    ".retorch/envfiles/" + tjobEnvFile);
+                    workspace.resolve(".retorch/envfiles/").resolve(tjobEnvFile).toString());
         }
     }
 

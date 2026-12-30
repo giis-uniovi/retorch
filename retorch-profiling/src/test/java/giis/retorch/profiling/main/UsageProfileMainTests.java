@@ -74,7 +74,7 @@ public class UsageProfileMainTests {
         props.setProperty(UsageProfileApi.BROWSER_RESOURCES_PROPERTY, "chrome");
         props.setProperty(UsageProfileApi.APP_ICON_PROPERTY, " logo/mine.svg ");
         assertEquals(Paths.get("logo/mine.svg"), UsageProfileMain.appIcon(props));
-        UsageProfileMain.main(Arrays.copyOf(args, 6)); // the plan is optional; the program does not exit
+        assertEquals(0, UsageProfileMain.run(Arrays.copyOf(args, 6), props, NO_ENV)); // the plan is optional
         assertTrue(html(page.toPath()).contains("\"graph\":null"));
         assertEquals(0, UsageProfileMain.run(args, props, NO_ENV));
         assertFalse("no TJob uses a chrome", html(page.toPath()).contains("\"kind\":\"BROWSER_SERVICE\""));

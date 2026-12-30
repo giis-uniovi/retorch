@@ -31,6 +31,13 @@ final class WorkspaceSupport {
         return workspace;
     }
 
+    static Path withHooks(TemporaryFolder tmp) throws IOException {
+        Path workspace = newWorkspace(tmp);
+        FileUtils.copyDirectory(new File(".retorch/customscriptscode"),
+                workspace.resolve(".retorch/customscriptscode").toFile());
+        return workspace;
+    }
+
     /** Appends lines to the {@code retorchCI.properties} of the workspace. */
     static void addProperties(Path workspace, String... lines) throws IOException {
         Path properties = new RetorchPaths(workspace).ciPropertiesFile();

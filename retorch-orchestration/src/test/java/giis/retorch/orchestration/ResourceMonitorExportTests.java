@@ -4,12 +4,16 @@
  */
 package giis.retorch.orchestration;
 
+import giis.retorch.orchestration.config.RetorchPaths;
+import giis.retorch.orchestration.generator.OrchestrationGenerator;
+import org.apache.commons.io.FileUtils;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,7 +35,8 @@ import static org.junit.Assert.assertTrue;
  */
 public class ResourceMonitorExportTests {
 
-    private static final String HEADER = "kind;tjobname;stage;item;start;end;cpu_percent;mem_bytes;disk_bytes;image;image_bytes;volume_bytes";
+    private static final String LIFECYCLE_HEADER = "tjobname;stage;COI-setup-start;COI-setup-end;setup-start;setup-end;"
+            + "testexec-start;testexec-end;teardown-start;teardown-end;COI-teardown-start;COI-teardown-end";
     private static final String CHROME = "selenium/node-chrome:4";
 
     @Rule
@@ -48,23 +53,11 @@ public class ResourceMonitorExportTests {
         WorkspaceSupport.addProperties(workspace, "profiling=true");
         WorkspaceSupport.generate(workspace, tmp.newFolder());
         scripts = workspace.resolve(".retorch/scripts");
-        makeScriptsExecutable();
+        BashSupport.makeExecutable(scripts);
         browserTJobs("");
         data = workspace.resolve("retorchcostestimationdata/exec7");
         Files.createDirectories(data);
         Files.createDirectories(workspace.resolve("artifacts"));
-    }
-
-    /**
-     * The generated Jenkinsfile runs {@code chmod +x -R $SCRIPTS_FOLDER} before using the scripts, and resourcemonitor.sh calls
-     * usagefile.sh and printLog.sh directly, so the test must do the same (on Linux the generated files are not executable).
-     */
-    private void makeScriptsExecutable() throws Exception {
-        try (java.util.stream.Stream<Path> files = Files.list(scripts)) {
-            for (Path file : files.collect(java.util.stream.Collectors.toList())) {
-                assertTrue(file.toString(), file.toFile().setExecutable(true) || file.toFile().canExecute());
-            }
-        }
     }
 
     /** Sets the TJobs that use a browser in the generated script (what the generator derives from the plan). */
@@ -83,10 +76,22 @@ public class ResourceMonitorExportTests {
     /** Two parallel TJobs of stage 0 (tjoba, tjobb) and a sequential one (tjobc) of stage 1. Times in ms. */
     private void writeLifecycle() throws Exception {
         write(workspace.resolve("artifacts/lifecycletimingsexecmain-7.csv"),
-                "tjobname;stage;COI-setup-start;COI-setup-end;setup-start;setup-end;testexec-start;testexec-end;teardown-start;teardown-end;COI-teardown-start;COI-teardown-end",
+                LIFECYCLE_HEADER,
                 "tjoba;0;100;900;1000;2000;2000;5000;5000;6000;10000;11000",
                 "tjobb;0;100;900;1100;2100;2200;5200;5200;6100;10000;11000",
                 "tjobc;1;100;900;7000;8000;8000;9000;9000;9500;10000;11000");
+    }
+
+    @Test
+    public void testSequentialExportMatchesTheProfilerContract() throws Exception {
+        write(workspace.resolve("artifacts/lifecycletimingsexecmain-7.csv"), LIFECYCLE_HEADER,
+                "tjoba;0;1700000000;1700000010;1700000010;1700000020;1700000020;1700000060;1700000060;1700000070;1700000110;1700000120",
+                "tjobb;1;1700000000;1700000010;1700000070;1700000080;1700000080;1700000100;1700000100;1700000110;1700000110;1700000120");
+        List<String> expected = Files.readAllLines(GenericUtils.CONTRACT.resolve("usage.csv"), StandardCharsets.UTF_8);
+        // The monitor copies these rows verbatim and derives the phase rows from the lifecycle file.
+        write(data.resolve("resources-container.csv"), expected.stream()
+                .filter(row -> row.startsWith("container;") || row.startsWith("sample;")).toArray(String[]::new));
+        assertEquals(expected, export());
     }
 
     private List<String> export() throws Exception {
@@ -174,7 +179,6 @@ public class ResourceMonitorExportTests {
         writeBrowsers();
         write(data.resolve("resources-tjoba.csv"), "container;tjoba;;web-1;1000;;;;;app:1;5;0", "sample;tjoba;;web-1;2500;;100;50;7;;;");
         List<String> usage = export();
-        assertEquals(HEADER, usage.get(0));
         assertTrue("normal rows untouched", usage.contains("sample;tjoba;;web-1;2500;;100;50;7;;;"));
         assertTrue(usage.contains("container;tjoba;;web-1;1000;;;;;app:1;5;0"));
         assertTrue(usage.contains("phase;tjoba;0;tjob-testexec;2000;5000;;;;;;"));
@@ -215,9 +219,63 @@ public class ResourceMonitorExportTests {
         writeLifecycle();
         write(data.resolve("resources-tjoba.csv"), "sample;tjoba;;web-1;2500;;100;50;7;;;");
         List<String> usage = export();
-        assertEquals(HEADER, usage.get(0));
         assertTrue(usage.contains("sample;tjoba;;web-1;2500;;100;50;7;;;"));
         assertTrue(browserRows(usage).isEmpty());
         assertFalse("the lifecycle file is consumed", Files.exists(workspace.resolve("artifacts/lifecycletimingsexecmain-7.csv")));
+    }
+
+    @Test
+    public void testTeardownWithAndWithoutProfiling() throws Exception {
+        checkTeardown(false, false);
+        checkTeardown(true, false);
+    }
+
+    @Test
+    public void testFailedConversionPreservesLifecycleInputAndReportsTheFailure() throws Exception {
+        checkTeardown(true, true);
+    }
+
+    private void checkTeardown(boolean profiling, boolean failConversion) throws Exception {
+        Path home = tmp.newFolder("handoff " + profiling).toPath();
+        FileUtils.copyDirectory(new File(".retorch/configurations"), home.resolve(".retorch/configurations").toFile());
+        WorkspaceSupport.generate(new OrchestrationGenerator(new RetorchPaths(home)).withProfiling(profiling), tmp.newFolder());
+        Path generated = home.resolve(".retorch/scripts");
+        BashSupport.makeExecutable(generated);
+        Path dataDir = home.resolve("retorchcostestimationdata/exec7");
+        Files.createDirectories(dataDir);
+        Files.createDirectories(home.resolve("artifacts"));
+        // writetime.sh leaves the final row open for the COI teardown timestamps.
+        Files.write(dataDir.resolve("COI.data"), "setup-start;setup-end\n100;900".getBytes(StandardCharsets.UTF_8));
+        Files.write(dataDir.resolve("tjoba.data"),
+                "header\ntjoba;0;100;900;1000;2000;2000;5000;5000;6000".getBytes(StandardCharsets.UTF_8));
+        Path lifecycle = home.resolve("artifacts/lifecycletimingsexecfeaturex-7.csv");
+        Path usage = home.resolve("artifacts/usageprofile-SyntheticIntegration-featurex-7.csv");
+        Path init = home.resolve("setup.bash");
+        write(init, "docker() { echo called > \"$WORKSPACE/docker.log\"; }",
+                failConversion ? "if [[ $0 == */resourcemonitor.sh ]]; then awk() { echo conversion-failed >&2; return 1; }; fi" : "");
+        if (failConversion) {
+            write(usage, "stale output");
+        }
+        Map<String, String> env = new HashMap<>();
+        env.put("BASH_ENV", posix(init));
+        env.put("WORKSPACE", posix(home));
+        env.put("SCRIPTS_FOLDER", posix(generated));
+        env.put("BUILD_NUMBER", "7");
+        env.put("BRANCH_NAME", "feature/x");
+        env.put("GIT_URL", "");
+        String output = BashSupport.run(home, env, posix(generated.resolve("coilifecycles/coi-teardown.sh")));
+        assertTrue(output, Files.exists(home.resolve("docker.log")));
+        if (failConversion) {
+            assertTrue(output, output.contains("conversion-failed"));
+            assertTrue(output, output.contains("Lifecycle export failed."));
+            assertFalse(output, output.contains("completed successfully"));
+        }
+        if (profiling && !failConversion) {
+            assertFalse(Files.exists(lifecycle));
+            assertTrue(GenericUtils.read(usage).contains("phase;tjoba;0;tjob-testexec;2000;5000"));
+        } else {
+            assertFalse(Files.exists(usage));
+            assertTrue(GenericUtils.read(lifecycle).contains("tjoba;0;100;900;1000;2000;2000;5000;5000;6000;"));
+        }
     }
 }

@@ -4,6 +4,7 @@
  */
 package giis.retorch.profiling.main;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import giis.retorch.profiling.shared.ProfilingException;
 import giis.retorch.profiling.usageprofile.pricing.PriceCatalog;
 import giis.retorch.profiling.usageprofile.pricing.PriceProviderRegistry;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 import static giis.retorch.profiling.Base.TEST_PATH_INPUT;
+import static giis.retorch.profiling.Base.embeddedJson;
 import static giis.retorch.profiling.Base.html;
 import static giis.retorch.profiling.Base.logged;
 import static org.junit.Assert.assertEquals;
@@ -78,6 +80,27 @@ public class UsageProfileApiTests {
         }
         assertFalse(new File(page).exists());
         assertTrue(page(api().setPrices(down).setPrices(catalog())).contains("\"plan\":\"P\""));
+    }
+
+    @Test
+    public void testReusingTheFacadeLoadsFreshPricesAndUsesCurrentOptions() throws IOException {
+        PriceSource source = new PriceSource(new PriceProviderRegistry()) {
+            private long loads;
+
+            @Override
+            public PriceCatalog load() {
+                return PriceCatalog.builder().fetchedAt(++loads).addVm(catalog().vms.get(0)).build();
+            }
+        };
+        UsageProfileApi facade = api().setPrices(source).setExecutionPlan(PLAN);
+        JsonNode first = embeddedJson(page(facade));
+        assertEquals(1, first.get("pricesFetchedAt").asLong());
+        assertTrue(first.get("graph").has("nodes"));
+
+        JsonNode second = embeddedJson(page(facade.setExecutionPlan(null)));
+        assertEquals(2, second.get("pricesFetchedAt").asLong());
+        assertTrue(second.get("graph").isNull());
+        assertEquals(first.get("alternatives"), second.get("alternatives"));
     }
 
     @Test
