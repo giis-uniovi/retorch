@@ -1,398 +1,114 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.classifier;
 
-import giis.retorch.annotations.AccessModes;
-import giis.retorch.orchestration.model.*;
-import giis.retorch.orchestration.model.System;
+import giis.retorch.orchestration.exception.EmptyInputException;
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
-import java.io.IOException;
-import java.lang.reflect.Method;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.net.URL;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.*;
-import java.util.stream.Collectors;
+import giis.retorch.orchestration.config.RetorchPaths;
+import giis.retorch.orchestration.exception.InvalidSystemException;
+import giis.retorch.orchestration.model.Resource;
+import giis.retorch.orchestration.model.SystemUnderTest;
+import giis.retorch.orchestration.model.TestCase;
 
-/**
- * The {@code RetorchClassifier} class provides utilities for performing the Resource Identification phase. Provides
- * methods to retrieve the test cases from a package, reads the {@code AccessMode}, deserializes the Resource file, and
- * starts creating the different {@code Resources} and {@code TestCases} that compose the {@code System}
-  */
+/** Builds a system under test from RETORCH annotations and resource definitions. */
 public class RetorchClassifier {
+	private static final Logger log = LoggerFactory.getLogger(RetorchClassifier.class);
 
-    private static final Logger log = LoggerFactory.getLogger(RetorchClassifier.class);
+	private final ResourceSerializer deserializer;
+	private final Map<String, Resource> loadedResources;
+	private final ClasspathDiscovery discovery = new ClasspathDiscovery(log);
+	private final AnnotationReader annotations = new AnnotationReader(log);
+	private boolean lenient;
 
-    private static final String CHORUS_ATTRIBUTES = " is not present";
-    private static final String NO_EXIST = " doesn't exist";
-    private static final String JACOCO_INIT_METHOD = "$jacocoInit";
-    private final ResourceSerializer deserializer; //Serializer employed to deserialize the resources info
+	public RetorchClassifier() {
+		this(new ResourceSerializer(), null);
+	}
 
-    /**
-     * Empty constructor used to validate RETORCH in the test case
-     */
-    public RetorchClassifier() {
-        deserializer = new ResourceSerializer();
-    }
-    /**
-     * This method gets the file specified as package, in order to do this, instantiates the classLoader
-     * and gets from it the File, replacing the dots by  the slash. If the file exist returns it, otherwise
-     * returns two types of exception
-     * @param packageName String with the package name
-     * @throws IllegalStateException if the classLoader couldn't be found
-     * @throws EmptyInputException   if the Package is not in the Classpath
-     */
+	public RetorchClassifier(RetorchPaths paths) {
+		this(new ResourceSerializer(paths), null);
+	}
 
-    private static File getPackageSourceDirectory(String packageName) throws EmptyInputException, URISyntaxException {
-        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-        if (classLoader == null) {
-            throw new IllegalStateException("ClassLoader could not be Loaded");
-        }
-        URL resourceURL = classLoader.getResource(packageName.replace('.', '/'));
-        if (resourceURL == null) {
-            log.error("Package {} not found on classpath.", packageName);
-            throw new EmptyInputException("Package " + packageName + " not found on classpath.");
-        }
-        URI uri = resourceURL.toURI();
-        Path path = Paths.get(uri);
-        return path.toFile();
-    }
+	/** Uses the caller's resource definitions, keyed by id. */
+	public RetorchClassifier(Map<String, Resource> resources) {
+		this(new ResourceSerializer(), resources);
+	}
 
-    /**
-     * This method retrieves given one packageName the different classes contained on it
-     * @param packageName String with the package name
-     * @param directory   File with the directory required
-     * @return List with the different Class methods.
-     * This solution is inspired by the answer of this StackOverflow thread:
-     * <a href="https://stackoverflow.com/questions/520328/can-you-find-all-classes-in-a-package-using-reflection">......</a>
-     */
-    private static List<Class<?>> findClasses(File directory, String packageName) throws ClassNotFoundException {
-        List<Class<?>> classes = new ArrayList<>();
-        if (!directory.exists()) {
-            return classes;
-        }
-        File[] files = directory.listFiles();
-        if (files != null) {
-            for (File file : files) {
-                if (file.isDirectory()) {
-                    classes.addAll(findClasses(file, packageName + "." + file.getName()));
-                } else if (file.getName().endsWith(".class") && !file.getName().contains("$")) {
-                    String className = packageName + '.' + file.getName().replace(".class", "");
-                    classes.add(Class.forName(className, false, Thread.currentThread().getContextClassLoader()));
-                }
-            }
-        } else {
-            log.error("Classes of the specified package {} not found", packageName);
-        }
-        return classes;
-    }
+	private RetorchClassifier(ResourceSerializer deserializer, Map<String, Resource> resources) {
+		this.deserializer = deserializer;
+		this.loadedResources = resources;
+	}
 
-    /**
-     * This method deserializes the information related to the Resources Attributes, gets the package as a file
-     * Object, and use it to retrieve
-     * the different Classes of the package. Once the classes are retrieved, are used to retrieve the different
-     * Annotated Methods, resources and
-     * Access Modes that conforms que system. Finally, the system created is validated in order to check if the
-     * resources and test cases list are
-     * correct
-     * @param packageName String with the name of the package
-     * @param systemName  String with the system name (must be the same as specified in the resource attributes JSON
-     *                    file
-     */
-    public System getSystemFromPackage(String systemName, String packageName) throws EmptyInputException,
-            IOException, ClassNotFoundException, URISyntaxException {
-        Map<String, Resource> validatedResources = new HashMap<>();
-        for (Resource res : deserializer.deserializeResources(systemName).values()) {
-            if (resourceChecker(res)) {
-                validatedResources.put(res.getResourceID(), res);
-            }
-        }
-        System systemRetorch = new System(systemName);
-        File directory = getPackageSourceDirectory(packageName);
-        List<Class<?>> listClassesPackage = findClasses(directory, packageName);
-        for (Class<?> currentClass : listClassesPackage) {
-            System temporalSystem = getSystemFromClass(systemName, currentClass, validatedResources);
-            addUniqueResources(systemRetorch, temporalSystem);
-            systemRetorch.addListTestCases(temporalSystem.getTestCases());
-        }
-        sortSystemClass(systemRetorch);
-        return checkSystemClass(systemRetorch, validatedResources);
-    }
+	/** In lenient mode, diagnostics are logged and classification continues with valid resources and access modes. */
+	public RetorchClassifier lenient(boolean lenientMode) {
+		this.lenient = lenientMode;
+		return this;
+	}
 
-    private void addUniqueResources(System systemRetorch, System temporalSystem) {
-        temporalSystem.getResources().stream()
-                .filter(res -> !systemRetorch.getResources().contains(res))
-                .forEach(systemRetorch::addResourceClass);
-    }
+	/** Classifies the annotated methods of a classpath package and its subpackages. */
+	public SystemUnderTest getSystemFromPackage(String systemName, String packageName) throws InvalidSystemException,
+			IOException, ClassNotFoundException, URISyntaxException {
+		ClassificationValidator validator = new ClassificationValidator(log);
+		Map<String, Resource> resources = getValidatedResources(systemName, validator);
+		return buildSystem(systemName, discovery.findClasses(packageName), resources, validator, false);
+	}
 
-    private void sortSystemClass(System systemRetorch) {
-        systemRetorch.getTestCases().sort(Comparator.comparing(TestCase::getName));
-        systemRetorch.getResources().sort(Comparator.comparing(Resource::toString));
-    }
+	/** Classifies the annotated methods declared in a single class. */
+	public SystemUnderTest getSystemFromClass(String systemName, Class<?> testCaseClass) throws InvalidSystemException,
+			IOException {
+		ClassificationValidator validator = new ClassificationValidator(log);
+		Map<String, Resource> resources = getValidatedResources(systemName, validator);
+		return buildSystem(systemName, Collections.singletonList(testCaseClass), resources, validator, true);
+	}
 
-    /**
-     * This method given a Class file and a System name, retrieves the System that is on it. In order to accomplish
-     * with it first
-     * retrieve the class methods.With these methods, iterate over them retrieving (1)The test method ant its access
-     * mode
-     * (2) The resources annotated to then validate it. The test method and resources are added to the returned system
-     * @param systemName    String with the system name
-     * @param testCaseClass Class with the test cases annotated
-     */
-    public System getSystemFromClass(String systemName, Class<?> testCaseClass) throws EmptyInputException,
-            IOException {
-        Map<String, Resource> resourceMap = deserializer.deserializeResources(systemName);
-        return getSystemFromClass(systemName, testCaseClass, resourceMap);
-    }
+	private SystemUnderTest buildSystem(String systemName, List<Class<?>> classes,
+			Map<String, Resource> resources, ClassificationValidator validator, boolean requireMethods) throws InvalidSystemException {
+		SystemUnderTest system = new SystemUnderTest(systemName);
+		List<TestCase> tests = new ArrayList<>();
+		for (Class<?> testClass : classes) {
+			List<Method> methods = annotations.getClassMethods(testClass);
+			if (requireMethods && methods.isEmpty()) {
+				String message = "No annotated methods found in class " + testClass.getName();
+				log.error(message);
+				throw new EmptyInputException(message);
+			}
+			addTestCases(tests, testClass, methods, resources, validator);
+		}
+		if (!classes.isEmpty()) {
+			system.addListOfResources(new ArrayList<>(resources.values()));
+		}
+		system.addListTestCases(tests);
+		validator.throwIfInvalid(systemName, lenient);
+		return system;
+	}
 
-    private System getSystemFromClass(String systemName, Class<?> testCaseClass, Map<String, Resource> resourceMap)
-            throws EmptyInputException {
-        System systemRetorch = new System(systemName);
-        List<Method> listMethods = this.getClassMethods(testCaseClass);
-        systemRetorch.addListOfResources(new ArrayList<>(resourceMap.values()));
-        for (Method m : listMethods) {
-            TestCase testCase = getTestCasesFromMethod(m, testCaseClass, resourceMap);
-            if (validateTestCase(testCase)) {
-                systemRetorch.addTestCase(testCase);
-            }
-        }
-        if (listMethods.isEmpty()) {
-            log.error("No annotated methods found in class {}", testCaseClass.getName());
-            throw new EmptyInputException(String.format("No annotated methods found in class %s",
-                    testCaseClass.getName()));
-        }
-        return checkSystemClass(systemRetorch, resourceMap);
-    }
+	private Map<String, Resource> getValidatedResources(String systemName, ClassificationValidator validator)
+			throws IOException {
+		Map<String, Resource> resources = loadedResources != null ? loadedResources : deserializer.deserializeResources(systemName);
+		return validator.validateResources(resources.values());
+	}
 
-    /**
-     * Validation method for the test cases it checks : (1) Each resource has annotated its own access mode (2) The
-     * access modes
-     * remains to the annotated resources (3) The access mode is not empty
-     * @param testCase       testCase to be validated
-     */
-    public boolean validateTestCase(TestCase testCase) {
-        boolean output = true;
-        String message;
-        if (testCase.getAccessMode().isEmpty()) {
-            output = false;
-            message=String.format("The test method %s has no access mode",testCase.getName());
-            log.error(message);
-        }
-        return output;
-    }
+	private void addTestCases(List<TestCase> tests, Class<?> testClass, List<Method> methods,
+			Map<String, Resource> resources, ClassificationValidator validator) {
+		for (Method method : methods) {
+			if (annotations.isAnnotated(method)) {
+				TestCase test = annotations.readTestCase(method, testClass, resources, validator);
+				if (validator.validateTestCase(test)) {
+					tests.add(test);
+				}
+			}
+		}
+	}
 
-    /**
-     * Support method that retrieves the test cases of a given method. In order to accomplish it first, calls the
-     * support method that retrieves
-     * the access modes, for later create a new TestCaseClass object with the method name and its access modes*
-     * @param currentClass  Class that belongs the method
-     * @param currentMethod Test case Method
-     * @param resourceMap   Map of available resources
-     */
-    public TestCase getTestCasesFromMethod(Method currentMethod, Class<?> currentClass,
-                                           Map<String, Resource> resourceMap) {
-        String methodName = currentMethod.getName();
-        List<AccessMode> listAccessModesMethod = this.getAccessModesFromMethod(currentMethod, resourceMap);
-        TestCase newTestCase = new TestCase(methodName, currentClass);
-        newTestCase.setAccessMode(listAccessModesMethod);
-        return newTestCase;
-    }
-
-    /**
-     * Support method that given one testMethod, retrieves all the Access modes annotated on it.In order to
-     * accomplish with
-     * it, checks if the resource and Access mode RETORCH annotations are present, retrieving a list with them.Then
-     * creates
-     * the accessModes with all the information retrieved from the annotations ( resource,elasticity,sharing...)
-     * @param testMethod  Method to retrieve the annotations.
-     * @param resourceMap Map of available resources
-     */
-    public List<AccessMode> getAccessModesFromMethod(Method testMethod, Map<String, Resource> resourceMap) {
-        List<AccessMode> listAccessModes = new ArrayList<>(); // Use ArrayList instead of LinkedList for better
-
-        List<giis.retorch.annotations.AccessMode> listAccessModesTag = new ArrayList<>();  // random access performance
-
-        if (testMethod.isAnnotationPresent(giis.retorch.annotations.AccessMode.class)) {       // Check for single annotation presence
-            listAccessModesTag.add(testMethod.getAnnotation(giis.retorch.annotations.AccessMode.class));
-        }
-        if (testMethod.isAnnotationPresent(AccessModes.class) ) {        // Check for multiple annotations presence
-            listAccessModesTag.addAll(Arrays.asList(testMethod.getAnnotation(AccessModes.class).value())); // Use
-            // addAll instead of assignment to avoid overwriting previous values
-           }
-        for (giis.retorch.annotations.AccessMode accessTag : listAccessModesTag) {
-            if (this.accessModeTagChecker(accessTag, testMethod.getName())) {
-                Optional<Resource> requiredResource = getRequiredResource(accessTag.resID(), resourceMap);
-                if (requiredResource.isPresent()) {
-                    AccessMode currentAccessMode = new AccessMode();
-                    currentAccessMode.setConcurrency(accessTag.concurrency());
-                    currentAccessMode.setResource(requiredResource.get());
-                    currentAccessMode.setSharing(accessTag.sharing());
-                    currentAccessMode.setType(new AccessModeTypes(accessTag.accessMode()));
-                    listAccessModes.add(currentAccessMode);
-                }
-            }
-        }
-        return listAccessModes;
-    }
-
-    /**
-     * Support method that checks the resources annotated with the access mode
-     */
-    public Optional<Resource> getRequiredResource(String idResource, Map<String, Resource> resourceMap) {
-        if (resourceMap.containsKey(idResource)) {
-            return Optional.of(resourceMap.get(idResource));
-        } else {
-            log.error("The resource {} is not tagged", idResource);
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * Support method that retrieves the methods from a given class. This method filters the Jacoco Test method used
-     * to instrument the system and gets the coverage
-     * @param testClass Class to retrieve the methods
-     */
-    public List<Method> getClassMethods(Class<?> testClass) {
-        List<Method> methods = Arrays.stream(testClass.getDeclaredMethods())
-                .sorted(Comparator.comparing(Method::toString)) // Sort methods
-                .filter(meth -> !meth.isSynthetic()) // Filter out compiler-generated lambdas and bridge methods
-                .filter(meth -> !meth.getName().equals(JACOCO_INIT_METHOD)) // Filter out JaCoCo instrumentation methods
-                .collect(Collectors.toList());// Collect results to a list
-        methods.forEach(meth -> log.info("The method name its : {}", meth.getName()));
-        return methods;
-    }
-
-    private boolean logAndReturn(List<String> messages, String context) {
-        if (messages.isEmpty()) {
-            log.debug("No errors produced during the {}", context);
-        } else {
-            for (String message : messages) {
-                log.error(message);
-            }
-        }
-        return messages.isEmpty();
-    }
-
-    /**
-     * Support method that validates que resources tagged checking: (1) Validates the elasticityTag (2) Checks if in
-     * the non
-     * serialized annotation is specified: (2.1)The hierarchy parent, (2.2)The replaceable resource and (2.3) The
-     * resource id
-     * for finally  (3) check if there is only there are one Hierarchy Parent
-     * @param resource   ResourceClass with the resource to check
-     */
-    private boolean resourceChecker(Resource resource) {
-        List<String> listMessages = new LinkedList<>();
-        if (resource.getHierarchyParent().contains("None")) {
-            listMessages.add(String.format("The Hierarchy Parent Attribute in resource %s%s",resource.getResourceID(), CHORUS_ATTRIBUTES));
-        }
-        if (resource.getReplaceable().size() == 1 && resource.getReplaceable().get(0).equals("None")) {
-            listMessages.add(String.format("The Replaceable Attribute in resource %s%s",resource.getResourceID(), CHORUS_ATTRIBUTES));
-        }
-        if (resource.getResourceID().equals("None")) {
-            listMessages.add(String.format("The ResourceID Attribute in the res:%s %s", resource.getResourceID(),CHORUS_ATTRIBUTES));
-        }
-        if (resource.getHierarchyParent().size() > 1) {
-            listMessages.add(String.format("There are more than 2 HierarchyParents in resource %s and is mandatory provide " +
-                    "only one ",resource.getResourceID()));
-        }
-        return elasticityChecker(resource) && logAndReturn(listMessages, "Resource checking");
-    }
-
-    /**
-     * Support method that checks the elasticity Model of the resource. It checks : (1) If the Resource omits one
-     * of the attributes : id,elasticity or cost, (2) If the elasticity or the cost is invalid (negative)
-     * @param resource   Resource  with all the attributes
-     */
-    private boolean elasticityChecker(Resource resource) {
-        boolean isOutElasticityID = resource.getElasticityModel().getElasticityID().equals("None");
-        boolean isOutElasticity = resource.getElasticityModel().getElasticity() == -1;
-        boolean isOutElasticityCost = resource.getElasticityModel().getElasticityCost() == -1;
-        List<String> listMessages = new LinkedList<>();
-        if (isOutElasticity && isOutElasticityCost && isOutElasticityID) {
-            listMessages.add(String.format("No Elasticity Annotation Specified in the resource %s", resource.getResourceID()));
-            return false;
-        }
-        if (isOutElasticityID) {
-            listMessages.add(String.format("The ElasticityId Attribute in the resource %s %s", resource.getResourceID(), CHORUS_ATTRIBUTES));
-        }
-        if (isOutElasticity) {
-            listMessages.add(String.format("The Elasticity Attribute in the resource %s%s",resource.getResourceID(), CHORUS_ATTRIBUTES));
-        } else {
-            if (resource.getElasticityModel().getElasticity() <= 0) {
-                listMessages.add(String.format("The Specified Elasticity  in resource %s is not valid", resource.getResourceID()));
-            }
-        }
-        if (isOutElasticityCost) {
-            listMessages.add(String.format("The Elasticity Cost Attribute in resource  %s%s", resource.getResourceID(), CHORUS_ATTRIBUTES));
-        } else {
-            if (resource.getElasticityModel().getElasticityCost() < 0) {
-                listMessages.add(String.format("The Specified Elasticity Cost in resource %s is not valid", resource.getResourceID()));
-            }
-        }
-        return logAndReturn(listMessages, "ElasticityModel checking");
-    }
-
-    /**
-     * Support method that checks the Access mode of the resource. It checks : (1) If the Tag doesn't have
-     * one of the attributes: IdResource, concurrency,Access Mode Type or sharing,
-     * (2) If the sharing attribute its contradictory  with the concurrency
-     * @param accessModeTag AccessMode tag
-     * @param methodName    String with the method name
-     */
-    private boolean accessModeTagChecker(giis.retorch.annotations.AccessMode accessModeTag, String methodName) {
-        List<String> listMessages = new LinkedList<>();
-
-        checkConcurrency(accessModeTag, methodName, listMessages);
-        if ("None".equals(accessModeTag.resID())) {
-            listMessages.add(String.format("The ResourceID Attribute in method %s%s", methodName, CHORUS_ATTRIBUTES));
-        }
-        checkAccessModeType(accessModeTag, methodName, listMessages);
-
-        return logAndReturn(listMessages, "AccessModeTag checking");
-    }
-
-    private void checkConcurrency(giis.retorch.annotations.AccessMode accessModeTag, String methodName, List<String> listMessages) {
-        if (accessModeTag.concurrency() == -1) {
-            listMessages.add(String.format("The Concurrency Attribute in method %s%s", methodName, CHORUS_ATTRIBUTES));
-        }
-
-        if (accessModeTag.sharing() && accessModeTag.concurrency() < 2) {
-            listMessages.add(String.format("Invalid Concurrency in method %s: shareable resource with concurrency < 2", methodName));
-        } else if (!accessModeTag.sharing() && accessModeTag.concurrency() > 1) {
-            listMessages.add(String.format("Invalid Concurrency in method %s: non-shareable resource with concurrency > 1", methodName));
-        }
-    }
-
-    private void checkAccessModeType(giis.retorch.annotations.AccessMode accessModeTag, String methodName, List<String> listMessages) {
-        if (!AccessModeTypes.isValidAccessMode(accessModeTag.accessMode())) {
-            String message = accessModeTag.accessMode().equals("NOASSIGNED")
-                    ? String.format("The AccessModeType in method %s is not specified", methodName)
-                    : String.format("The AccessModeType in method %s%s", methodName, NO_EXIST);
-            listMessages.add(message);
-        }
-    }
-
-    /**
-     * Support method that validates the System provided as parameter. It checks  that the replaceable resources exists
-     * @param systemToCheck System to check tag
-     * @param resourceMap   Map of available resources
-     */
-    private System checkSystemClass(System systemToCheck, Map<String, Resource> resourceMap) {
-        System systemOutput = new System(systemToCheck.getName());
-        List<String> idResourcesList = resourceMap.values().stream()
-                .map(Resource::getResourceID).collect(Collectors.toList());
-        systemToCheck.getResources().stream()
-                .filter(res -> idResourcesList.containsAll(res.getReplaceable()))
-                .forEach(systemOutput::addResourceClass);
-        systemToCheck.getResources().stream()
-                .filter(res -> !idResourcesList.containsAll(res.getReplaceable()))
-                .forEach(res -> log.error("The Replaceable of resource {}{}", res.getResourceID(), NO_EXIST));
-        systemOutput.addListTestCases(systemToCheck.getTestCases());
-
-        return systemOutput;
-    }
 }

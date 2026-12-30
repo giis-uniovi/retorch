@@ -22,9 +22,18 @@ jobs:
           distribution: 'temurin'
           java-version: '8'
           cache: 'maven'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
 
       - name: Test and aggregate surefire report
         run: mvn test surefire-report:report -Daggregate=true -Dmaven.test.failure.ignore=true -U --no-transfer-progress
+
+      # Tests of the dashboard (with coverage) and browser smoke test, on the page written by the Java tests of the previous step
+      - name: Test the dashboard
+        run: mvn test -Pjs-tests -pl retorch-profiling -am -DskipTests --no-transfer-progress
+        env:
+          SMOKE_REQUIRE: '1'
 
       - name: Additional aggregated junit report
         uses: javiertuya/junit-report-action@v1
@@ -37,7 +46,9 @@ jobs:
         uses: mikepenz/action-junit-report@v6
         with:
           check_name: "test-result"
-          report_paths: "**/surefire-reports/TEST-*.xml"
+          report_paths: |
+            **/surefire-reports/TEST-*.xml
+            **/target/TEST-js.xml
           fail_on_failure: 'true'
 
       - if: always()
@@ -50,6 +61,8 @@ jobs:
             **/target/site/jacoco/jacoco.xml
             **/target/surefire-reports
             **/target/debug
+            **/target/lcov.info
+            **/target/TEST-js.xml
 
   sonarqube:
     needs: [ test-retorch ]

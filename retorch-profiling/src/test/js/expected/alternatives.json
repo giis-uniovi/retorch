@@ -1,0 +1,144 @@
+{
+ "card": [
+  "alt.title",
+  "== filter.provider ==",
+  "filter.provider[x] <Azure>Azure [x] <AWS>AWS [x] IBM",
+  "filter.type {filter.all*|kind.VM|kind.CONTAINER|kind.BROWSER_SERVICE} filter.region {filter.all*|ireland|madrid|north|oregon|west}",
+  "[x] ctl.showOver ctl.metric {metric.usd*|metric.pct} ctl.sort {sort.cost*|sort.provider|sort.over} alt.hint",
+  "== alt.title. desc.compare max=$2.50 min=$0.750 n=6 =="
+ ],
+ "chart": {
+  "label": "alt.title. desc.compare max=$2.50 min=$0.750 n=6", "height": "297.6px",
+  "option": {
+   "backgroundColor": "transparent", "textStyle": {"color":"--muted","fontSize":14}, "animation": false,
+   "tooltip": {
+    "backgroundColor": "--card", "borderColor": "--line", "confine": true, "textStyle": {"color":"--fg","fontSize":15}, "trigger": "axis",
+    "axisPointer": {"type":"shadow"}
+   },
+   "aria": {"enabled":true,"label":{"enabled":false},"decal":{"show":true}},
+   "legend": {"textStyle":{"color":"--muted","fontSize":14},"type":"scroll","itemWidth":22.4,"itemHeight":14.4,"itemGap":12,"pageIconColor":"--muted","top":0},
+   "grid": {"left":10,"right":20,"top":38.4,"bottom":35.2,"containLabel":true},
+   "xAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}}, "axisLabel": {"color":"--muted","fontSize":14,"hideOverlap":true},
+    "splitLine": {"lineStyle":{"color":"--line"}}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "value", "name": "alt.axisUsd",
+    "nameLocation": "middle", "nameGap": 28.8
+   },
+   "yAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}},
+    "axisLabel": {
+     "color": "--muted", "fontSize": 14, "width": 352,
+     "rich": {
+      "i_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAzure%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
+      "i_1": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAWS%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
+      "k_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Evm%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
+      "k_1": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Econtainer%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}}
+     },
+     "lineHeight": 18.2, "interval": 0
+    },
+    "splitLine": {"show":false}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "category",
+    "data": ["Azure · D2 [west]","AWS · fargate [ireland]","Azure · D4 [north]","AWS · m5 [ireland]","AWS · farm [oregon]","IBM · bx2 [madrid]"],
+    "inverse": true
+   },
+   "series": [
+    {
+     "name": "alt.used", "type": "bar", "stack": "cost", "color": "--series-used",
+     "itemStyle": {"decal":{"symbol":"none"},"borderColor":"--card","borderWidth":1}, "data": [0.625,1.25,1,1.5,2,2]
+    },
+    {
+     "name": "alt.over", "type": "bar", "stack": "cost", "color": "--series-over",
+     "itemStyle": {
+      "decal": {"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+      "borderColor": "--card", "borderWidth": 1
+     },
+     "data": [0.125,0,0.5,0.25,0,0.5]
+    }
+   ]
+  }
+ },
+ "table": [
+  "table.title",
+  "== cmp.group ==",
+  "[cmp.all] [cmp.none] [cmp.cheapest]",
+  "== table.title ==",
+  "table.title",
+  "cmp.pick | table.alt | table.type | table.region | table.total | table.used | table.over",
+  "![x]cmp.pick Azure · D2 [west] | [<Azure><vm>Azure · D2 [west]*] | <vm>kind.VM | west | $0.750 | $0.625 | $0.125!",
+  "[x]cmp.pick AWS · fargate [ireland] | [<AWS><container>AWS · fargate [ireland]] | <container>kind.CONTAINER | ireland | $1.25 | $1.25 | $0.00000",
+  "[x]cmp.pick Azure · D4 [north] | [<Azure><vm>Azure · D4 [north]] | <vm>kind.VM | north | $1.50 | $1.00 | $0.500",
+  "[x]cmp.pick AWS · m5 [ireland] | [<AWS><vm>AWS · m5 [ireland]] | <vm>kind.VM | ireland | $1.75 | $1.50 | $0.250",
+  "[x]cmp.pick AWS · farm [oregon] | [<AWS>AWS · farm [oregon]] | kind.BROWSER_SERVICE | oregon | $2.00 | $2.00 | $0.00000",
+  "[ ]cmp.pick IBM · bx2 [madrid] | [<vm>IBM · bx2 [madrid]] | <vm>kind.VM | madrid | $2.50 | $2.00 | $0.500"
+ ],
+ "comparison": [
+  "cmp.title",
+  "== a11y.view ==",
+  "[cmp.byPhase*] [cmp.byTjob] cmp.selected n=5",
+  "cmp.hint",
+  "== cmp.title. desc.cmp n=5 ==",
+  "== a11y.data cmp.title ==",
+  "a11y.data",
+  "== cmp.title ==",
+  "cmp.title",
+  "table.alt | phase.tjob-setup | phase.tjob-testexec | phase.oversubscription",
+  "Azure · D2 [west] | $0.125 | $0.500 | $0.125",
+  "AWS · fargate [ireland] | $0.00000 | $1.25 | $0.00000",
+  "Azure · D4 [north] | $0.00000 | $1.00 | $0.500",
+  "AWS · m5 [ireland] | $0.00000 | $1.50 | $0.250",
+  "AWS · farm [oregon] | $0.00000 | $2.00 | $0.00000"
+ ],
+ "comparisonChart": {
+  "label": "cmp.title. desc.cmp n=5", "height": "288px",
+  "option": {
+   "backgroundColor": "transparent", "textStyle": {"color":"--muted","fontSize":14}, "animation": false,
+   "tooltip": {
+    "backgroundColor": "--card", "borderColor": "--line", "confine": true, "textStyle": {"color":"--fg","fontSize":15}, "trigger": "axis",
+    "axisPointer": {"type":"shadow"}
+   },
+   "aria": {"enabled":true,"label":{"enabled":false},"decal":{"show":true}},
+   "legend": {"textStyle":{"color":"--muted","fontSize":14},"type":"scroll","itemWidth":22.4,"itemHeight":14.4,"itemGap":12,"pageIconColor":"--muted","top":0},
+   "grid": {"left":10,"right":20,"top":38.4,"bottom":35.2,"containLabel":true},
+   "xAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}}, "axisLabel": {"color":"--muted","fontSize":14,"hideOverlap":true},
+    "splitLine": {"lineStyle":{"color":"--line"}}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "value", "name": "USD",
+    "nameLocation": "middle", "nameGap": 28.8
+   },
+   "yAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}},
+    "axisLabel": {
+     "color": "--muted", "fontSize": 14, "width": 352,
+     "rich": {
+      "i_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAzure%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
+      "i_1": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3EAWS%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
+      "k_0": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Evm%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}},
+      "k_1": {"width":16,"height":16,"backgroundColor":{"image":"data:image/svg+xml,%3Csvg%3Econtainer%3Cpath%20fill%3D%22%23000000%22%2F%3E%3C%2Fsvg%3E"}}
+     },
+     "lineHeight": 18.2, "interval": 0
+    },
+    "splitLine": {"show":false}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "category",
+    "data": ["Azure · D2 [west]","AWS · fargate [ireland]","Azure · D4 [north]","AWS · m5 [ireland]","AWS · farm [oregon]"], "inverse": true
+   },
+   "series": [
+    {
+     "name": "phase.tjob-setup", "type": "bar", "stack": "cost", "color": "--phase-tjob-setup",
+     "itemStyle": {
+      "decal": {"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+      "borderColor": "--card", "borderWidth": 1
+     },
+     "data": [0.125,0,0,0,0]
+    },
+    {
+     "name": "phase.tjob-testexec", "type": "bar", "stack": "cost", "color": "--phase-tjob-testexec",
+     "itemStyle": {"decal":{"symbol":"none"},"borderColor":"--card","borderWidth":1}, "data": [0.5,1.25,1,1.5,2]
+    },
+    {
+     "name": "phase.oversubscription", "type": "bar", "stack": "cost", "color": "--phase-oversubscription",
+     "itemStyle": {
+      "decal": {"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+      "borderColor": "--card", "borderWidth": 1
+     },
+     "data": [0.125,0,0.5,0.25,0]
+    }
+   ]
+  }
+ }
+}

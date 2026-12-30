@@ -1,0 +1,10 @@
+{
+ "mem": {
+  "label": "graph.cChart. desc.containersPeak metric=graph.sMem name=db n=2 v=4.000 GB", "height": "214.4px", "unit": "GB",
+  "series": [["graph.cMemPeak","grouped","--cycle-1","none",[4,4]],["graph.cMemAvg","grouped","--cycle-4","rect",[3,0.5]]]
+ },
+ "cpu": {
+  "label": "graph.cChart. desc.containersPeak metric=graph.sCpu name=web n=2 v=2.000 vCPU", "height": "214.4px", "unit": "vCPU",
+  "series": [["graph.cCpuPeak","grouped","--cycle-0","none",[1,2]],["graph.cCpuAvg","grouped","--cycle-5","rect",[0.05,1.5]]]
+ }
+}

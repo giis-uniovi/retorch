@@ -1,14 +1,22 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
 
 import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
+import java.util.HashSet;
 
 /**
  * The {@code TGroup} class represents a set of  {@code TestCase}s that make a compatible use of {@code Resources}s
  * that can be executed together.
  */
 public class TGroup {
+
+    private static final Comparator<TestCase> BY_TEST_NAME = Comparator.comparing(TestCase::getName);
 
     private final List<TestCase> testCases;
     private final List<Resource> resources;
@@ -19,9 +27,9 @@ public class TGroup {
     }
 
     public TGroup(List<TestCase> testCases, List<Resource> resources) {
-        testCases.sort(Comparator.comparing(TestCase::getName));
-        this.testCases = testCases;
-        this.resources = resources;
+        this.testCases = new LinkedList<>(testCases);
+        this.testCases.sort(BY_TEST_NAME);
+        this.resources = new LinkedList<>(resources);
     }
 
     /**
@@ -32,7 +40,7 @@ public class TGroup {
      */
     public void addTestCase(TestCase member) {
         this.testCases.add(member);
-        this.testCases.sort(Comparator.comparing(TestCase::getName));
+        this.testCases.sort(BY_TEST_NAME);
     }
 
     public void addResource(Resource res) {
@@ -41,7 +49,7 @@ public class TGroup {
 
     @Override
     public int hashCode() {
-        return super.hashCode();
+        return Objects.hash(new HashSet<>(testCases), new HashSet<>(resources));
     }
 
     @Override
@@ -49,8 +57,8 @@ public class TGroup {
         if (obj == null) return false;
         if (!obj.getClass().equals(this.getClass())) return false;
         TGroup currentType = ((TGroup) obj);
-        boolean containsAllTestCases = this.testCases.containsAll(currentType.getTGroupTestCases());
-        boolean containsAllResources = this.resources.containsAll(currentType.getTGroupResources());
+        boolean containsAllTestCases = new HashSet<>(this.testCases).equals(new HashSet<>(currentType.getTGroupTestCases()));
+        boolean containsAllResources = new HashSet<>(this.resources).equals(new HashSet<>(currentType.getTGroupResources()));
         return containsAllTestCases && containsAllResources;
     }
 

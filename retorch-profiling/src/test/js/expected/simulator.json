@@ -1,0 +1,132 @@
+{
+ "card": [
+  "== sim.title ==",
+  "sim.title",
+  "sim.intro",
+  "sim.runs (23)",
+  "sim.days (22)",
+  "sim.pattern",
+  "[ ] sim.pat.perRun sim.pat.perRunHint",
+  "[x] sim.pat.always sim.pat.alwaysHint",
+  "[ ] sim.pat.hours sim.pat.hoursHint",
+  "sim.disc (0) sim.discHint",
+  "sim.buy {sim.buy.od|sim.buy.res pay=sim.pay.NO_UPFRONT term=sim.year n=1*|sim.buy.res pay=sim.pay.ALL_UPFRONT term=sim.years n=3} sim.buyHint",
+  "sim.results",
+  "sim.summary alt=AWS · fargate [ireland] month=$632.50 year=$7,590.00",
+  "sim.containerNote",
+  "== sim.results ==",
+  "sim.cap",
+  "sim.col.alt | sim.col.mode | sim.col.month | sim.col.year | sim.col.util",
+  "!AWS · fargate [ireland]sim.cheapest | sim.mode.perUse | $632.50 | $7,590.00 | –!",
+  "Azure · D2 [west] | sim.buy.res pay=sim.pay.NO_UPFRONT term=sim.year n=1, 24x7 | $638.75 | $7,665.00 | 96 %",
+  "Azure · D4 [north] | sim.buy.res pay=sim.pay.NO_UPFRONT term=sim.year n=1, 24x7 | $730.00 | $8,760.00 | 96 %",
+  "AWS · farm [oregon] | sim.mode.perUse | $1,012.00 | $12,144.00 | –",
+  "AWS · m5 [ireland] | sim.mode.od24 · sim.mode.noRes | $1,460.00 | $17,520.00 | 96 %",
+  "IBM · bx2 [madrid] | sim.mode.od24 · sim.mode.noRes | $1,825.00 | $21,900.00 | 96 %",
+  "sim.be.title",
+  "sim.be.intro buy=sim.buy.res pay=sim.pay.NO_UPFRONT term=sim.year n=1",
+  "== sim.be.title ==",
+  "sim.be.cap",
+  "sim.col.alt | sim.be.always | sim.be.perRun | sim.be.runs | sim.be.max | sim.be.verdict",
+  "Azure · D2 [west] | $638.75 | $0.750 | 38.7 | 24 | sim.be.never",
+  "Azure · D4 [north] | $730.00 | $1.50 | 22.1 | 24 | sim.be.yes",
+  "AWS · m5 [ireland] | – | $1.75 | – | 24 | sim.be.none",
+  "IBM · bx2 [madrid] | – | $2.50 | – | 24 | sim.be.none",
+  "sim.chart.title",
+  "== sim.chart.title. desc.sim n=4 runs=23.0 =="
+ ],
+ "chart": {
+  "label": "sim.chart.title. desc.sim n=4 runs=23.0", "height": "352px",
+  "option": {
+   "backgroundColor": "transparent", "textStyle": {"color":"--muted","fontSize":14}, "animation": false,
+   "tooltip": {
+    "backgroundColor": "--card", "borderColor": "--line", "confine": true, "textStyle": {"color":"--fg","fontSize":15}, "trigger": "axis",
+    "axisPointer": {"type":"line","snap":true}
+   },
+   "legend": {"textStyle":{"color":"--muted","fontSize":14},"type":"scroll","itemWidth":22.4,"itemHeight":14.4,"itemGap":12,"pageIconColor":"--muted","top":0},
+   "grid": {"left":10,"right":20,"top":54.4,"bottom":48,"containLabel":true},
+   "xAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}}, "axisLabel": {"color":"--muted","fontSize":14,"hideOverlap":true},
+    "splitLine": {"show":false}, "nameTextStyle": {"color":"--muted","fontSize":14}, "type": "value", "min": 1, "max": 24, "name": "sim.chart.x",
+    "nameLocation": "middle", "nameGap": 28.8
+   },
+   "yAxis": {
+    "splitNumber": 5, "axisLine": {"lineStyle":{"color":"--line"}}, "axisLabel": {"color":"--muted","fontSize":14},
+    "splitLine": {"lineStyle":{"color":"--line"}}, "nameTextStyle": {"color":"--muted","fontSize":14,"align":"left"}, "type": "value",
+    "name": "sim.chart.y", "nameGap": 9.6
+   },
+   "series": [
+    {
+     "name": "AWS · fargate [ireland] · sim.line.perRun", "type": "line", "showAllSymbol": true, "symbol": "circle",
+     "data": [
+      [1,27.5], [2,55], [3,82.5], [4,110], [5,137.5], [6,165], [7,192.5], [8,220], [9,247.5], [10,275], [11,302.5], [12,330], [13,357.5], [14,385],
+      [15,412.5], [16,440], [17,467.5], [18,495], [19,522.5], [20,550], [21,577.5], [22,605], [23,632.5], [24,660]
+     ],
+     "color": "--cycle-0", "lineStyle": {"width":2,"type":"solid"},
+     "markLine": {
+      "silent": true, "symbol": "none", "lineStyle": {"color":"--fg","width":1.5,"type":"solid"},
+      "label": {"formatter":"sim.chart.now n=23.0","color":"--fg","fontSize":14,"position":"insideEndTop"}, "data": [{"xAxis":23}]
+     }
+    },
+    {
+     "name": "Azure · D2 [west] · sim.line.perRun", "type": "line", "showAllSymbol": true, "symbol": "rect",
+     "data": [
+      [1,16.5], [2,33], [3,49.5], [4,66], [5,82.5], [6,99], [7,115.5], [8,132], [9,148.5], [10,165], [11,181.5], [12,198], [13,214.5], [14,231],
+      [15,247.5], [16,264], [17,280.5], [18,297], [19,313.5], [20,330], [21,346.5], [22,363], [23,379.5], [24,396]
+     ],
+     "color": "--cycle-1", "lineStyle": {"width":2,"type":"solid"}
+    },
+    {
+     "name": "Azure · D2 [west] · sim.line.od24", "type": "line", "showAllSymbol": true, "symbol": "rect",
+     "data": [
+      [1,821.25], [2,821.25], [3,821.25], [4,821.25], [5,821.25], [6,821.25], [7,821.25], [8,821.25], [9,821.25], [10,821.25], [11,821.25],
+      [12,821.25], [13,821.25], [14,821.25], [15,821.25], [16,821.25], [17,821.25], [18,821.25], [19,821.25], [20,821.25], [21,821.25], [22,821.25],
+      [23,821.25], [24,821.25]
+     ],
+     "color": "--cycle-1", "lineStyle": {"width":2,"type":"dashed"}
+    },
+    {
+     "name": "Azure · D2 [west] · sim.line.res", "type": "line", "showAllSymbol": true, "symbol": "rect",
+     "data": [
+      [1,638.75], [2,638.75], [3,638.75], [4,638.75], [5,638.75], [6,638.75], [7,638.75], [8,638.75], [9,638.75], [10,638.75], [11,638.75],
+      [12,638.75], [13,638.75], [14,638.75], [15,638.75], [16,638.75], [17,638.75], [18,638.75], [19,638.75], [20,638.75], [21,638.75], [22,638.75],
+      [23,638.75], [24,638.75]
+     ],
+     "color": "--cycle-1", "lineStyle": {"width":2,"type":"dotted"}
+    },
+    {
+     "name": "Azure · D4 [north] · sim.line.perRun", "type": "line", "showAllSymbol": true, "symbol": "triangle",
+     "data": [
+      [1,33], [2,66], [3,99], [4,132], [5,165], [6,198], [7,231], [8,264], [9,297], [10,330], [11,363], [12,396], [13,429], [14,462], [15,495],
+      [16,528], [17,561], [18,594], [19,627], [20,660], [21,693], [22,726], [23,759], [24,792]
+     ],
+     "color": "--cycle-2", "lineStyle": {"width":2,"type":"solid"}
+    },
+    {
+     "name": "Azure · D4 [north] · sim.line.od24", "type": "line", "showAllSymbol": true, "symbol": "triangle",
+     "data": [
+      [1,1095], [2,1095], [3,1095], [4,1095], [5,1095], [6,1095], [7,1095], [8,1095], [9,1095], [10,1095], [11,1095], [12,1095], [13,1095], [14,1095],
+      [15,1095], [16,1095], [17,1095], [18,1095], [19,1095], [20,1095], [21,1095], [22,1095], [23,1095], [24,1095]
+     ],
+     "color": "--cycle-2", "lineStyle": {"width":2,"type":"dashed"}
+    },
+    {
+     "name": "Azure · D4 [north] · sim.line.res", "type": "line", "showAllSymbol": true, "symbol": "triangle",
+     "data": [
+      [1,730], [2,730], [3,730], [4,730], [5,730], [6,730], [7,730], [8,730], [9,730], [10,730], [11,730], [12,730], [13,730], [14,730], [15,730],
+      [16,730], [17,730], [18,730], [19,730], [20,730], [21,730], [22,730], [23,730], [24,730]
+     ],
+     "color": "--cycle-2", "lineStyle": {"width":2,"type":"dotted"}
+    },
+    {
+     "name": "AWS · farm [oregon] · sim.line.perRun", "type": "line", "showAllSymbol": true, "symbol": "diamond",
+     "data": [
+      [1,44], [2,88], [3,132], [4,176], [5,220], [6,264], [7,308], [8,352], [9,396], [10,440], [11,484], [12,528], [13,572], [14,616], [15,660],
+      [16,704], [17,748], [18,792], [19,836], [20,880], [21,924], [22,968], [23,1012], [24,1056]
+     ],
+     "color": "--cycle-3", "lineStyle": {"width":2,"type":"solid"}
+    }
+   ]
+  }
+ }
+}

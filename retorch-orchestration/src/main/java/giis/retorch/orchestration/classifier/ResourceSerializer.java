@@ -1,111 +1,40 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.classifier;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import giis.retorch.orchestration.model.ElasticityModel;
+import giis.retorch.orchestration.config.RetorchPaths;
 import giis.retorch.orchestration.model.Resource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.*;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
-/**
- * The {@code ResourceSerializer} class provides utilities for managing Resource configurations
- * in the RETORCH orchestration generator. Supports the serialization of Resources into JSON files and
- * its deserialization back into Java objects, enabling the retrieval of Resources attributes from Resources
- * JSON configuration files.
- */
+/** Reads the resources of a system from its {@code <system>SystemResources.json} file. */
 public class ResourceSerializer {
 
-    private final Logger logSerializer = LoggerFactory.getLogger(ResourceSerializer.class);
-    private static final String FOLDER_RESOURCES = ".retorch/configurations/";//Base path of the resource files
+    private final RetorchPaths paths;
 
-    final HashMap<String, Resource> resourcesToSerialize;//Map with the dictionary of resources to serialize
     final ObjectMapper mapper;
 
-    /**
-     * RETORCH Serializer provides utils to deserialize the configuration files, and create them from scratch with the
-     * RETORCH entities that they want to serialize in these files.
-     */
+    /** Deserializes the configuration files. */
     public ResourceSerializer() {
-        resourcesToSerialize = new HashMap<>();
+        this(new RetorchPaths());
+    }
+
+    public ResourceSerializer(RetorchPaths paths) {
+        this.paths = paths;
         mapper = new ObjectMapper();
-    }
-
-    /**
-     * Support method that given an identification, elasticity cost, elasticity, type and hierarchy parent, adds to
-     * the mapper
-     * this resource in order to after that serialize it into a resources file
-     *
-     * @param hierarchyParent String with the hierarchy parent id
-     * @param elasticity      Integer with the resource elasticity
-     * @param elasticityCost  Double with the elasticity cost
-     * @param resourceType    String with the resource type
-     * @param resourceId      String with the resource ID
-     */
-    public void addResourceToSerialize(String resourceId, double elasticityCost, int elasticity, String resourceType,
-                                       String hierarchyParent) {
-        ElasticityModel elasModel = new ElasticityModel("elasModel" + resourceId);
-        elasModel.setElasticityCost(elasticityCost);
-        elasModel.setElasticity(elasticity);
-        List<String> parents = (hierarchyParent != null)
-                ? new LinkedList<>(Collections.singletonList(hierarchyParent))
-                : new LinkedList<>();
-        resourcesToSerialize.put(resourceId, new Resource(resourceId,
-                parents, new LinkedList<>(), elasModel,
-                getResourceTypeFromAnnotation(resourceType), new LinkedList<>(), "someimage"));
-    }
-
-    /**
-     * Support method that given a String  returns the resourceType that it represents.
-     *
-     * @param type String with the type i.e. LOGICAL,COMPUTATIONAL or PHYSICAL
-     */
-    private Resource.type getResourceTypeFromAnnotation(String type) {
-        try {
-            return Resource.type.valueOf(type);
-        } catch (IllegalArgumentException e) {
-            logSerializer.warn("Unknown resource type '{}', defaulting to LOGICAL", type);
-            return Resource.type.LOGICAL;
-        }
-    }
-
-    /**
-     * Support method that adds a resource to the dictionary to serialize without hierarchy parent
-     *
-     * @param elasticity     Integer with the resource elasticity
-     * @param elasticityCost Double with the elasticity cost
-     * @param resourceType   String with the resource type
-     * @param resourceId     String with the resource ID
-     */
-    public void addResourceToSerialize(String resourceId, double elasticityCost, int elasticity, String resourceType) {
-        addResourceToSerialize(resourceId, elasticityCost, elasticity, resourceType, null);
-    }
-
-    /**
-     * Support method used to give a System name, serialize the resources stored into the mapper struct.
-     *
-     * @param name String with the system name
-     */
-    public void serializeResources(String name) throws IOException {
-        Files.createDirectories(Paths.get(FOLDER_RESOURCES));
-        writeSerializationToFile(FOLDER_RESOURCES + name + "SystemResources.json",
-                mapper.writeValueAsString(resourcesToSerialize));
-    }
-
-    /**
-     * Writes the given string to a file at the specified path.
-     *
-     * @param filePath the path of the file to write to
-     * @param output   the string to write to the file
-     */
-    private void writeSerializationToFile(String filePath, String output) throws IOException {
-        Path path = Paths.get(filePath);
-        Files.write(path, output.getBytes());
     }
 
     /**
@@ -118,8 +47,59 @@ public class ResourceSerializer {
      *                     read
      */
     public <T> T deserialize(String filePath, TypeReference<T> typeRef) throws IOException {
-        String json = new String(Files.readAllBytes(Paths.get(filePath)));
+        String json = new String(Files.readAllBytes(Paths.get(filePath)), StandardCharsets.UTF_8);
         return mapper.readValue(json, typeRef);
+    }
+
+    /**
+     * Checks that the docker image of every resource is {@code PLACEHOLDER;image}: the placeholder is the variable of
+     * the TJob environment file that holds the image.
+     *
+     * @return one message per resource with a missing or malformed image (empty if all are valid)
+     */
+    public static List<String> dockerImageProblems(Collection<Resource> resources) {
+        List<String> problems = new LinkedList<>();
+        readImages(resources, problems::add);
+        return problems;
+    }
+
+    /** Returns the image for each environment placeholder, failing on the first invalid declaration. */
+    public static Map<String, String> dockerImages(Collection<Resource> resources) {
+        return readImages(resources, problem -> {
+            throw new IllegalStateException(problem);
+        });
+    }
+
+    private static Map<String, String> readImages(Collection<Resource> resources, Consumer<String> report) {
+        Map<String, String> images = new HashMap<>();
+        for (Resource resource : resources) {
+            String image = resource.getDockerImage();
+            String[] parts = image == null ? new String[0] : image.split(";", -1);
+            if (parts.length == 2 && !parts[0].trim().isEmpty() && !parts[1].trim().isEmpty()) {
+                images.put(parts[0], parts[1]);
+            } else {
+                report.accept(String.format("The dockerImage of resource %s must be 'PLACEHOLDER;image' but is '%s'",
+                        resource.getResourceID(), image));
+            }
+        }
+        return images;
+    }
+
+    /**
+     * Checks that every resource is stored under its own id, because the aggregator looks the resources up by key.
+     * Resources without id are not reported here: the classifier does it.
+     *
+     * @return one message per resource whose key is not its resourceID (empty if all are valid)
+     */
+    public static List<String> keyProblems(Map<String, Resource> resources) {
+        List<String> problems = new LinkedList<>();
+        resources.forEach((key, resource) -> {
+            if (resource != null && resource.getResourceID() != null && !key.equals(resource.getResourceID())) {
+                problems.add(String.format("The key %s of the resources file must be the resourceID of its resource, %s",
+                        key, resource.getResourceID()));
+            }
+        });
+        return problems;
     }
 
     /**
@@ -131,7 +111,7 @@ public class ResourceSerializer {
      *                     read
      */
     public Map<String, Resource> deserializeResources(String name) throws IOException {
-        return deserialize(FOLDER_RESOURCES + name + "SystemResources.json", new TypeReference<Map<String, Resource>>() {
+        return deserialize(paths.resourcesFile(name).toString(), new TypeReference<Map<String, Resource>>() {
         });
     }
 }

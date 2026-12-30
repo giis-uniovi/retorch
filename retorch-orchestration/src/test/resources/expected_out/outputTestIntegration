@@ -10,20 +10,20 @@ pipeline {
   } // EndPipOptions
   stages {
     stage('Clean Workspace') {
-        steps {
-            cleanWs()
-        } // EndStepsCleanWS
+      steps {
+        cleanWs()
+      } // EndStepsCleanWS
     } // EndStageCleanWS
     stage('Clone Project') {
-        steps {
-            checkout scm
-        } // EndStepsCloneProject
+      steps {
+        checkout scm
+      } // EndStepsCloneProject
     } // EndStageCloneProject
     stage('SETUP-Infrastructure') {
-        steps {
-            sh 'chmod +x -R $SCRIPTS_FOLDER'
-            sh '$SCRIPTS_FOLDER/coilifecycles/coi-setup.sh'
-        } // EndStepsSETUPINF
+      steps {
+        sh 'chmod +x -R $SCRIPTS_FOLDER'
+        sh '$SCRIPTS_FOLDER/coilifecycles/coi-setup.sh'
+      } // EndStepsSETUPINF
     } // EndStageSETUPInf
     stage('Stage 0') {
       failFast false
@@ -37,52 +37,52 @@ pipeline {
             sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjoba 0'
           }// EndStepstjoba
         }// EndStagetjoba
-        stage('tjobb IdResource: lightInElasticResource mediumElasticResource ') {
+        stage('tjobb IdResource: mediumElasticResource ') {
           steps {
             catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
               sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-setup.sh tjobb 0 "http://full-teaching-tjobb:5000"'
-              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-testexecution.sh tjobb 0 "http://full-teaching-tjobb:5000" "IntegrationClassOneTests#testCInelasticLightNAElasticMediumR,IntegrationClassOneTests#testDInelasticLightROElasticMediumRO"'
+              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-testexecution.sh tjobb 0 "http://full-teaching-tjobb:5000" "IntegrationClassTwoTests#testNOnlyMediumElasticOne,IntegrationClassTwoTests#testOOnlyLightElasticTwo,IntegrationClassTwoTests#testPOnlyLightElasticThree"'
             }// EndExecutionStageErrortjobb
             sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjobb 0'
           }// EndStepstjobb
         }// EndStagetjobb
-        stage('tjobc IdResource: mediumElasticResource ') {
-          steps {
-            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-setup.sh tjobc 0 "http://full-teaching-tjobc:5000"'
-              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-testexecution.sh tjobc 0 "http://full-teaching-tjobc:5000" "IntegrationClassTwoTests#testNOnlyMediumElasticOne,IntegrationClassTwoTests#testOOnlyLightElasticTwo,IntegrationClassTwoTests#testPOnlyLightElasticThree"'
-            }// EndExecutionStageErrortjobc
-            sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjobc 0'
-          }// EndStepstjobc
-        }// EndStagetjobc
-} // End Parallel
-} // End Stage
+      } // End Parallel
+    } // End Stage
     stage('Stage 1') {
       failFast false
       parallel {
-        stage('tjobd IdResource: heavyInElasticResource mediumElasticResource ') {
+        stage('tjobc IdResource: heavyInElasticResource mediumElasticResource ') {
+          steps {
+            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-setup.sh tjobc 1 "http://full-teaching-tjobc:5000"'
+              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-testexecution.sh tjobc 1 "http://full-teaching-tjobc:5000" "IntegrationClassOneTests#testAInelasticHeavyRElasticMediumR"'
+            }// EndExecutionStageErrortjobc
+            sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjobc 1'
+          }// EndStepstjobc
+        }// EndStagetjobc
+        stage('tjobd IdResource: lightInElasticResource mediumElasticResource ') {
           steps {
             catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
               sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-setup.sh tjobd 1 "http://full-teaching-tjobd:5000"'
-              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-testexecution.sh tjobd 1 "http://full-teaching-tjobd:5000" "IntegrationClassOneTests#testAInelasticHeavyRElasticMediumR"'
+              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-testexecution.sh tjobd 1 "http://full-teaching-tjobd:5000" "IntegrationClassOneTests#testCInelasticLightNAElasticMediumR,IntegrationClassOneTests#testDInelasticLightROElasticMediumRO"'
             }// EndExecutionStageErrortjobd
             sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjobd 1'
           }// EndStepstjobd
         }// EndStagetjobd
-        stage('tjobe IdResource: lightInElasticResource ') {
-          steps {
-            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-setup.sh tjobe 1 "http://full-teaching-tjobe:5000"'
-              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-testexecution.sh tjobe 1 "http://full-teaching-tjobe:5000" "IntegrationClassOneTests#testEInelasticLightRWElasticLightRW"'
-            }// EndExecutionStageErrortjobe
-            sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjobe 1'
-          }// EndStepstjobe
-        }// EndStagetjobe
-} // End Parallel
-} // End Stage
+      } // End Parallel
+    } // End Stage
     stage('Stage 2') {
       failFast false
       parallel {
+        stage('tjobe IdResource: lightInElasticResource ') {
+          steps {
+            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-setup.sh tjobe 2 "http://full-teaching-tjobe:5000"'
+              sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-testexecution.sh tjobe 2 "http://full-teaching-tjobe:5000" "IntegrationClassOneTests#testEInelasticLightRWElasticLightRW"'
+            }// EndExecutionStageErrortjobe
+            sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjobe 2'
+          }// EndStepstjobe
+        }// EndStagetjobe
         stage('tjobf IdResource: heavyInElasticResource ') {
           steps {
             catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
@@ -92,8 +92,8 @@ pipeline {
             sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjobf 2'
           }// EndStepstjobf
         }// EndStagetjobf
-} // End Parallel
-} // End Stage
+      } // End Parallel
+    } // End Stage
     stage('Stage 3') {
       failFast false
       parallel {
@@ -106,19 +106,21 @@ pipeline {
             sh '$SCRIPTS_FOLDER/tjoblifecycles/tjob-teardown.sh tjobg 3'
           }// EndStepstjobg
         }// EndStagetjobg
-} // End Parallel
-} // End Stage
+      } // End Parallel
+    } // End Stage
     stage('TEARDOWN-Infrastructure') {
       steps {
-          sh '$SCRIPTS_FOLDER/coilifecycles/coi-teardown.sh'
+        sh '$SCRIPTS_FOLDER/coilifecycles/coi-teardown.sh'
       } // EndStepsTearDownInf
     } // EndStageTearDown
-} // EndStagesPipeline
-post {
+  } // EndStagesPipeline
+  post {
     always {
-        archiveArtifacts artifacts: 'artifacts/*.csv', onlyIfSuccessful: true
-        archiveArtifacts artifacts: 'target/testlogs/**/*.*', onlyIfSuccessful: false
-        archiveArtifacts artifacts: 'target/containerlogs/**/*.*', onlyIfSuccessful: false
+      catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS') {
+        sh '$SCRIPTS_FOLDER/collectdebug.sh'
+      }
+      archiveArtifacts artifacts: 'artifacts/*.csv', onlyIfSuccessful: true
+      archiveArtifacts artifacts: 'artifacts/debug/**/*.*', onlyIfSuccessful: false
     }// EndAlways
-} // EndPostActions
+  } // EndPostActions
 } // EndPipeline

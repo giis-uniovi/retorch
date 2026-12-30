@@ -1,0 +1,42 @@
+{
+ "usage": [
+  "== usage.title ==",
+  "usage.title",
+  "data.metric | data.peak | data.avg",
+  "usage.cpu | 0.00 | 0.00",
+  "usage.mem | 0.00 | 0.00",
+  "usage.disk | 0.00 | 0.00"
+ ],
+ "alternatives": [
+  "alt.title",
+  "== filter.provider ==",
+  "filter.provider",
+  "filter.type {filter.all*} filter.region {filter.all*}",
+  "[x] ctl.showOver ctl.metric {metric.usd*|metric.pct} ctl.sort {sort.cost*|sort.provider|sort.over} alt.hint",
+  "== alt.title. desc.compare max=$0.00000 min=$0.00000 n=0 =="
+ ],
+ "table": ["table.title","cmp.pick | table.alt | table.type | table.region | table.total | table.used | table.over"],
+ "simulator": [
+  "== sim.title ==",
+  "sim.title",
+  "sim.intro",
+  "sim.runs (4)",
+  "sim.days (22)",
+  "sim.pattern",
+  "[x] sim.pat.perRun sim.pat.perRunHint",
+  "[ ] sim.pat.always sim.pat.alwaysHint",
+  "[ ] sim.pat.hours sim.pat.hoursHint",
+  "sim.disc (0) sim.discHint",
+  "sim.buy {sim.buy.od*} sim.buyHint",
+  "sim.results",
+  "sim.noRes",
+  "== sim.results ==",
+  "sim.cap",
+  "sim.col.alt | sim.col.mode | sim.col.month | sim.col.year | sim.col.util",
+  "sim.be.title",
+  "sim.be.intro buy=sim.buy.od",
+  "== sim.be.title ==",
+  "sim.chart.title",
+  "== sim.chart.title. desc.sim n=0 runs=4.0 =="
+ ]
+}

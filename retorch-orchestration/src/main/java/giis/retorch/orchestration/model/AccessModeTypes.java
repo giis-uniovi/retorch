@@ -1,4 +1,10 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
+
+import java.util.Objects;
 
 /**
  * The {@code AccessModeTypes} class is used as AccessMode parser for given a string representation of a RETORCH access mode (i.e:
@@ -10,33 +16,26 @@ public class AccessModeTypes {
 
     private final String accessStringType;
 
-    private type accessModeType;
+    private final type accessModeType;
 
     public AccessModeTypes(String typeOfAccess) {
         this.accessStringType = typeOfAccess;
-        switch (typeOfAccess) {
-            case "READONLY":
-                this.accessModeType = type.READONLY;
-                break;
-            case "READWRITE":
-                this.accessModeType = type.READWRITE;
-                break;
-            case "WRITEONLY":
-                this.accessModeType = type.WRITEONLY;
-                break;
-            case "DYNAMIC":
-                this.accessModeType = type.DYNAMIC;
-                break;
-            case "NOACCESS":
-                this.accessModeType = type.NOACCESS;
-                break;
-            default:
-                break;
-        }
+        this.accessModeType = typeOf(typeOfAccess);
     }
+
+    /** @return the type with that name, or null if there is none */
+    private static type typeOf(String name) {
+        for (type candidate : type.values()) {
+            if (candidate.name().equals(name)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
     @Override
     public int hashCode() {
-        return super.hashCode();
+        return Objects.hashCode(accessModeType);
     }
 
     @Override
@@ -60,7 +59,6 @@ public class AccessModeTypes {
      * @param accessMode String with the access mode: READONLY,READWRITE,WRITEONLY,DYNAMIC or NOACESS
      */
     public static boolean isValidAccessMode(String accessMode) {
-        return accessMode.equals("READONLY") || accessMode.equals("READWRITE") || accessMode.equals("WRITEONLY")
-                || accessMode.equals("DYNAMIC") || accessMode.equals("NOACCESS");
+        return typeOf(accessMode) != null;
     }
 }

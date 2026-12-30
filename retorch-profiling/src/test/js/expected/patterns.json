@@ -1,0 +1,66 @@
+{
+ "solid": {"decal":{"symbol":"none"},"fill":"red"},
+ "stripes": {
+  "decal": {"rotation":0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+  "fill": {
+   "image": {
+    "drawing": [
+     "scale 2 2",
+     "fillRect 0 0 8 8 red",
+     "beginPath",
+     "moveTo 0 8",
+     "lineTo 8 0",
+     "moveTo -1 1",
+     "lineTo 1 -1",
+     "moveTo 7 9",
+     "lineTo 9 7",
+     "stroke 1.6px rgba(0,0,0,0.38)"
+    ],
+    "height": 16, "width": 16
+   },
+   "repeat": "repeat", "scaleX": 0.5, "scaleY": 0.5
+  }
+ },
+ "dots": {
+  "decal": {"symbol":"circle","symbolSize":1,"dashArrayX":[[8,8],[0,8,8,0]],"dashArrayY":[6,0],"color":"rgba(0,0,0,0.38)"},
+  "fill": {
+   "image": {"drawing":["scale 2 2","fillRect 0 0 8 8 red","beginPath","arc 4 4 1.5 0 6.283185307179586","fill rgba(0,0,0,0.38)"],"height":16,"width":16},
+   "repeat": "repeat", "scaleX": 0.5, "scaleY": 0.5
+  }
+ },
+ "backStripes": {
+  "decal": {"rotation":-0.7853981633974483,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+  "fill": {
+   "image": {
+    "drawing": [
+     "scale 2 2",
+     "fillRect 0 0 8 8 red",
+     "beginPath",
+     "moveTo 0 0",
+     "lineTo 8 8",
+     "moveTo -1 7",
+     "lineTo 1 9",
+     "moveTo 7 -1",
+     "lineTo 9 1",
+     "stroke 1.6px rgba(0,0,0,0.38)"
+    ],
+    "height": 16, "width": 16
+   },
+   "repeat": "repeat", "scaleX": 0.5, "scaleY": 0.5
+  }
+ },
+ "horizontal": {
+  "decal": {"rotation":0,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+  "fill": {
+   "image": {"drawing":["scale 2 2","fillRect 0 0 8 8 red","beginPath","moveTo 0 4","lineTo 8 4","stroke 1.6px rgba(0,0,0,0.38)"],"height":16,"width":16},
+   "repeat": "repeat", "scaleX": 0.5, "scaleY": 0.5
+  }
+ },
+ "vertical": {
+  "decal": {"rotation":1.5707963267948966,"symbol":"rect","symbolSize":1,"dashArrayX":[1,0],"dashArrayY":[2,5],"color":"rgba(0,0,0,0.38)"},
+  "fill": {
+   "image": {"drawing":["scale 2 2","fillRect 0 0 8 8 red","beginPath","moveTo 4 0","lineTo 4 8","stroke 1.6px rgba(0,0,0,0.38)"],"height":16,"width":16},
+   "repeat": "repeat", "scaleX": 0.5, "scaleY": 0.5
+  }
+ }
+}

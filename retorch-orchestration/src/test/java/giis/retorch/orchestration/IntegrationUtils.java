@@ -1,7 +1,11 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration;
 
 import giis.retorch.orchestration.classifier.ResourceSerializer;
-import giis.retorch.orchestration.model.System;
+import giis.retorch.orchestration.model.SystemUnderTest;
 import giis.retorch.orchestration.model.*;
 import giis.retorch.orchestration.testdata.integration.IntegrationClassOneTests;
 import giis.retorch.orchestration.testdata.integration.IntegrationClassTwoTests;
@@ -33,8 +37,8 @@ public class IntegrationUtils extends GenericUtils {
      * by three different resources (Heavy-Light inelastic and Mock-Light-Medium elastic) and 16 test cases who
      * perform different resource usage
      */
-    public System getExpectedSystemIntegration() {
-        System outputSystem = new System("SyntheticIntegration");
+    public SystemUnderTest getExpectedSystemIntegration() {
+        SystemUnderTest outputSystem = new SystemUnderTest("SyntheticIntegration");
         outputSystem.addResourceClass(this.getHeavyInelasticResource());
         outputSystem.addResourceClass(this.getMediumElasticResource());
         outputSystem.addResourceClass(this.getLightElasticResource());
@@ -251,6 +255,8 @@ public class IntegrationUtils extends GenericUtils {
         tJobNineBFG.addResource(mapResourcesAvailable.get(HEAVY_INELASTIC_ID));
         tJobNineBFG.addResource(mapResourcesAvailable.get(LIGHT_INELASTIC_ID));
         Activity activityNineBFG = new Activity(tJobNineBFG);
+        // the heavy resource is free but the light elastic instance is taken: tJobOneC waits for it
+        activityOneC.addPredecessor(activityNineBFG);
 
         TJob tJobThreeA = new TJob();
         tJobThreeA.addTestCase(this.getTestCaseClass("A"));

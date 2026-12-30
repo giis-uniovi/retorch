@@ -1,0 +1,6 @@
+# A list of icons as providers/icons.txt: a comment, a blank line, an entry without name and another one without file
+
+=orphan.svg
+noequals
+ A = a.svg 
+X=Y=z.svg

@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+# All intellectual property rights on this file belong to GIIS.
 # The coi-teardown.sh script provides all the necessary commands to tear-down the infrastructure after executing
 # the TJobs. It performs cleaning actions, like remove all the containers and docker volumes, but also ends, collects
 # and creates file with the different TJob and COI lifecycles using the savetjoblifecycledata.sh script.
@@ -21,9 +23,10 @@ if [ -n "$container_ids" ]; then
         "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "COI-tear-down" "Failed to stop containers: $container_ids"
         exit 1
     fi
-    # Collect volumes used by the containers
-    volumes_to_prune=$(docker ps -a --filter id="$container_ids" --format '{{.Mounts}}' | \
-                        grep -oP '(?<=type=volume,destination=\/)[^,]+')
+    # Collect the volumes used by the containers, one container at a time (a single filter cannot take several ids)
+    volumes_to_prune=$(for container_id in $container_ids; do
+        docker inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' "$container_id"
+    done)
     # Remove the containers
     if docker rm $container_ids; then
         "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Successfully removed containers: $container_ids"
@@ -32,26 +35,40 @@ if [ -n "$container_ids" ]; then
         exit 1
     fi
     # Prune the collected volumes
-       if [ -n "$volumes_to_prune" ]; then
-           for volume in $volumes_to_prune; do
-               if docker volume rm "$volume"; then
-                   "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Successfully removed volume: $volume"
-               else
-                   "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "COI-tear-down" "Failed to remove volume: $volume"
-               fi
-           done
+    if [ -n "$volumes_to_prune" ]; then
+        for volume in $volumes_to_prune; do
+            if docker volume rm "$volume"; then
+                "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Successfully removed volume: $volume"
+            else
+                "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "COI-tear-down" "Failed to remove volume: $volume"
+            fi
+        done
     else
         "$SCRIPTS_FOLDER/printLog.sh" "INFO" "COI-tear-down" "No volumes associated with containers to prune."
     fi
 else
     "$SCRIPTS_FOLDER/printLog.sh" "INFO" "COI-tear-down" "No containers with names starting with 'tjob' found to stop and remove."
 fi
-"$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Teardown process completed successfully."
+# START Custom COI tear-down commands
+"$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Start executing custom commands"
+
+"$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "End executing custom commands"
+# END Custom COI tear-down commands
+
+COITEARDOWNEND="$(date +%s%3N)"
+OUTPUTDIRCOI="$WORKSPACE/retorchcostestimationdata/exec$BUILD_NUMBER/COI.data"
+# The COI tear-down timestamps must be written BEFORE savetjoblifecycledata.sh, which reads them from this file
+echo -n ";$COITEARDOWNSTART;$COITEARDOWNEND" >> "$OUTPUTDIRCOI"
 
 # Run saveTJobLifecycledata.sh script
 echo "Running saveTJobLifecycledata.sh script..."
-sh "$SCRIPTS_FOLDER/savetjoblifecycledata.sh"
-COITEARDOWNEND="$(date +%s%3N)"
-OUTPUTDIRCOI="$WORKSPACE/retorchcostestimationdata/exec$BUILD_NUMBER/COI.data"
-echo -n ";$COITEARDOWNSTART;$COITEARDOWNEND" >> "$OUTPUTDIRCOI"
-"$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Script completed successfully."
+if bash "$SCRIPTS_FOLDER/savetjoblifecycledata.sh"; then
+    "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Teardown process completed successfully."
+    "$SCRIPTS_FOLDER/printLog.sh" "DEBUG" "COI-tear-down" "Script completed successfully."
+else
+    status=$?
+    "$SCRIPTS_FOLDER/printLog.sh" "ERROR" "COI-tear-down" "Lifecycle export failed."
+    # Profiling is optional; the report stage will report the failed conversion.
+    [ "$status" -eq 2 ] && exit 0
+    exit "$status"
+fi

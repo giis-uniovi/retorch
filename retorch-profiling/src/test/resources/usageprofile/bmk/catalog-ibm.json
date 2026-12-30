@@ -1,0 +1,47 @@
+{
+  "schemaVersion" : 3,
+  "fetchedAtEpochMs" : 1700000000000,
+  "regionsKey" : "bmk",
+  "vms" : [ {
+    "provider" : "IBM Cloud",
+    "region" : "eu-de",
+    "name" : "bxf-2x8",
+    "vcpu" : 2.0,
+    "memGb" : 8.0,
+    "hourly" : 0.1,
+    "reservations" : [ ]
+  }, {
+    "provider" : "IBM Cloud",
+    "region" : "eu-de",
+    "name" : "bxf-4x16",
+    "vcpu" : 4.0,
+    "memGb" : 16.0,
+    "hourly" : 0.223,
+    "reservations" : [ ]
+  }, {
+    "provider" : "IBM Cloud",
+    "region" : "eu-de",
+    "name" : "cxf-4x8",
+    "vcpu" : 4.0,
+    "memGb" : 8.0,
+    "hourly" : 0.2,
+    "reservations" : [ ]
+  }, {
+    "provider" : "IBM Cloud",
+    "region" : "eu-de",
+    "name" : "mxf-4x32",
+    "vcpu" : 4.0,
+    "memGb" : 32.0,
+    "hourly" : 0.2,
+    "reservations" : [ ]
+  } ],
+  "containers" : [ ],
+  "storage" : [ {
+    "provider" : "IBM Cloud",
+    "region" : "eu-de",
+    "name" : "Block Storage (general purpose)",
+    "gbMonth" : 0.10182770000000001
+  } ],
+  "browsers" : [ ],
+  "warnings" : [ ]
+}

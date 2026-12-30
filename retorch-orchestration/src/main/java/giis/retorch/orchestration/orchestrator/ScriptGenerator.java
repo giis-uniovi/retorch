@@ -1,21 +1,22 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.orchestrator;
 
+import giis.retorch.orchestration.config.RetorchConfig;
+import giis.retorch.orchestration.config.RetorchPaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Properties;
+import java.util.function.Function;
 
 /**
  * The {@code ScriptGenerator}  provides the methods that generate the different scripts for set-up, execute and
@@ -23,169 +24,88 @@ import java.util.Properties;
  */
 public class ScriptGenerator {
 
-    private static final String DIRECTORY_TJOBS_NAME = ".retorch/scripts/tjoblifecycles/";
-    private static final String DIRECTORY_COI_NAME = ".retorch/scripts/coilifecycles/";
     private static final String DIRECTORY_TEMPLATES = "generictemplates/";
 
-    private static final String INPUT_FILE_TJOB_SETUP_TEMPLATE = DIRECTORY_TEMPLATES + "basetjob-setup.sh";
-    private static final String INPUT_FILE_TJOB_TESTEXECUTION_TEMPLATE = DIRECTORY_TEMPLATES + "basetjob" + "-testexecution.sh";
-    private static final String INPUT_FILE_TJOB_TEARDOWN_TEMPLATE = DIRECTORY_TEMPLATES + "basetjob-teardown.sh";
-    private static final String INPUT_FILE_WAITER_TEMPLATE = DIRECTORY_TEMPLATES + "base-waitforSUT.sh";
-    private static final String INPUT_FILE_WRITE_TIME_TEMPLATE = DIRECTORY_TEMPLATES + "base-writetime.sh";
-    private static final String INPUT_FILE_SAVE_CONTAINER_LOGS = DIRECTORY_TEMPLATES + "base-storeContainerLogs.sh";
-    private static final String INPUT_FILE_LOGGING = DIRECTORY_TEMPLATES + "base-printLog.sh";
-    private static final String INPUT_FILE_COI_SETUP_TEMPLATE = DIRECTORY_TEMPLATES + "basecoi-setup.sh";
-    private static final String INPUT_FILE_COI_TEARDOWN_TEMPLATE = DIRECTORY_TEMPLATES + "basecoi-teardown.sh";
-    private static final String INPUT_FILE_SAVE_ALL_TJOBS_TEMPLATE = DIRECTORY_TEMPLATES + "base" + "-savetjoblifecycledata.sh";
+    /**
+     * Every template with the script it produces: the single table of the generator. {@code profilingOnly} scripts are
+     * only generated when profiling is enabled.
+     */
+    private enum Template {
+        TJOB_SETUP("basetjob-setup.sh", RetorchPaths::tjobScriptsDir, "tjob-setup.sh", false),
+        TJOB_TEST_EXECUTION("basetjob-testexecution.sh", RetorchPaths::tjobScriptsDir, "tjob-testexecution.sh", false),
+        TJOB_TEARDOWN("basetjob-teardown.sh", RetorchPaths::tjobScriptsDir, "tjob-teardown.sh", false),
+        WAIT_FOR_SUT("base-waitforSUT.sh", RetorchPaths::scriptsDir, "waitforSUT.sh", false),
+        WRITE_TIME("base-writetime.sh", RetorchPaths::scriptsDir, "writetime.sh", false),
+        RESOURCE_MONITOR("base-resourcemonitor.sh", RetorchPaths::scriptsDir, "resourcemonitor.sh", true),
+        USAGE_FILE("base-usagefile.sh", RetorchPaths::scriptsDir, "usagefile.sh", true),
+        USAGE_PROFILE("base-generateusageprofile.sh", RetorchPaths::scriptsDir, "generateusageprofile.sh", true),
+        COLLECT_DEBUG("base-collectdebug.sh", RetorchPaths::scriptsDir, "collectdebug.sh", false),
+        STORE_CONTAINER_LOGS("base-storeContainerLogs.sh", RetorchPaths::scriptsDir, "storeContainerLogs.sh", false),
+        PRINT_LOG("base-printLog.sh", RetorchPaths::scriptsDir, "printLog.sh", false),
+        COI_SETUP("basecoi-setup.sh", RetorchPaths::coiScriptsDir, "coi-setup.sh", false),
+        COI_TEARDOWN("basecoi-teardown.sh", RetorchPaths::coiScriptsDir, "coi-teardown.sh", false),
+        SAVE_TJOB_LIFECYCLE_DATA("base-savetjoblifecycledata.sh", RetorchPaths::scriptsDir, "savetjoblifecycledata.sh", false);
 
-    private static final String OUTPUT_FILE_TJOB_SETUP = DIRECTORY_TJOBS_NAME + "tjob-setup.sh";
-    private static final String OUTPUT_FILE_TJOB_TESTEXECUTION = DIRECTORY_TJOBS_NAME + "tjob-testexecution.sh";
-    private static final String OUTPUT_FILE_TJOB_TEARDOWN = DIRECTORY_TJOBS_NAME + "tjob-teardown.sh";
-    private static final String OUTPUT_FILE_WAITER = ".retorch/scripts/waitforSUT.sh";
-    private static final String OUTPUT_FILE_CONTAINER_LOGS = ".retorch/scripts/storeContainerLogs.sh";
-    private static final String OUTPUT_FILE_LOGGING = ".retorch/scripts/printLog.sh";
-    private static final String OUTPUT_FILE_WRITE_TIME = ".retorch/scripts/writetime.sh";
-    private static final String OUTPUT_FILE_COI_SETUP = DIRECTORY_COI_NAME + "coi-setup.sh";
-    private static final String OUTPUT_FILE_COI_TEARDOWN = DIRECTORY_COI_NAME + "coi-teardown.sh";
-    private static final String OUTPUT_FILE_SAVE_ALL_TJOBS = ".retorch/scripts/savetjoblifecycledata.sh";
+        private final String templateFile;
+        /** Folder (under {@code .retorch/scripts}) the script is written to. */
+        private final Function<RetorchPaths, Path> folder;
+        private final String outputFile;
+        private final boolean profilingOnly;
+
+        Template(String templateFile, Function<RetorchPaths, Path> folder, String outputFile, boolean profilingOnly) {
+            this.templateFile = DIRECTORY_TEMPLATES + templateFile;
+            this.folder = folder;
+            this.outputFile = outputFile;
+            this.profilingOnly = profilingOnly;
+        }
+    }
 
     private static final Logger log = LoggerFactory.getLogger(ScriptGenerator.class);
-    private final Properties ciConfiguration;
-
-    public ScriptGenerator(Properties ciConfiguration) {
-        this.ciConfiguration = ciConfiguration;
-    }
-
-    public ScriptGenerator() {
-        this(loadProperties());
-    }
-
-    private static Properties loadProperties() {
-        Properties props = new Properties();
-        try (InputStream input = Files.newInputStream(Paths.get(".retorch/configurations/retorchCI.properties"))) {
-            props.load(input);
-        } catch (IOException e) {
-            log.error("Not possible to load properties file due to: {} ", e.getMessage());
-        }
-        return props;
-    }
+    private final RetorchConfig config;
+    private final RetorchPaths paths;
+    private final ScriptTemplateParameters parameters;
 
     /**
-     * This method generates all the set-up, execution and disposing scripts required to execute the {@code ExecutionPlan}
-     * in the continuous integration system.
+     * @param systemName system name given to the orchestrator: the name of the SUT in the usage file name when the
+     *                   Jenkins variable GIT_URL is empty (see {@code usagefile.sh})
      */
-    public void generateScriptsTJob() throws IOException {
-        checkFolderExists(DIRECTORY_TJOBS_NAME);
-        Map<String, String> mapValues = new HashMap<>();
-        mapValues.put("${SUT_CONTAINER_NAME}", ciConfiguration.getProperty("sut-container-name"));
-        mapValues.put("${SUT-WAIT-HTML}", ciConfiguration.getProperty("sut-wait-html"));
-        mapValues.put("${CUSTOM_SETUP_TJOB_COMMANDS}", getCustomContent("tjob-setup"));
-        mapValues.put("${CUSTOM_TEARDOWN_TJOB_COMMANDS}", getCustomContent("tjob-teardown"));
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_TJOB_SETUP_TEMPLATE, OUTPUT_FILE_TJOB_SETUP);
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_TJOB_TESTEXECUTION_TEMPLATE, OUTPUT_FILE_TJOB_TESTEXECUTION);
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_TJOB_TEARDOWN_TEMPLATE, OUTPUT_FILE_TJOB_TEARDOWN);
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_WAITER_TEMPLATE, OUTPUT_FILE_WAITER);
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_WRITE_TIME_TEMPLATE, OUTPUT_FILE_WRITE_TIME);
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_SAVE_CONTAINER_LOGS, OUTPUT_FILE_CONTAINER_LOGS);
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_LOGGING, OUTPUT_FILE_LOGGING);
-    }
-
-    public static void checkFolderExists(String path) throws IOException {
-        Path directoryPath = Paths.get(path);
-
-        if (!Files.exists(directoryPath)) {
-            Files.createDirectories(directoryPath);
-            log.debug("Directory created successfully.");
-        } else {
-            log.debug("The directory {} already exists.", path);
-        }
+    public ScriptGenerator(RetorchConfig config, RetorchPaths paths, String systemName) {
+        this.config = config;
+        this.paths = paths;
+        this.parameters = new ScriptTemplateParameters(config, paths, systemName);
     }
 
     /**
-     * Returns the custom content from a file  located in .retorch/customscriptscode/ based on the given phase.
+     * Writes every script of the generator (the profiling ones only with profiling), see {@link TemplateEngine} for
+     * the rules to fill the templates.
      *
-     * @param phase contains the phase to provide the custom file
-     * @return the custom content, or an empty string if the file does not exist
-     * @throws IOException if an I/O error occurs
+     * @param browserTJobs  ids (lower case) of the TJobs that have a browser resource: the only ones that receive the
+     *                      rows of the shared browsers when the usage file is exported (empty: all the TJobs); each id
+     *                      must be a safe token because the list is written in {@code resourcemonitor.sh}
+     * @param firstTJobName name (lower case) of the first TJob of the plan: the images of the SUT are built with its
+     *                      environment file
      */
-    private String getCustomContent(String phase) throws IOException {
-        // Map the phase to the corresponding file path
-        String urlFile;
-        switch (phase) {
-            case "tjob-setup":
-                urlFile = ".retorch/customscriptscode/custom-tjob-setup";
-                break;
-            case "tjob-teardown":
-                urlFile = ".retorch/customscriptscode/custom-tjob-teardown";
-                break;
-            case "coi-setup":
-                urlFile = ".retorch/customscriptscode/custom-coi-setup";
-                break;
-            default:
-                urlFile = ".retorch/customscriptscode/custom.env";  // Default provides the env
-                break;
-        }
-        Path filePath = Paths.get(urlFile);
-        if (Files.exists(filePath)) {
-            return new String(Files.readAllBytes(filePath), StandardCharsets.UTF_8)
-                    .replace("\r\n", "\n").replace("\r", "\n");
-        }
-
-        return "";
+    public void generateScripts(List<String> browserTJobs, String firstTJobName) throws IOException {
+        writePrepared(prepare(browserTJobs, firstTJobName));
     }
 
-    /**
-     * Replaces placeholders in the template with values from the configurations map and writes the result to an output file.
-     *
-     * @param inputTemplate String with the path of the input file
-     * @param values        the map with the different configuration values
-     * @param outputFile    String with the location of the output file
-     */
-    public void replacePlaceholderTemplate(Map<String, String> values, String inputTemplate, String outputFile)
-            throws IOException {
-        try (BufferedReader br = getFileFromResource(inputTemplate);
-             BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(
-                     Files.newOutputStream(Paths.get(outputFile)), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = br.readLine()) != null) {
-                StringBuilder sb = getStringBuilder(values, line);
-                bw.write(sb.toString());
-                bw.write("\n");
-            }
-            log.info("Files successfully created.");
-        }
-    }
-
-    private static StringBuilder getStringBuilder(Map<String, String> values, String line) {
-        StringBuilder sb = new StringBuilder(line);
-        for (Map.Entry<String, String> entry : values.entrySet()) {
-            // Check if the line contains the key before replacing to avoid unnecessary replacements
-            String key = entry.getKey();
-            if (sb.indexOf(key) != -1) {
-                int start;
-                while ((start = sb.indexOf(key)) != -1) {
-                    sb.replace(start, start + key.length(), entry.getValue());
-                }
+    Map<Path, String> prepare(List<String> browserTJobs, String firstTJobName) throws IOException {
+        Map<String, String> values = parameters.values(browserTJobs, firstTJobName);
+        Map<Path, String> scripts = new LinkedHashMap<>();
+        for (Template template : Template.values()) {
+            if (!template.profilingOnly || config.profiling()) {
+                Path outputFile = template.folder.apply(paths).resolve(template.outputFile);
+                scripts.put(outputFile, TemplateEngine.render(TemplateEngine.load(template.templateFile), values) + '\n');
             }
         }
-        return sb;
+        return scripts;
     }
 
-    private BufferedReader getFileFromResource(String fileName) {
-        ClassLoader classLoader = getClass().getClassLoader();
-        InputStream in = classLoader.getResourceAsStream(fileName);
-        if (in == null) {
-            throw new IllegalStateException("Template resource not found on classpath: " + fileName);
+    void writePrepared(Map<Path, String> scripts) throws IOException {
+        for (Map.Entry<Path, String> script : scripts.entrySet()) {
+            Files.createDirectories(script.getKey().getParent());
+            Files.write(script.getKey(), script.getValue().getBytes(StandardCharsets.UTF_8));
+            log.debug("File {} created", script.getKey());
         }
-        return new BufferedReader(new InputStreamReader(in));
-    }
-
-    public void generateScriptsCOI() throws IOException {
-        checkFolderExists(DIRECTORY_COI_NAME);
-        Map<String, String> mapValues = new HashMap<>();
-        mapValues.put("${CUSTOM_SETUP_COI_COMMANDS}", getCustomContent("coi-setup"));
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_COI_SETUP_TEMPLATE, OUTPUT_FILE_COI_SETUP);
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_COI_TEARDOWN_TEMPLATE, OUTPUT_FILE_COI_TEARDOWN);
-        replacePlaceholderTemplate(mapValues, INPUT_FILE_SAVE_ALL_TJOBS_TEMPLATE, OUTPUT_FILE_SAVE_ALL_TJOBS);
     }
 }

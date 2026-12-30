@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -61,16 +65,12 @@ public class Capacity {
         return name;
     }
     public double getQuantity() {return quantity;}
-    public static Set<String> getCapacityNames(){return LIST_CAPACITIES;}
+    public static Set<String> getCapacityNames(){return new HashSet<>(LIST_CAPACITIES);}
 
     public void setName(String name) {
         this.name = name;
     }
     public void setQuantity(double quantity) {
         this.quantity = quantity;
-    }
-
-    public void addQuantity(double number) {
-        this.quantity += number;
     }
 }

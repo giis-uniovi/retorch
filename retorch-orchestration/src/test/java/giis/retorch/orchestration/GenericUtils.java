@@ -1,9 +1,14 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration;
 
 import giis.retorch.orchestration.model.*;
 import org.junit.Assert;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -18,6 +23,9 @@ import java.util.LinkedList;
  * {@code SchedulerUtils} and {@code ClassifierUtils}
  */
 public class GenericUtils {
+
+    // Both modules use these examples only in tests. No dependency on the profiling classes is needed.
+    static final Path CONTRACT = Paths.get("../retorch-profiling/src/test/resources/contract");
 
     protected static final String READONLY = "READONLY";
     protected static final String READWRITE = "READWRITE";
@@ -34,19 +42,27 @@ public class GenericUtils {
     protected static final String ENCODING = "utf-8";
 
     public void compareFiles(String pathExpected, String pathObtained) throws IOException {
-        compareOutputToFile(pathExpected, readFileContent(pathObtained));
+        compareOutputToFile(pathExpected, read(Paths.get(pathObtained)));
     }
 
     public void compareOutputToFile(String pathExpected, String obtainedContent) throws IOException {
-        String expectedContent = readFileContent(pathExpected);
+        String expectedContent = read(Paths.get(pathExpected));
         Assert.assertEquals("The file: " + pathExpected + " don't match.",
                 expectedContent.replaceAll("\\r\\n", "\n"),
                 obtainedContent.replaceAll("\\r\\n", "\n"));
     }
-    private String readFileContent(String filePath) throws IOException {
-        Path path = Paths.get(filePath);
-        byte[] bytes = Files.readAllBytes(path);
-        return new String(bytes);
+    /** The content of a file, read as UTF-8. */
+    static String read(Path path) throws IOException {
+        return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+    }
+
+    /** Compares the env files of the first TJobs with the expected ones, named with the given prefix. */
+    public void checkTJobEnvFiles(String prefix, int numberTJobs, Path workspace) throws IOException {
+        for (int i = 0; i < numberTJobs; i++) {
+            String tjobEnvFile = "tjob" + (char) ('a' + (i % 26)) + ".env";
+            compareFiles("src/test/resources/expected_out/orchestrationgenerator/" + prefix + tjobEnvFile,
+                    workspace.resolve(".retorch/envfiles/").resolve(tjobEnvFile).toString());
+        }
     }
 
     public AccessMode getAccessModeHeavyInElasticResource() {

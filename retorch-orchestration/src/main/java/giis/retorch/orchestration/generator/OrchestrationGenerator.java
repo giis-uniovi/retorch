@@ -1,88 +1,134 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration.generator;
 
-
-import giis.retorch.orchestration.classifier.EmptyInputException;
+import giis.retorch.orchestration.classifier.ResourceSerializer;
 import giis.retorch.orchestration.classifier.RetorchClassifier;
+import giis.retorch.orchestration.config.RetorchConfig;
+import giis.retorch.orchestration.config.RetorchPaths;
+import giis.retorch.orchestration.exception.InvalidConfigurationException;
+import giis.retorch.orchestration.exception.InvalidSystemException;
+import giis.retorch.orchestration.exception.RetorchException;
 import giis.retorch.orchestration.model.Activity;
 import giis.retorch.orchestration.model.ExecutionPlan;
-import giis.retorch.orchestration.model.System;
+import giis.retorch.orchestration.model.Resource;
+import giis.retorch.orchestration.model.SystemUnderTest;
 import giis.retorch.orchestration.model.TGroup;
-import giis.retorch.orchestration.orchestrator.JenkinsOrchestrator;
-import giis.retorch.orchestration.orchestrator.NoFinalActivitiesException;
-import giis.retorch.orchestration.scheduler.NoTGroupsInTheSchedulerException;
-import giis.retorch.orchestration.scheduler.NotValidSystemException;
+import giis.retorch.orchestration.orchestrator.OrchestrationWriter;
 import giis.retorch.orchestration.scheduler.RetorchAggregator;
 import giis.retorch.orchestration.scheduler.RetorchScheduler;
 
-import java.io.File;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.net.URISyntaxException;
 import java.util.List;
+import java.util.Map;
 /**
- * The {@code OrchestrationGenerator} class provides several method that allow to generate and obtain the Execution
- * Plan and the Jenkinsfiles and scripting code, orchestrating.
+ * Facade of the orchestration: classifies the annotated tests, aggregates and schedules them into an execution plan, and
+ * writes the Jenkinsfile and the scripts.
  */
 public class OrchestrationGenerator {
 
+    private static final Logger log = LoggerFactory.getLogger(OrchestrationGenerator.class);
+
+    private final RetorchPaths paths;
+    private Boolean profilingOverride;
+    private boolean lenient;
+
+    /** Generator that reads and writes under the working directory. */
+    public OrchestrationGenerator() {
+        this(new RetorchPaths());
+    }
+
+    public OrchestrationGenerator(RetorchPaths paths) {
+        this.paths = paths;
+    }
+
     /**
-     * Main method of RETORCH  prototype. This method given root package name where tests are located and the system name,
-     * Creates a {@code JenkinsOrchestrator}. The {@code JenkinsOrchestrator}. The {@code JenkinsOrchestrator}
-     * generates the JenkinsFile and Scripting code in the  directory of the project specified
+     * Forces profiling on or off for the next generations, overriding {@code retorchCI.properties}.
+     * @param profiling {@code null} (default) keeps the configured value
+     */
+    public OrchestrationGenerator withProfiling(Boolean profiling) {
+        this.profilingOverride = profiling;
+        return this;
+    }
+
+    /**
+     * Lenient mode keeps the previous behavior for invalid input: tests with wrong annotations, systems that fail the
+     * validation and TJobs that cannot be placed are logged and left out of the pipeline instead of failing the
+     * generation. Strict (the default) reports all the problems in a {@link RetorchException}.
+     */
+    public OrchestrationGenerator withLenient(boolean lenientMode) {
+        this.lenient = lenientMode;
+        return this;
+    }
+
+    /**
+     * Main method of RETORCH prototype. Given the root package name where tests are located and the system name,
+     * classifies, aggregates and schedules the tests, and writes the Jenkinsfile and the scripting code in the
+     * directory of the project specified
      *
-     * @param systemName      String with the system name (must coincide with the SystemResources.json file)
      * @param rootPackageNameTests    String with root package name where tests are located
+     * @param systemName      String with the system name (must coincide with the SystemResources.json file)
      * @param jenkinsFilePath String with the route where the Jenkinsfile will be placed
      */
-    public String generateJenkinsfile(String rootPackageNameTests, String systemName, String jenkinsFilePath) throws NotValidSystemException,
-            IOException, NoTGroupsInTheSchedulerException, EmptyInputException, NoFinalActivitiesException,
-            ClassNotFoundException, URISyntaxException {
-        JenkinsOrchestrator orchestrator = getJenkinsOrchestrator(rootPackageNameTests, systemName);
-        String executionPipeline = orchestrator.generatePipeline(orchestrator.getExecutionPlan().getSortedActivities());
-        if (!new File(jenkinsFilePath).exists()) {
-            jenkinsFilePath = "./Jenkinsfile";
-        } else {
-            jenkinsFilePath += "Jenkinsfile";
+    public String generateJenkinsfile(String rootPackageNameTests, String systemName, String jenkinsFilePath)
+            throws RetorchException, IOException {
+        RetorchConfig config = RetorchConfig.load(paths).withProfiling(profilingOverride);
+        ExecutionPlan plan = getExecutionPlan(rootPackageNameTests, systemName);
+        String executionPipeline = new OrchestrationWriter(paths).generate(plan, config, systemName);
+        Path directory = Paths.get(jenkinsFilePath);
+        if (!Files.isDirectory(directory)) {
+            log.warn("The directory {} does not exist: the Jenkinsfile is written to ./{}", jenkinsFilePath,
+                    RetorchPaths.JENKINSFILE);
+            directory = Paths.get("");
         }
-        Files.write(Paths.get(jenkinsFilePath), executionPipeline.getBytes(StandardCharsets.UTF_8));
+        Files.write(directory.resolve(RetorchPaths.JENKINSFILE), executionPipeline.getBytes(StandardCharsets.UTF_8));
         return executionPipeline;
     }
 
     /**
-     * This method creates a {@code JenkinsOrchestrator} that returns the {@code ExecutionPlan}. The {@code ExecutionPlan}
-     * can be used for debugging purposes or generate the usage profiles/estimate the different costs.
+     * Returns the {@code ExecutionPlan} without writing anything. It can be used for debugging purposes or generate the
+     * usage profiles/estimate the different costs. A {@code Classifier} gets the {@code SystemUnderTest} from the
+     * package, the {@code Aggregator} generates its {@code tGroup}s and the {@code Scheduler} turns them into the
+     * {@code Activity} graph of the plan.
      *
-     * @param systemName   String with the system name (must coincide with the SystemResources.json file )
      * @param rootPackageNameTests String with root package name where tests are located
+     * @param systemName           String with the system name (must coincide with the SystemResources.json file)
      * @return The RETORCH Execution plan
      */
-    public ExecutionPlan getExecutionPlan(String rootPackageNameTests, String systemName) throws NotValidSystemException,
-            IOException, NoTGroupsInTheSchedulerException, EmptyInputException, NoFinalActivitiesException,
-            ClassNotFoundException, URISyntaxException {
-        JenkinsOrchestrator orchestrator = getJenkinsOrchestrator(rootPackageNameTests, systemName);
-        return orchestrator.getExecutionPlan();
-    }
-
-    /**
-     * This  method  with the  system name and root package name where tests are located provided as input, creates a {@code Classifier} and gets the {@code System}
-     * from its package. With the {@code System} creates an {@code Aggregator}  who generate the {@code tGroup}s.
-     * This {@code tGroup}s are given as input to the {@code Scheduler} who generates the {@code Activity} Graph.
-     * Finally, creates a {@code JenkinsOrchestrator} with the {@code Activity} Graph and the system name
-     *
-     * @param systemName   String with the system name (must coincide with the SystemResources.json file).
-     * @param rootPackageNameTests String with root package name where tests are located.
-     */
-    private static JenkinsOrchestrator getJenkinsOrchestrator(String rootPackageNameTests, String systemName) throws
-            EmptyInputException, IOException, ClassNotFoundException, URISyntaxException, NotValidSystemException,
-            NoTGroupsInTheSchedulerException, NoFinalActivitiesException {
-        RetorchClassifier classifier = new RetorchClassifier();
-        System currentSystem = classifier.getSystemFromPackage(systemName, rootPackageNameTests);
-        RetorchAggregator aggregator = new RetorchAggregator(currentSystem);
+    public ExecutionPlan getExecutionPlan(String rootPackageNameTests, String systemName)
+            throws RetorchException, IOException {
+        // the resources JSON is read once and shared by the classifier and the aggregator
+        Map<String, Resource> resources = new ResourceSerializer(paths).deserializeResources(systemName);
+        List<String> keyProblems = ResourceSerializer.keyProblems(resources);
+        if (!keyProblems.isEmpty()) {
+            throw new InvalidConfigurationException("Invalid resources of the system " + systemName, keyProblems);
+        }
+        SystemUnderTest currentSystem;
+        try {
+            currentSystem = new RetorchClassifier(resources).lenient(lenient)
+                    .getSystemFromPackage(systemName, rootPackageNameTests);
+        } catch (ClassNotFoundException | URISyntaxException e) {
+            throw new InvalidSystemException("The tests of the package " + rootPackageNameTests
+                    + " cannot be loaded: " + e);
+        }
+        List<String> imageProblems = ResourceSerializer.dockerImageProblems(currentSystem.getResources());
+        if (!imageProblems.isEmpty()) {
+            throw new InvalidConfigurationException("Invalid resources of the system " + systemName, imageProblems);
+        }
+        RetorchAggregator aggregator = new RetorchAggregator(currentSystem, resources, lenient);
         List<TGroup> tGroupsOutputAggregator = aggregator.generateTGroups();
-        RetorchScheduler scheduler = new RetorchScheduler(tGroupsOutputAggregator);
+        RetorchScheduler scheduler = new RetorchScheduler(tGroupsOutputAggregator, lenient);
         List<Activity> listActivities = scheduler.generateActivities();
-        return new JenkinsOrchestrator(listActivities, systemName);
+        return ExecutionPlan.fromActivities(listActivities);
     }
 }

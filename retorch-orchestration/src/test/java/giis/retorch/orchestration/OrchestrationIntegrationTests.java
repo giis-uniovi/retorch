@@ -1,25 +1,27 @@
+/*
+ * Copyright (c) Software Engineering Research Group (GIIS), University of Oviedo.
+ * All intellectual property rights on this file belong to GIIS.
+ */
 package giis.retorch.orchestration;
 
-import giis.retorch.orchestration.classifier.EmptyInputException;
 import giis.retorch.orchestration.classifier.RetorchClassifier;
 import giis.retorch.orchestration.model.Activity;
-import giis.retorch.orchestration.model.System;
+import giis.retorch.orchestration.model.SystemUnderTest;
 import giis.retorch.orchestration.model.TGroup;
-import giis.retorch.orchestration.orchestrator.JenkinsOrchestrator;
-import giis.retorch.orchestration.orchestrator.NoFinalActivitiesException;
-import giis.retorch.orchestration.scheduler.NoTGroupsInTheSchedulerException;
-import giis.retorch.orchestration.scheduler.NotValidSystemException;
+import giis.retorch.orchestration.model.Resource;
+import giis.retorch.orchestration.config.RetorchConfig;
+import giis.retorch.orchestration.config.RetorchPaths;
+import giis.retorch.orchestration.model.ExecutionPlan;
+import giis.retorch.orchestration.orchestrator.OrchestrationWriter;
 import giis.retorch.orchestration.scheduler.RetorchAggregator;
 import giis.retorch.orchestration.scheduler.RetorchScheduler;
 import org.junit.Before;
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
 import org.junit.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.net.URISyntaxException;
 import java.util.Comparator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -36,10 +38,10 @@ import static org.junit.Assert.assertTrue;
 public class OrchestrationIntegrationTests {
 
     protected static final String EXPECTED_OUTPUT_PATH = "src/test/resources/expected_out/";
-    protected static final String OUTPUT_PATH_ENVFILES = ".retorch/envfiles/";
+    @Rule
+    public final TemporaryFolder tmp = new TemporaryFolder();
     private RetorchClassifier classifier;
     private IntegrationUtils utils;
-    private static final Logger log = LoggerFactory.getLogger(OrchestrationIntegrationTests.class);
 
     @Before
     public void setUp() throws IOException {
@@ -48,12 +50,10 @@ public class OrchestrationIntegrationTests {
     }
 
     @Test
-    public void testIntegrationRetorchArchitecture() throws EmptyInputException, NotValidSystemException,
-            NoTGroupsInTheSchedulerException, NoFinalActivitiesException, IOException, ClassNotFoundException,
-            URISyntaxException {
+    public void testIntegrationRetorchArchitecture() throws Exception {
         String packageName = "giis.retorch.orchestration.testdata.integration";
-        System currentSystem = classifier.getSystemFromPackage("SyntheticIntegration", packageName);
-        System expectedSystem = utils.getExpectedSystemIntegration();
+        SystemUnderTest currentSystem = classifier.getSystemFromPackage("SyntheticIntegration", packageName);
+        SystemUnderTest expectedSystem = utils.getExpectedSystemIntegration();
         assertEquals(expectedSystem.toString(), currentSystem.toString());
         RetorchAggregator aggregator = new RetorchAggregator(currentSystem);
         List<TGroup> tGroupsOutputAggregator = aggregator.generateTGroups();
@@ -64,21 +64,21 @@ public class OrchestrationIntegrationTests {
         List<Activity> listExpectedActivities =
                 utils.getListExpectedActivities().stream().sorted(Comparator.comparing(Activity::toString)).collect(Collectors.toList());
         assertEquals(listExpectedActivities.toString(), listActivities.toString());
-        JenkinsOrchestrator orchestrator = new JenkinsOrchestrator(listActivities, "SyntheticIntegration");
-        Map<Integer, LinkedList<Activity>> listActivitiesScheduledOrchestrator =
-                orchestrator.getExecutionPlan().getSortedActivities();
-        String executionPipeline = orchestrator.generatePipeline(listActivitiesScheduledOrchestrator);
+        RetorchPaths paths = new RetorchPaths(WorkspaceSupport.withHooks(tmp));
+        ExecutionPlan plan = ExecutionPlan.fromActivities(listActivities);
+        String executionPipeline = new OrchestrationWriter(paths).generate(plan, RetorchConfig.load(paths).withProfiling(false));
         testStringAgainstPath(EXPECTED_OUTPUT_PATH+"outputTestIntegration", executionPipeline);
-        checkTJobEnvFiles(7);
+        utils.checkTJobEnvFiles("int-", 7, paths.root());
+        checkNoStageUsesAResourceMoreTimesThanItsElasticity(plan);
     }
 
-    public void checkTJobEnvFiles(int numberTJobs) throws IOException {
-        String expectedOutput = EXPECTED_OUTPUT_PATH + "/orchestrationgenerator/";
-        for (int i = 0; i < numberTJobs; i++) {
-            String tjobEnvFile = "tjob" + (char) ('a' + (i % 26)) + ".env";
-            log.debug("Checking TJob env file: {} ", tjobEnvFile);
-            utils.compareFiles(expectedOutput + "int-" + tjobEnvFile, OUTPUT_PATH_ENVFILES + tjobEnvFile);
+    private void checkNoStageUsesAResourceMoreTimesThanItsElasticity(ExecutionPlan plan) {
+        for (List<Activity> stage : plan.getSortedActivities().values()) {
+            Map<String, Long> uses = stage.stream().flatMap(activity -> activity.getTJob().getListResourceClasses().stream())
+                    .collect(Collectors.groupingBy(Resource::getResourceID, Collectors.counting()));
+            stage.stream().flatMap(activity -> activity.getTJob().getListResourceClasses().stream())
+                    .forEach(resource -> assertTrue(resource.getResourceID() + " in " + uses,
+                            uses.get(resource.getResourceID()) <= resource.getElasticityModel().getElasticity()));
         }
     }
-
 }
