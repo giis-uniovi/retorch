@@ -63,23 +63,28 @@ final class AwsOfferReader {
                 if ("products".equals(field)) {
                     readProducts(parser, filter, products);
                 } else if ("OnDemand".equals(field)) {
-                    readTerms(parser, products, (product, terms) -> {
-                        Double price = firstUsdPrice(terms);
-                        if (price != null) {
-                            priced.put(product, price);
-                        }
-                    });
+                    readTerms(parser, products, (product, terms) -> addPrice(product, terms, priced));
                 } else if (reserved != null && "Reserved".equals(field)) {
-                    readTerms(parser, products, (product, terms) -> {
-                        List<ReservationOptionDTO> options = AwsReservations.options(terms);
-                        if (!options.isEmpty()) {
-                            reserved.put(product, options);
-                        }
-                    });
+                    readTerms(parser, products, (product, terms) -> addReservations(product, terms, reserved));
                 }
             }
         }
         return priced;
+    }
+
+    private static void addPrice(JsonNode product, JsonNode terms, Map<JsonNode, Double> priced) {
+        Double price = firstUsdPrice(terms);
+        if (price != null) {
+            priced.put(product, price);
+        }
+    }
+
+    private static void addReservations(JsonNode product, JsonNode terms,
+                                        Map<JsonNode, List<ReservationOptionDTO>> reserved) {
+        List<ReservationOptionDTO> options = AwsReservations.options(terms);
+        if (!options.isEmpty()) {
+            reserved.put(product, options);
+        }
     }
 
     /** Positioned on the "products" field: keeps, by sku, the products accepted by the filter. */

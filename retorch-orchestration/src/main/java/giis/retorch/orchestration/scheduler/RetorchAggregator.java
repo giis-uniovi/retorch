@@ -73,7 +73,7 @@ public class RetorchAggregator {
 		// The same group participates in many comparisons. Build its resource string just once.
 		Map<TGroup, String> order = new IdentityHashMap<>(result.size());
 		result.forEach(group -> order.put(group, TestGrouping.resourceOrder(group)));
-		result.sort(Comparator.comparing((TGroup group) -> order.get(group)).thenComparing(TestGrouping::testOrder));
+		result.sort(Comparator.<TGroup, String>comparing(order::get).thenComparing(TestGrouping::testOrder));
 		return result;
 	}
 }
